@@ -1,5 +1,14 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **📌 2026-11-28 (Ubuntu) — ปล่อย v0.9.13 ขึ้น release แล้ว (commit 7d82345 · แอป 0.9.13):**
+>
+> **สั่งโดยผู้ใช้:** "bump ปล่อยอัปเดต" (= ส่งอัปเดต ไม่ใช่ build)
+> **ทำ:** \`app/package.json\` 0.9.12 → 0.9.13 + \`app/package-lock.json\` 2 บรรทัด · commit \`internal: ขยับเวอร์ชันเป็น 0.9.13\` · tag \`v0.9.13\` · \`git push origin HEAD v0.9.13\` · CI ผ่าน (poll 10 ครั้ง ≈ 3 นาที) แล้วขึ้น \`Cheumklang/NTAPI-releases\`
+> **ยืนยันจาก API จริง (ไม่ใช่เดา):** \`latest.yml\` = version 0.9.13 · \`NTAPI-Setup-0.9.13.exe\` 183,164,255 bytes · sha256 \`e6f0d6f9…553db\` (ตรงกับ SHA256 ในหน้า release) · มี \`.blockmap\` · draft=false prerelease=false
+> **เนื้อหา release:** 4 บรรทัดจาก commit ระหว่าง v0.9.12 → v0.9.13 (แชทลื่น/ธีมใหม่/extension 0.5.0 · ภาษา+ระยะห่าง+ไอคอนตั้งค่า · บันทึกทดสอบ Wayland · ปิด silent failure) — ไม่มีงานหลังบ้านหลุด เพราะ bump commit ขึ้นต้น \`internal:\`
+> **prune:** แท็กฝั่ง repo ต้นทางเหลือ \`v0.9.13\` เดียว · \`UPDATE_RETENTION\` = 1 ทั้ง \`app/src/main.js\` และ \`prune-releases.yml\` (ตรงกัน)
+> **ผลที่ผู้ใช้เห็น:** คนที่ติดตั้งแล้วกดอัปเดตในโปรแกรมได้ · KEEP_COUNT=1 ⇒ รุ่นก่อนไม่มี blockmap แล้ว การอัปเดตรอบนี้โหลดเต็ม ~183 MB (ตามที่ตกลงกันไว้)
+> **ค้าง:** ไม่มีไฟล์ค้าง commit — ledger/anchor อยู่ใน PROVENANCE (hook บันทึกคอมมิตเอง)
 > **📌 2026-11-28 (Linux · Claude) — แชทลื่น + ธีมใหม่ + เบราว์เซอร์/ควบคุมเครื่อง/ntfy + extension 0.5.0 (commit แล้ว ยังไม่ bump · แอป 0.9.12):**
 >
 > **แชท:** ข้อความ error ไม่โผล่ก่อน pi retry เสร็จ (`message_end` เก็บไว้ → รายงานตอน `agent_settled` ก่อนส่ง settled) · รวม delta ทุก 32 ms + tool update ทุก 120 ms (`sendTab` flush ก่อน event อื่น) · ตอบจบไม่วาดแชทใหม่ทั้งหน้า (`applyTabState({soft:true})`) · `renderSessions` รวมเป็นครั้งเดียว · watchdog ใช้ IPC `tab:busy` เบา ๆ · เมนูโมเดลไม่สร้างใหม่ถ้ารายการเดิม (สลับแชท 120→21 ms) · ลบ fetch probe ใน `main.js` + คืน `node_modules/@earendil-works/pi-ai` เป็นต้นฉบับ (เคยมี `__probe.mjs`/clamp log เขียนดิสก์ทุกคำขอ) · EPIPE ไม่ลง crash.log · renderer crash → reload เอง

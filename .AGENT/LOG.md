@@ -4740,3 +4740,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - วัด: Z: อ่าน 299 ไฟล์ 392 ms vs local 178 ms (2.2x) · node_modules 10,782 ไฟล์ · ไม่มี sync child process ใน main
 - แก้: รวม 9 refresh* + presence + sponsor เป็น paintProviderStatuses() เรียกด้วย setTimeout 0 หลังขอเปิดแท็บ
 - เทสต์: เพิ่ม check "provider status reads do not jump the queue" · app.js syntax ok · npm test 503 ok (ล้ม skill-scan ตามเดิม)
+
+## 2026-11-28 (Ubuntu) — ปล่อย v0.9.13
+
+- bump 0.9.12 → 0.9.13 (package.json + lock) · commit 7d82345 · tag v0.9.13 · push → CI ผ่าน
+- release ขึ้น NTAPI-releases: latest.yml version 0.9.13 · exe 183,164,255 bytes · sha256 e6f0d6f9…553db · blockmap ครบ
+- prune: เหลือแท็ก v0.9.13 เดียว · UPDATE_RETENTION=1 ตรงกันทั้ง main.js และ workflow
+- ยืนยันด้วย API ของ GitHub (ไม่ใช้ gh CLI — เครื่องนี้ไม่มี) · ตรวจด้วยตา: ยังไม่ได้กดอัปเดตในแอปจริง
