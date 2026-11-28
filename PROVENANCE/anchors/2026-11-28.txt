@@ -4,3 +4,9 @@ head_seq 481
 head_hash 6cf52ff58d99bc798a6a2be3d648d6dbe0ec0ab9c18018e95e45b4515f5263bb
 git_head 7d823452b192c5763974ed77c3c53e5e980eb192
 verify must print this head_hash
+date 2026-11-28T17:10:38.964Z
+entries 487
+head_seq 487
+head_hash 988e79b37d2be6130badba57577471fc5d8e2c9db5e8326a3d269056aa13d7d4
+git_head fb42648376e6d20267d3fc894cb6adc3a52948c3
+verify must print this head_hash
