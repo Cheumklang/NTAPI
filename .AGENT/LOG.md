@@ -4747,3 +4747,9 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - release ขึ้น NTAPI-releases: latest.yml version 0.9.13 · exe 183,164,255 bytes · sha256 e6f0d6f9…553db · blockmap ครบ
 - prune: เหลือแท็ก v0.9.13 เดียว · UPDATE_RETENTION=1 ตรงกันทั้ง main.js และ workflow
 - ยืนยันด้วย API ของ GitHub (ไม่ใช้ gh CLI — เครื่องนี้ไม่มี) · ตรวจด้วยตา: ยังไม่ได้กดอัปเดตในแอปจริง
+
+## 2026-11-29 (Ubuntu) — ปล่อย v0.9.14
+
+- commit งานค้าง 4 เรื่อง · bump 0.9.13 → 0.9.14 · แท็ก v0.9.14 · push → CI success
+- release: latest.yml 0.9.14 · exe 183181823 bytes · sha256 f7df72f0f233…
+- PROVENANCE record-release + anchor + verify OK

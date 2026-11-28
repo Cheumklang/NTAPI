@@ -1,5 +1,14 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **📌 2026-11-29 (Ubuntu) — ปล่อย v0.9.14 ขึ้น release แล้ว (แอป 0.9.14):**
+>
+> **สั่งโดยผู้ใช้:** "ปล่อยอัปเดต" (= ส่งอัปเดต ไม่ใช่ build)
+> **ทำ:** commit งานค้าง 4 เรื่อง (AI ใช้แท็บ Chrome ของตัวเอง · ชื่อ+เวลาแชทท้ายแผงสถานะ · /compact เก็บข้อความเก่าบนจอ · ลากขยายคอลัมน์) → bump 0.9.13 → 0.9.14 → แท็ก v0.9.14 → `git push origin HEAD v0.9.14`
+> **CI:** Release = success (https://github.com/Cheumklang/NTAPI/actions/runs/46168790688)
+> **ยืนยันจาก API จริง:** latest.yml version 0.9.14 · NTAPI-Setup-0.9.14.exe 183181823 bytes · sha256 f7df72f0f233… · draft=false
+> **ค้าง:** ไม่มีไฟล์ค้าง commit
+
+
 > **📌 2026-11-28 (Linux · Claude) — AI ใน Chrome ต้องทำงานในกลุ่ม NTAPI ของตัวเอง ไม่ยึดแท็บผู้ใช้ (ยังไม่ commit):**
 >
 > **สั่งโดยผู้ใช้:** extension Chrome ของ AI ที่ควรอยู่ในกลุ่ม (Group) ยังใช้งานปนกับแท็บของผู้ใช้
