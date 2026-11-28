@@ -4130,6 +4130,9 @@ function renderActiveTab() {
           card.querySelector('.tool-status').textContent = t('toolNoResult');
         }
       }
+    } else if (m.kind === 'compaction') {
+      renderCompactionMark(m);
+      currentAssistant = null;
     } else if (m.kind === 'error') {
       // Replayed from history: keep the failure visible instead of a blank turn.
       // Only the last entry is the turn that just stopped — an older failure has
@@ -12081,6 +12084,9 @@ function moneyUnit() {
 }
 
 function paintTokenUsage(view = activeView()) {
+  // The chat these figures belong to: refreshed with them, so a chat switch
+  // while the panel is open names the new chat.
+  paintChatInfo(view);
   const set = (id, text) => { const node = el(id); if (node) node.textContent = text; };
   const num = (value) => Number(value || 0).toLocaleString('en-US');
   /**
@@ -14146,6 +14152,13 @@ Object.assign(STRINGS.en, {
   undoDone: 'Back to before your last message — the text is in the composer',
   redoEmpty: 'Nothing to redo',
   compactDone: 'Conversation compacted',
+  compactMark: 'Conversation compacted here',
+  chatInfoName: 'Chat',
+  chatInfoSaved: 'Last saved',
+  chatInfoNone: 'nothing yet',
+  compactMarkHint: 'Messages above are kept for you to read; only the summary is sent to the AI, so they cost no tokens. Use /clear to remove everything.',
+  compactMarkSummary: 'Show summary',
+  compactMarkTokens: '{n} tokens before',
   compactFailed: 'Could not compact this conversation',
   exportDone: 'Conversation exported',
   contextHint: 'Context window used by this conversation',
@@ -14328,6 +14341,13 @@ Object.assign(STRINGS.th, {
   undoDone: 'ย้อนกลับไปก่อนข้อความล่าสุด — ข้อความอยู่ในช่องพิมพ์แล้ว',
   redoEmpty: 'ไม่มีอะไรให้ทำซ้ำ',
   compactDone: 'ย่อประวัติแล้ว',
+  compactMark: 'ย่อบทสนทนาตรงนี้',
+  chatInfoName: 'แชท',
+  chatInfoSaved: 'บันทึกล่าสุด',
+  chatInfoNone: 'ยังไม่มีข้อความ',
+  compactMarkHint: 'ข้อความด้านบนยังเก็บไว้ให้อ่านย้อนหลัง แต่ไม่ได้ส่งให้ AI แล้ว (ส่งแค่สรุป จึงไม่กินโทเคน) · ถ้าอยากลบทั้งหมดใช้ /clear',
+  compactMarkSummary: 'ดูสรุป',
+  compactMarkTokens: 'ก่อนย่อ {n} โทเคน',
   compactFailed: 'ย่อประวัติไม่สำเร็จ',
   exportDone: 'ส่งออกบทสนทนาแล้ว',
   contextHint: 'พื้นที่บริบทที่บทสนทนานี้ใช้อยู่',
@@ -16139,3 +16159,83 @@ el('guideSkip').addEventListener('click', endGuide);
   window.addEventListener('resize', place);
   place();
 })();
+
+
+/*
+ * The line where a compaction happened (2026-11-28). The messages above it stay
+ * on screen to scroll back through; only the summary under "Show summary" went
+ * to the model from here on. /clear is how the person drops the whole history.
+ */
+function renderCompactionMark(m) {
+  const row = document.createElement('div');
+  row.className = 'compact-mark';
+  const line = document.createElement('div');
+  line.className = 'compact-mark-line';
+  const label = document.createElement('span');
+  label.className = 'compact-mark-label';
+  label.textContent = t('compactMark');
+  label.title = t('compactMarkHint');
+  line.appendChild(label);
+  row.appendChild(line);
+  const hint = document.createElement('div');
+  hint.className = 'compact-mark-hint';
+  hint.textContent = t('compactMarkHint');
+  if (m.tokensBefore) {
+    hint.textContent += ` · ${t('compactMarkTokens', { n: Number(m.tokensBefore).toLocaleString() })}`;
+  }
+  row.appendChild(hint);
+  if (m.summary) {
+    const details = document.createElement('details');
+    details.className = 'compact-mark-summary';
+    const sum = document.createElement('summary');
+    sum.textContent = t('compactMarkSummary');
+    const body = document.createElement('div');
+    body.className = 'body';
+    MD.renderInto(body, m.summary, { copiedLabel: t('copied') });
+    details.append(sum, body);
+    row.appendChild(details);
+  }
+  transcript.appendChild(row);
+  return row;
+}
+
+
+/*
+ * Footer of the status panel: which chat the figures above belong to and when it
+ * last saved anything (2026-11-28). Each chat has its own line, so switching chats
+ * and opening the panel shows a different name and time.
+ */
+function paintChatInfo(view = activeView()) {
+  const box = el('chatInfo');
+  if (!box) return;
+  if (!view) {
+    box.hidden = true;
+    return;
+  }
+  let last = 0;
+  for (const m of view.messages || []) {
+    const ts = Number(m && m.ts);
+    if (Number.isFinite(ts) && ts > last) last = ts;
+  }
+  const name = view.name || sessionTitle.value || sessionTitle.placeholder || t('untitled');
+  const when = last
+    ? new Date(last).toLocaleString(lang === 'th' ? 'th-TH' : undefined, {
+        day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      })
+    : t('chatInfoNone');
+  box.textContent = '';
+  const rows = [[t('chatInfoName'), name, 'chat-info-name'], [t('chatInfoSaved'), when, 'mono']];
+  for (const [label, value, cls] of rows) {
+    const row = document.createElement('div');
+    row.className = 'chat-info-row';
+    const a = document.createElement('span');
+    a.textContent = label;
+    const b = document.createElement('span');
+    b.className = cls;
+    b.textContent = value;
+    b.title = value;
+    row.append(a, b);
+    box.appendChild(row);
+  }
+  box.hidden = false;
+}

@@ -7819,3 +7819,63 @@ html.read-resizing, html.read-resizing * { cursor: ew-resize !important; user-se
  * context with no z-index, so the transcript (positioned, later in the page)
  * painted over its popovers: status, usage, vision, thinking, model menus. */
 #topbar { position: relative; z-index: 40; }
+
+/* Where a compaction happened: above it is history to read, below it is what
+ * the model still carries (2026-11-28). */
+.transcript > .compact-mark { margin: 18px auto 22px; text-align: center; }
+.compact-mark-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.compact-mark-line::before,
+.compact-mark-line::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.compact-mark-label {
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-2);
+}
+.compact-mark-hint { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.compact-mark-summary { margin-top: 6px; text-align: left; font-size: 13px; }
+.compact-mark-summary > summary {
+  cursor: pointer;
+  width: fit-content;
+  margin: 0 auto;
+  color: var(--accent);
+  font-size: 12.5px;
+  list-style: none;
+}
+.compact-mark-summary > summary::-webkit-details-marker { display: none; }
+.compact-mark-summary > .body {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-2);
+}
+
+/* Status panel footer: this chat's name and when it last saved (2026-11-28). */
+.chat-info {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+  display: grid;
+  gap: 4px;
+}
+.chat-info-row { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
+.chat-info-row > span:last-child {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

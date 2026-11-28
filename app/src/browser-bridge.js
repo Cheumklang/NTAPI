@@ -88,6 +88,9 @@ const BROWSER_TOOLS = {
   browser_network: { write: false, cmd: 'network' },
 };
 
+/** Commands that never act on one page, so they need no tab in hand. */
+const TABLESS_COMMANDS = new Set(['tabs', 'tabs-real', 'open', 'detachAll', 'reload']);
+
 function browserToolNames() {
   return Object.keys(BROWSER_TOOLS);
 }
@@ -500,14 +503,52 @@ function createBrowserBridge(options = {}) {
     }
 
     const input = args && typeof args === 'object' ? { ...args } : {};
+    const isOwned = (id) => Boolean(claims && typeof claims.isOwned === 'function' && claims.isOwned(id));
+    /*
+     * `open` is how the agent gets a tab of its own, in the collapsed NTAPI
+     * group. It used to be given the handed-over tab as its default, so every
+     * "open a new page" turned the user's own tab into the agent's workspace:
+     * one tab of theirs went Facebook -> YouTube -> TikTok (2026-11-28). Now it
+     * only ever reuses a tab the agent itself opened; anything else opens fresh.
+     */
+    if (cmd === 'open' && Number.isInteger(input.tab) && !isOwned(input.tab)) delete input.tab;
     // Listing tabs is how the agent finds out what it may name, so it must never
     // be the command that is refused for not naming one.
-    if (cmd !== 'tabs' && cmd !== 'tabs-real') {
+    if (!TABLESS_COMMANDS.has(cmd)) {
       const ambiguous = ambiguityFor(input.tab, input);
       if (ambiguous) return Promise.reject(bridgeError('AMBIGUOUS_TAB', ambiguous));
     }
-    const target = targetFor(input.tab);
+    const target =
+      cmd === 'open' ? { ok: true, tabId: Number.isInteger(input.tab) ? input.tab : null } : targetFor(input.tab);
     if (!target.ok) return Promise.reject(bridgeError(target.code, target.message));
+    /*
+     * With no tab in hand the extension falls back to whatever tab the user is
+     * looking at. That is exactly the tab the agent must never touch unasked.
+     */
+    if (claims && target.tabId === null && !TABLESS_COMMANDS.has(cmd) && !Array.isArray(input.tabs)) {
+      return Promise.reject(
+        bridgeError(
+          'NO_TAB',
+          'The agent has no tab yet. Call browser_open with the URL: it opens a tab of its own in the NTAPI group. The tab the user is looking at is never used unless they hand it over.'
+        )
+      );
+    }
+    // A handed-over tab is lent for its own site. Anywhere else belongs in the
+    // agent's own tab, so the user's tab is not walked off to other sites.
+    if (
+      cmd === 'goto' &&
+      !isOwned(target.tabId) &&
+      claims &&
+      typeof claims.leavesSite === 'function' &&
+      claims.leavesSite(input.url, target.tabId)
+    ) {
+      return Promise.reject(
+        bridgeError(
+          'LEAVES_SITE',
+          "That tab belongs to the user and was handed over for its own site only. Open the other site with browser_open: it gets a tab of the agent's own in the NTAPI group."
+        )
+      );
+    }
     if (cmd === 'upload') {
       const checked = checkUploadFiles(input.files);
       if (!checked.ok) return Promise.reject(bridgeError(checked.code, checked.message));

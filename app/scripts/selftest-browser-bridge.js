@@ -177,10 +177,19 @@ async function main() {
   });
 
   check('an explicit tab with no claim is refused', (await expectCode(() => claimBridge.call('read', { tab: 99 }))) === 'NOT_CLAIMED');
-  check('with no claim, a call naming no tab still works as before', (await claimBridge.call('read', {})).done === true);
+  // Without a tab in hand the extension would fall back to the tab the user is
+  // looking at, so the call is refused before it reaches the browser.
+  check('with no tab in hand, a call naming none is refused', (await expectCode(() => claimBridge.call('read', {}))) === 'NO_TAB');
+  check('and so is a write', (await expectCode(() => claimBridge.call('click', { ref: 'e1' }))) === 'NO_TAB');
+  check('opening a tab of its own needs no tab in hand', (await claimBridge.call('open', { url: 'https://x.example' })).tabId === undefined);
 
   claims.claim({ tabId: 7, url: 'https://ads.google.com' });
   check('a claimed tab is used when none is given', (await claimBridge.call('read', {})).tabId === 7);
+  // The user's tab is lent for its own site; other sites go to the agent's own tab.
+  check('open never takes over the handed-over tab', (await claimBridge.call('open', { url: 'https://youtube.com' })).tabId === undefined);
+  check('even when that tab is named', (await claimBridge.call('open', { url: 'https://youtube.com', tab: 7 })).tabId === undefined);
+  check('goto may stay on the same site', (await claimBridge.call('goto', { url: 'https://payments.google.com/x' })).tabId === 7);
+  check('goto may not walk the user\'s tab to another site', (await expectCode(() => claimBridge.call('goto', { url: 'https://www.tiktok.com/upload' }))) === 'LEAVES_SITE');
   check('the claimed tab id is accepted', (await claimBridge.call('read', { tab: 7 })).tabId === 7);
   check('another tab id is refused', (await expectCode(() => claimBridge.call('read', { tab: 99 }))) === 'NOT_CLAIMED');
   check('reads on an unclaimed tab are refused too', (await expectCode(() => claimBridge.call('snapshot', { tab: 99 }))) === 'NOT_CLAIMED');
@@ -215,7 +224,11 @@ async function main() {
 
   claims.release();
   check('releasing the claim stops explicit tabs', (await expectCode(() => claimBridge.call('read', { tab: 7 }))) === 'NOT_CLAIMED');
-  check('and releases the automatic target', (await claimBridge.call('read', {})).tabId === undefined);
+  check('and releases the automatic target', (await expectCode(() => claimBridge.call('read', {}))) === 'NO_TAB');
+  // A tab the agent opened itself is its own: it can go anywhere and be reused.
+  claims.own({ tabId: 30, url: 'https://x.example' });
+  check('the agent\'s own tab can go to any site', (await claimBridge.call('goto', { url: 'https://www.tiktok.com/upload', tab: 30 })).tabId === 30);
+  check('and open may reuse it', (await claimBridge.call('open', { url: 'https://youtube.com', tab: 30 })).tabId === 30);
   w5.close();
   await claimBridge.stop();
 }

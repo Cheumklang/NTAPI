@@ -1492,7 +1492,7 @@ async function createFreePiSession(options) {
         const tabLine = tab
           ? `- A tab is ALREADY handed over and ready: tab ${tab.tabId} — ${tab.url || 'unknown URL'}` +
             `${tab.title ? ` ("${tab.title}")` : ''}. ` +
-            `Do NOT call browser_claim for it — start with browser_snapshot. Only ask again if the tab was released or the extension reports it gone.\n`
+            `Do NOT call browser_claim for it — start with browser_snapshot. Only ask again if the tab was released or the extension reports it gone. It is the user's tab, lent for its own site: for any other site call browser_open, which opens a tab of your own in the NTAPI group, and leave theirs where it is.\n`
           : `- No tab is handed over yet. If the task needs one of the user's own pages, call browser_claim once; if it is refused, tell the user, in their language, to open the browser card in the app's left sidebar and press the button that hands over their current tab. A site the user has no tab for needs no hand-over at all — call browser_open with the URL instead.\n`;
         return {
           systemPrompt:
@@ -3734,7 +3734,7 @@ const BROWSER_TOOL_DOCS = {
   },
   browser_open: {
     description:
-      "Open a URL in a tab of the user's own Google Chrome, which they are already signed in to. When a tab has been handed over it is navigated in place; otherwise a scratch tab is opened in the user's window, inside the collapsed NTAPI tab group, usable straight away without a hand-over. It never opens a second window.",
+      "Open a URL in a tab of the agent's own, in the user's Google Chrome (already signed in), inside the collapsed NTAPI tab group, usable straight away without a hand-over. A tab the user handed over is never reused for this — it stays on its own site. Pass `tab` only to reuse a tab this tool opened earlier. It never opens a second window.",
     snippet: 'Open a URL in the user\'s Chrome',
     required: ['url'],
     props: {
@@ -3765,7 +3765,7 @@ const BROWSER_TOOL_DOCS = {
     },
   },
   browser_goto: {
-    description: 'Navigate the current tab to a URL.',
+    description: "Navigate a tab to a URL. A tab the user handed over can only go to pages of its own site; for any other site use browser_open, which gives the agent a tab of its own.",
     snippet: 'Navigate the current tab',
     required: ['url'],
     props: { tab: { type: 'integer' }, url: { type: 'string' } },

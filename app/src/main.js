@@ -74,6 +74,7 @@ app.setName('FreePi');
 app.setAppUserModelId('ai.ntapi.desktop');
 
 const bridge = require('./freepi-bridge');
+const { messagesBeforeCompaction } = require('./compacted-history');
 const { createLlamaCpp } = require('./llamacpp');
 const { resetFreePiSession } = require('./session-reset');
 const {
@@ -2882,6 +2883,18 @@ function messagesForUi(messages) {
       continue;
     }
 
+    // Where a compaction happened. Everything above it was summarised: still on
+    // screen, no longer sent to the model.
+    if (m.role === 'compactionSummary') {
+      out.push({
+        kind: 'compaction',
+        summary: typeof m.summary === 'string' ? m.summary : '',
+        tokensBefore: Number(m.tokensBefore) || null,
+        ts: m.timestamp,
+      });
+      continue;
+    }
+
     if (m.role === 'user') {
       const parts = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : m.content || [];
       const text = parts.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
@@ -3014,7 +3027,18 @@ function liveTurnStartIndex(messages, tab) {
 function tabState(tabId) {
   const tab = tabs.get(tabId);
   if (!tab) return null;
-  const messages = messagesForUi(tab.handle.session.messages);
+  // What a compaction summarised is still drawn, above the line, so the reader
+  // can scroll back to it. Only `session.messages` goes to the model; this part
+  // is read from the session file and costs no tokens. Separate passes, so the
+  // dedupe inside messagesForUi never hides a new message behind an old one.
+  const archived = safeCall(
+    () => messagesBeforeCompaction(tab.handle.session.sessionManager.getBranch()),
+    []
+  );
+  const messages = [
+    ...messagesForUi(archived).map((m) => ({ ...m, archived: true })),
+    ...messagesForUi(tab.handle.session.messages),
+  ];
   // A failed attempt that pi dropped from its projection still has to be visible
   // after a repaint: `messagesForUi` reads that same projection, so without this
   // the turn redraws as "user asked, nothing came back". Only the last failure of
@@ -3382,6 +3406,13 @@ function subscribeTab(tabId) {
       // Only the end of the work is allowed to take the bar away.
       case 'compaction_end':
         sendTab(tabId, 'agent:compaction', { running: false, aborted: Boolean(event.aborted) });
+        // An automatic compaction (overflow, or prefs) has no command to repaint
+        // after it: send the history so the line marking it appears (2026-11-28).
+        if (!event.aborted) {
+          setTimeout(() => {
+            if (tabs.has(tabId)) sendTab(tabId, 'agent:history', { state: tabState(tabId) });
+          }, 0);
+        }
         break;
 
       case 'session_info_changed':

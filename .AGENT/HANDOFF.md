@@ -1,5 +1,28 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **📌 2026-11-28 (Linux · Claude) — AI ใน Chrome ต้องทำงานในกลุ่ม NTAPI ของตัวเอง ไม่ยึดแท็บผู้ใช้ (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** extension Chrome ของ AI ที่ควรอยู่ในกลุ่ม (Group) ยังใช้งานปนกับแท็บของผู้ใช้
+> **สาเหตุ (จาก browser-audit.log):** ผู้ใช้ส่งแท็บ 1953971572 ให้ AI ตอน 00:45 แล้ว AI ใช้แท็บนั้นของผู้ใช้ทั้งวัน (Facebook → YouTube → TikTok) เพราะ (1) `browser_open` ได้แท็บที่ส่งมอบเป็นค่าเริ่ม → extension `openUrl` นำทางแท็บผู้ใช้แทนเปิดแท็บใหม่ในกลุ่ม (2) `claims.leavesSite()` เขียนไว้แต่ไม่มีใครเรียก → goto ข้ามเว็บได้ (3) ถ้าไม่มีแท็บในมือ `resolveTab` ใน extension ใช้แท็บที่ผู้ใช้กำลังดู
+> **ทำ (ฝั่งแอป `browser-bridge.js` `call`, ไม่แตะ extension):** `open` ใช้ `tab` ได้เฉพาะแท็บที่ AI เปิดเอง ไม่งั้นเปิดใหม่ในกลุ่ม · ไม่มีแท็บในมือ → `NO_TAB` (ยกเว้น `TABLESS_COMMANDS`) · `goto` บนแท็บที่ผู้ใช้ส่งมอบแล้วออกนอกโดเมน → `LEAVES_SITE` บอกให้ใช้ browser_open · คำอธิบาย browser_open/goto + system prompt ใน `freepi-bridge.js` ปรับตาม
+> **เทสต์:** เพิ่มใน `selftest-browser-bridge.js` · แก้ `selftest-browser-multitab.js` ข้อ open · ยังไม่ได้ลองกับ Chrome จริง
+> **ขั้นถัดไป:** ผู้ใช้ปิด-เปิดแอปใหม่แล้วลอง · รอสั่ง commit
+
+> **📌 2026-11-28 (Linux · Claude) — ท้ายแผงสถานะบอกชื่อแชท + เวลาบันทึกล่าสุด (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** ท้ายแผงสถานะให้บอกแต่ละแชทว่าชื่ออะไร บันทึกล่าสุดเมื่อไร (แต่ละแชทต้องต่างกัน) · ไม่เอาหัวข้อ commit ของแอป และไม่เอาข้อมูลโค้ดแอป/ปุ่มเปิดใหม่เลย (รอบแรกทำ build-info ไปแล้ว ผู้ใช้เลือกเอาออกทั้งหมด → ลบแล้ว)
+> **ทำ:** `#chatInfo` ท้าย `#statusPopover` · `paintChatInfo(view)` ท้าย app.js เรียกจากต้น `paintTokenUsage` (สลับแชทตอนแผงเปิดก็อัปเดต): ชื่อ = `view.name`, เวลา = `ts` ล่าสุดใน `view.messages` · CSS `.chat-info`
+> **เทสต์:** `npm test` 127 ผ่าน · instance แยกเปิดสำเนา 2 แชท: "Font เพี้ยนในเครื่อง · 28 พ.ย. 2569 22:54" / "อาการปิดเครื่อง · 27 พ.ย. 2569 12:27"
+> **ขั้นถัดไป:** รอผู้ใช้สั่ง commit (รวมกับงาน compact ด้านล่าง)
+
+> **📌 2026-11-28 (Linux · Claude) — /compact แบบ Claude: ข้อความเก่ายังอยู่บนจอ แต่ไม่ส่งให้โมเดล (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** compact แล้วข้อความไม่หาย ผู้ใช้เลื่อนหาข้อความเก่าได้ แต่ไม่กินโทเคน · ลบทั้งหมดใช้ /clear เอง
+> **ทำ:** `app/src/compacted-history.js` (`messagesBeforeCompaction`) เดิน `sessionManager.getBranch()` คืนข้อความก่อน `firstKeptEntryId` ของ compaction ล่าสุด (ใช้ context_edit เหมือน pi) · `tabState` วาด `[archived…, session.messages…]` แยก `messagesForUi` 2 รอบ (dedupe ไม่ข้ามกัน) · `compactionSummary` → kind `compaction` = เส้น "ย่อบทสนทนาตรงนี้" + ดูสรุป (`renderCompactionMark` ท้าย app.js, CSS `.compact-mark`) · `compaction_end` (อัตโนมัติ) ส่ง `agent:history` ให้เส้นขึ้น · สิ่งที่ส่งให้โมเดล/usage ยังเป็น `session.messages` เท่าเดิม
+> **เทสต์:** `selftest-compacted-history.js` (SessionManager จริง 2 compaction + context_edit) · `npm test` 127 ผ่าน · ทดสอบจริง FreePi บน instance แยก (NTAPI_DATA_DIR สำเนา, keepRecentTokens 40): หลัง /compact ข้อความแรกยังอยู่เหนือเส้น, โมเดลยังตอบรหัสจากสรุปได้, reload แล้วยังอยู่
+> **ระวัง:** สำเนา prefs.json มี `openTabs`/`activeSession` ชี้ไฟล์ session จริง → ต้องลบก่อนเปิด instance ทดสอบ (รอบนี้พลาดเขียนลงแชทจริง "Claude Free X" 3 บรรทัด ลบคืนแล้ว ไฟล์กลับเป็น 287 บรรทัดเหมือนเดิม)
+> **ขั้นถัดไป:** รอผู้ใช้ลอง/สั่ง commit
+
 > **📌 2026-11-28 (Linux · Claude) — ปรับความกว้างคอลัมน์แชทได้ (ยังไม่ commit · แอป 0.9.13):**
 >
 > **สั่งโดยผู้ใช้:** ให้ผู้ใช้ขยายคอลัมน์แชทเองได้ ปุ่มลากอยู่ขอบขวาฝั่งเดียว ลากแล้วขยายทั้งซ้ายและขวาพร้อมกัน ซ้ายสุดชน sidebar ขวาสุดชนขอบโปรแกรม ห้ามแตะ sidebar

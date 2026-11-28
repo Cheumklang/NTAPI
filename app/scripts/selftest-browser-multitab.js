@@ -99,7 +99,7 @@ check('every bridge tool still has a unique command', new Set(specs.map((s) => s
 check('upload takes file paths', uploadSpec.parameters?.properties?.files?.type === 'array');
 check('upload takes the ref of the input', uploadSpec.parameters?.properties?.ref?.type === 'string');
 check('upload says it reads from disk and asks', /approval/i.test(uploadSpec.description || ''));
-check('open lands in the tab already in hand', /handed over it is navigated in place/.test(openSpec.description || ''));
+check('open never reuses a handed-over tab', /never reused/.test(openSpec.description || ''));
 check('open never asks for a second window', !openSpec.parameters?.properties?.window);
 
 /* ------------------------------------------------------------- file checks */
