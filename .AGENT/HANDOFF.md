@@ -1,5 +1,13 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **📌 2026-11-28 (Linux · Claude) — ปรับความกว้างคอลัมน์แชทได้ (ยังไม่ commit · แอป 0.9.13):**
+>
+> **สั่งโดยผู้ใช้:** ให้ผู้ใช้ขยายคอลัมน์แชทเองได้ ปุ่มลากอยู่ขอบขวาฝั่งเดียว ลากแล้วขยายทั้งซ้ายและขวาพร้อมกัน ซ้ายสุดชน sidebar ขวาสุดชนขอบโปรแกรม ห้ามแตะ sidebar
+> **ทำ:** ท้าย `app/src/renderer/app.js` (`setupReadResize`) สร้าง `.read-resize` ใน `#main` ตั้ง `--read-width` บน `#main` = 2×(ระยะเมาส์ถึงกึ่งกลาง) ขั้นต่ำ 480px ใกล้ขอบ 8px ถือว่าเต็ม · เก็บใน `localStorage['ntapi.readWidth']` · ดับเบิลคลิก = คืนค่า 860px · CSS ท้าย `styles.css`
+> **เทสต์:** `scripts/check-read-resize.js` (ลากจริงใน renderer, ผ่าน 9/9) · `npm test` ผ่าน
+> **แก้เพิ่ม:** เมนูบนแถบบน (สถานะ/ดูภาพ/การคิด/โมเดล) ถูกข้อความแชทบัง เพราะ `#topbar` มี `backdrop-filter` (= stacking context) แต่ไม่มี z-index → ท้าย `styles.css` ใส่ `#topbar { position: relative; z-index: 40; }` · ยืนยันด้วย elementFromPoint: ก่อนแก้ถูกบังทั้ง 4 เมนู หลังแก้ไม่บัง
+> **ขั้นถัดไป:** รอผู้ใช้ลองแล้วสั่ง commit
+
 > **📌 2026-11-28 (Ubuntu) — ปล่อย v0.9.13 ขึ้น release แล้ว (commit 7d82345 · แอป 0.9.13):**
 >
 > **สั่งโดยผู้ใช้:** "bump ปล่อยอัปเดต" (= ส่งอัปเดต ไม่ใช่ build)

@@ -7781,3 +7781,41 @@ html[data-theme='light'] .session-item.active:not([data-color]):hover {
   margin-bottom: 10px;
 }
 .empty p { color: var(--muted); }
+
+/* ---------------- resizable reading column ----------------
+ * One handle on the column's right edge. Dragging it widens the column on both
+ * sides at once (it stays centred), up to the whole main pane: left stops at the
+ * sidebar, right at the window edge. Double-click returns to the default width.
+ * app.js sets `--read-width` on #main and places the handle (2026-11-28). */
+#main { position: relative; }
+.read-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  margin-left: -7px;
+  cursor: ew-resize;
+  z-index: 6;
+  touch-action: none;
+}
+.read-resize::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity .15s var(--ease, ease);
+}
+.read-resize:hover::after,
+.read-resize.dragging::after { opacity: .55; }
+.read-resize[hidden] { display: none; }
+html.read-resizing, html.read-resizing * { cursor: ew-resize !important; user-select: none !important; }
+
+/* Top bar above the chat (2026-11-28). Its `backdrop-filter` makes it a stacking
+ * context with no z-index, so the transcript (positioned, later in the page)
+ * painted over its popovers: status, usage, vision, thinking, model menus. */
+#topbar { position: relative; z-index: 40; }

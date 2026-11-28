@@ -16060,3 +16060,82 @@ function maybeShowGuide() {
 
 el('guideNext').addEventListener('click', advanceGuide);
 el('guideSkip').addEventListener('click', endGuide);
+
+/*
+ * Resizable reading column. The handle sits on the column's right edge only;
+ * the column stays centred, so its new width is twice the pointer's distance
+ * from the pane's centre. Clamped between READ_MIN and the full main pane.
+ */
+(function setupReadResize() {
+  const READ_KEY = 'ntapi.readWidth';
+  const READ_MIN = 480;
+  const main = el('main');
+  const wrap = main && main.querySelector('.transcript-wrap');
+  const box = main && main.querySelector('.composer-box');
+  if (!main || !wrap || !box) return;
+
+  const handle = document.createElement('div');
+  handle.className = 'read-resize';
+  handle.title = 'ลากเพื่อปรับความกว้าง · ดับเบิลคลิกเพื่อคืนค่าเดิม';
+  main.appendChild(handle);
+
+  const apply = (px) => {
+    if (px) main.style.setProperty('--read-width', `min(${Math.round(px)}px, 100%)`);
+    else main.style.removeProperty('--read-width');
+  };
+  const place = () => {
+    const m = main.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    const w = wrap.getBoundingClientRect();
+    if (!b.width || !m.width) { handle.hidden = true; return; }
+    handle.hidden = false;
+    // Keep the grab strip inside the pane when the column fills it.
+    handle.style.left = `${Math.min(b.right - m.left, m.width - 24)}px`;
+    handle.style.top = `${w.top - m.top}px`;
+  };
+
+  const saved = Number(localStorage.getItem(READ_KEY));
+  if (saved > 0) apply(saved);
+
+  let dragging = false;
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    dragging = true;
+    handle.setPointerCapture(e.pointerId);
+    handle.classList.add('dragging');
+    document.documentElement.classList.add('read-resizing');
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const m = main.getBoundingClientRect();
+    const centre = m.left + m.width / 2;
+    let px = Math.max(READ_MIN, 2 * (e.clientX - centre));
+    // Within a few pixels of the edge means "use all of it", so the column
+    // keeps filling the pane when the window grows later.
+    if (px >= m.width - 8) px = 100000;
+    apply(px);
+    place();
+  });
+  const end = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove('dragging');
+    document.documentElement.classList.remove('read-resizing');
+    try { handle.releasePointerCapture(e.pointerId); } catch {}
+    const v = main.style.getPropertyValue('--read-width').match(/min\((\d+)px/);
+    if (v) localStorage.setItem(READ_KEY, v[1]);
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+  handle.addEventListener('dblclick', () => {
+    localStorage.removeItem(READ_KEY);
+    apply(0);
+    place();
+  });
+
+  new ResizeObserver(place).observe(main);
+  new ResizeObserver(place).observe(box);
+  window.addEventListener('resize', place);
+  place();
+})();
