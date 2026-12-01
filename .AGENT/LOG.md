@@ -4797,3 +4797,68 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - CI สร้างเสร็จ: `NTAPI-Setup-0.9.15.exe` (183,216,396 B) + `latest.yml` + blockmap อยู่บน Cheumklang/NTAPI-releases
 - `latest.yml` = 0.9.15 · sha512 ตรงกับไฟล์ที่แนบ · เหลือรีลีสรุ่นเดียว (prune ทำงาน)
 - bump `app/package.json` + `app/package-lock.json` 0.9.14 → 0.9.15
+
+## 2026-12-01 — รับโมเดลใหม่เองได้ทุกเจ้า (ไม่ใช่แค่ z.ai/Mistral)
+- ใหม่ `app/src/provisional.js`: `provisionalRows({live, known, rows, contextWindow, maxTokens, vision, accept, limit})` — id ที่ `/models` บอกแต่ลิสต์มือไม่รู้ → สร้างแถวที่พื้นของเจ้านั้น, `cost: null`, และ **text-only เป็นค่าเริ่มต้น** (เดา `vision: true` ผิด = 400 กลางเทิร์น)
+- ต่อสาย: deepseek · nvidia (จำกัด 12 แถว กันท่วม) · google (รับ `gemini-*` ที่เหลือ, ตัด embed/aqa/imagen/veo/learnlm/tts, vision true) · anthropic (รับ `claude-*`, vision true) · openai (รับ id แชทที่เหลือ, vision true, ตัด embed/tts/whisper/dall/audio/image/sora) · zai/mistral เปลี่ยนมาใช้ helper ตัวเดียวกัน
+- เจ้าที่รับ catalog เต็มอยู่แล้วไม่ต้องแก้: openrouter · kilo · coarena · cloudflare · llm7 · pollinations · tokenharbor · grok · zro
+- เทสต์ใหม่ `scripts/selftest-provisional.js` (21 เช็ค) · ปรับ `selftest-deepseek.js`/`selftest-anthropic.js` ที่เคยยืนยันว่า id แปลกถูกตัดทิ้ง
+- ผล: npm test **131/131** · check:sara ok
+- ยังไม่ commit · ยังไม่ bump (0.9.15)
+
+## 2026-12-01 — ใส่ไอคอนรูปตา (ดูรูปได้) ข้างดาวในหน้าเลือกรุ่น
+- ใหม่ `app/src/model-vision.js`: `withVision(entries, catalogs)` — ติดธง `vision: true` ให้ entry ที่รุ่นของเจ้านั้น `vision` จริง (จับคู่ `provider||id`)
+- `src/freepi-bridge.js` `rebuildModelList()`: เรียก `withVision` ครั้งเดียวพร้อม catalog ทั้ง 16 เจ้า (ไม่ต้องแก้ entry builder ทีละเจ้า)
+- `renderer/app.js`: `modelOptionButton` → เพิ่ม `span.model-vision` ข้างดาว + `aria-description` + i18n `visionBadge` (en/th)
+- `renderer/styles.css`: `.model-vision` วางที่ right 30px (ซ้ายของดาว) + `.model-row.vision .model-option{padding-right:54px}`
+- `renderer/assets/vision.svg`: ไอคอนตากลาง ๆ 14px
+- แก้บั๊กที่ตัวเองทำ: EN `browserOff` ไปอยู่บรรทัดเดียวกับ `browserTitle` (i18n parser อ่านไม่เจอ)
+- เทสต์: +5 เช็คใน `selftest-provisional.js` (mark เฉพาะรุ่นที่ดูรูปได้ · id ซ้ำคนละเจ้าไม่โดน) · npm test 131/131 · check:sara ok
+- ยังไม่ commit · ยังไม่ bump (0.9.15)
+
+## 2026-12-01 — เปลี่ยนไอคอนเป็นรูปภาพ (แทนรูปตา) ขนาด 12px
+- `renderer/assets/vision.svg` เขียนใหม่: กรอบรูป + ดวงอาทิตย์ + เส้นภูเขา · วาง fill/stroke บน shape แต่ละตัว (ไม่พึ่งการสืบทอดจาก svg root)
+- `styles.css`: `.model-vision` 14px → **12px** · right 31px · opacity .65 · แถวได้ padding-right 52px
+- ตรวจด้วยการวาด geometry เดียวกันที่ 12px แล้วขยาย 8 เท่า → อ่านเป็นไอคอนรูปภาพชัด
+- ไม่แตะ JS/เทสต์ (ชุดเทสต์รอบก่อนยังเขียว 131/131)
+- ยังไม่ commit · ยังไม่ bump (0.9.15)
+
+## 2026-12-01 — ภาพที่โมเดลอ้างถึง เปิดดูในโปรแกรมได้ด้วยคลิกซ้าย (และเมนู เปิด/คลิกขวา)
+- `main.js` `resolveReadableImage`: เดิมจำกัดแค่ใน workspace + โฟลเดอร์ attachments → ตอนนี้รับพาธที่ reply ระบุได้ทุกที่ผ่าน `resolveAnyPath` (พาธอย่าง `/home/nt/Desktop/GAME2/...` ที่อยู่ข้างนอกโปรเจกต์ดูได้แล้ว) · ลบ `attachmentRoot()` ที่ไม่ใช้แล้ว
+- `renderer/app.js`: ใหม่ `showImageHere(cwd, p)` (readImage → `openImageViewer`) ใช้ 3 ที่
+  - คลิกซ้ายที่พาธใน inline code (`.body/.tool-body`) → เปิดรูปทันที · ข้ามถ้าลากเลือกข้อความอยู่
+  - คลิกซ้ายที่ `.file-link` ที่เป็นรูป → เปิดรูป (เดิมเปิดเมนูก่อน)
+  - `pathMenuAct(open)` → รูปเปิดในโปรแกรม (ครอบทั้งเมนู "เปิด" ของ file-link และเมนูคลิกขวา)
+- เทสต์ `scripts/selftest-image-viewer.js`: เปลี่ยน 3 เช็คเดิม (workspace+attachments) เป็นนโยบายใหม่ + เพิ่ม 4 เช็ค (คลิกเดียวเปิดรูป · เลือกข้อความไม่เปิด · file-link เปิดรูป · เมนูทั้งสองเปิดใน viewer)
+- npm test 131/131 · check:sara ok · ยังไม่ commit · ยังไม่ bump (0.9.15)
+
+## 2026-12-01 — แสดงจำนวนโทเคนใต้ข้อความผู้ใช้ และใต้คำตอบของ AI
+- `src/usage-totals.js`: เพิ่ม `tokenFields(usage)` (input/output/cache/reasoning + sent/replied/total · null เมื่อผู้ให้บริการไม่รายงาน) และ `foldTurnTokens(items)` (รวมโทเคนทั้งเทิร์น = ทุก assistant message ใต้ user คนนั้น → ใส่ `tokens` ที่ข้อความผู้ใช้ และ `turn` ที่ข้อความผู้ช่วยในเทิร์นเดียวกัน)
+- `src/main.js`: `messagesForUi` แนบ `usage: tokenFields(m.usage)` ตอน push assistant และคืน `foldTurnTokens(out)`
+- `renderer/app.js`: `paintTokens(wrap, tokens, mode)` อัปเดตแถวเดิมในที่ (ไม่ซ้อน เมื่อเทิร์นเดียววาดหลาย step) · เรียกใน `draw()` ทั้งสาขา user และ assistant · i18n ใหม่ 3 คีย์ (tokensSent/tokensUsed/tokensNote) ไทย+อังกฤษ
+- `styles.css`: `.msg-tokens` 11px เทา tabular-nums · ข้อความผู้ใช้ชิดขวา
+- เทสต์ใหม่ `scripts/selftest-message-tokens.js` (24 เช็ค) + ลงทะเบียนใน run-unit-tests · แก้ `selftest-recovered-turn.js` 2 จุดที่ eval source ของ `messagesForUi` (ส่ง tokenFields/foldTurnTokens เข้า scope + regex ที่เช็คสาขา user)
+- npm test 132/132 · check:sara ok · ยังไม่ commit · ยังไม่ bump (0.9.15)
+
+## 2026-12-01 — แก้บรรทัดโทเคนไม่ขึ้นทันที (ต้องสลับแชท)
+- อาการ: หลังเทิร์นจบ บรรทัดโทเคนขึ้นเฉพาะตอนสลับแชทออกแล้วกลับมา
+- สาเหตุ: ตอนเทิร์น settle มีการอัปเดตแบบ soft (`options.soft`) ที่**จงใจไม่วาด transcript ใหม่** (กันจอกระพริบ) → บับเบิลที่วาดสด ๆ ไม่มีบรรทัดโทเคน และไม่มีใครวาดใหม่ให้
+- แก้: `renderer/app.js` เพิ่ม `paintSettledTokens(view)` — หา user entry ตัวสุดท้ายใน `view.messages` + `turn` ของ assistant ใต้มัน แล้วแปะบรรทัดลง DOM ที่มีอยู่ (`.msg.user` / `.msg.assistant` ตัวสุดท้าย) · เรียกจากเส้นทาง soft settle เมื่อ `!state.busy`
+- เทสต์: +3 เช็คใน `selftest-message-tokens.js` (มีฟังก์ชัน · ถูกเรียกใน settle · อ่านเฉพาะเทิร์นที่เพิ่งจบ) · npm test 132/132 · check:sara ok
+- ไม่แตะเส้นทาง repaint เต็ม (สลับแชท) ซึ่งยังใช้ `m.tokens` / `m.turn` เหมือนเดิม
+
+## 2026-12-01 — บรรทัดโทเคนของผู้ใช้ไม่ขึ้น (ของ AI ขึ้น)
+- อาการ: ใต้คำตอบ AI ขึ้น "ใช้ไป ..." แต่ใต้ข้อความผู้ใช้ไม่ขึ้น "ส่งไป ..."
+- ตรวจแล้วข้อมูลถูก: probe `messagesForUi` กับ session จริง (.local/share/ntapi/sessions) → user item มี `tokens.sent` (17567/17675) และ assistant มี `turn` ✅ ปัญหาอยู่ที่ตัววาดฝั่ง renderer
+- เดิมวาดผู้ใช้จาก `items[start].tokens` (user entry ตัวสุดท้าย) — ถ้า entry นั้นเป็นสำเนา pending ที่ไม่มี tokens (หรือผู้ให้บริการเพิ่งเขียน usage มาช้า) จะไม่ขึ้นบรรทัด ทั้งที่ `turn` ของ assistant มีแล้ว
+- แก้: ใช้ `turn` ก้อนเดียวกันวาดทั้งสองบับเบิล — ใน `draw()` เก็บ `lastUserWrap` แล้ววาดบรรทัดผู้ใช้ตอนเจอ assistant ที่มี `m.turn` · `paintSettledTokens` หา `turn` จาก assistant ตัวสุดท้าย (หยุดที่ user ถัดไป กันเลขเก่า) แล้ววาดทั้งคู่
+- เทสต์: ปรับ 2 เช็คใน `selftest-message-tokens.js` · npm test 132/132 · check:sara ok
+- ลบสคริปต์ probe ชั่วคราวแล้ว (scripts/tmp-probe-tokens.js)
+
+## 2026-12-01 — เอาบรรทัด \"ส่งไป …\" ใต้ข้อความผู้ใช้ออก (เหลือใต้คําตอบ)
+- เหตุผล: ทําให้เข้าใจผิดว่ากดส่งแล้วไม่กินโทเคน — ของจริงผู้ให้บริการรายงาน usage ตอนตอบเสร็จ (เทิร์นเดียวกัน) ผู้ใช้สั่งให้เหลือฝั่ง AI อย่างเดียว
+- `paintTokens(wrap, tokens)` ตัดพารามิเตอร์ `mode` เหลือป้าย \"ใช้ไป …\" อย่างเดียว
+- ลบ `lastUserWrap` และการวาดบรรทัดฝั่งผู้ใช้ทั้งใน `draw()` และ `paintSettledTokens()` (เหลือ `bots[bots.length-1]`)
+- ลบ i18n `tokensSent` ทั้ง en/th · ลบ CSS `.msg.user .msg-tokens`
+- คง `foldTurnTokens` ที่ติด `tokens` ให้ user entry ไว้เหมือนเดิม (ข้อมูลเทิร์น + เทสต์อ้างถึง)
+- เทสต์ `selftest-message-tokens.js`: \"เฉพาะบับเบิลคําตอบ\" + เช็คว่า `tokensSent` ไม่กลับมา · npm test 132/132 · check:sara ok (แก้สระอํา 4 จุดใน HANDOFF/LOG)

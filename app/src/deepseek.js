@@ -17,6 +17,8 @@
  * reasoning is not passed back, and this app always sends tools.
  */
 
+const { provisionalRows } = require('./provisional');
+
 const DEEPSEEK_PROVIDER = 'deepseek';
 const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 const REQUEST_TIMEOUT_MS = 12000;
@@ -169,7 +171,7 @@ async function resolveDeepSeekModels(rawKey, { fetchImpl } = {}) {
   const check = await checkDeepSeekKey(key, { fetchImpl });
   if (check.ok) {
     const live = new Set(check.ids || []);
-    return DEEPSEEK_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) => {
+    const matched = DEEPSEEK_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) => {
       const listed = (check.models || []).find((row) => row?.id === m.id);
       // `/models` reports the real window and cap per account; use them when
       // they are numbers, and stay with the published values when they are not.
@@ -181,6 +183,17 @@ async function resolveDeepSeekModels(rawKey, { fetchImpl } = {}) {
         maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
       };
     });
+    // A new id (`deepseek-v5`…) appears on `/models` before a release names it;
+    // it joins the picker as text-only so it cannot be handed a picture.
+    const fresh = provisionalRows({
+      live: [...live],
+      known: DEEPSEEK_MODEL_CANDIDATES.map((m) => m.id),
+      rows: check.models,
+      contextWindow: DEEPSEEK_MODEL_CANDIDATES[0].contextWindow,
+      maxTokens: DEEPSEEK_MODEL_CANDIDATES[0].maxTokens,
+    });
+    const out = matched.concat(fresh);
+    return out.length ? out : [DEEPSEEK_MODEL_CANDIDATES[0]];
   }
   if (check.offline) return [DEEPSEEK_MODEL_CANDIDATES[0]];
   return [];

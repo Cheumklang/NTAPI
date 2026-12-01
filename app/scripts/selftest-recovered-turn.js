@@ -59,6 +59,9 @@ const splitAttachmentNotes = (text) => {
   return { text: cleaned, imagePaths };
 };
 const splitSkillExpansion = (text) => ({ text, skill: '' });
+// Main folds the token figures onto the turn before handing the list to the
+// window; the real fold is required so this file tests the builder as shipped.
+const { tokenFields, foldTurnTokens } = require('../src/usage-totals');
 // Same normalisation main.js uses to ask "is this text already in here?".
 const searchKey = (text) => String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const build = new Function(
@@ -68,6 +71,8 @@ const build = new Function(
   'parseUnifiedDiff',
   'friendlyProviderError',
   'searchKey',
+  'tokenFields',
+  'foldTurnTokens',
   `return (${source});`
 )(
   splitAttachmentNotes,
@@ -75,7 +80,9 @@ const build = new Function(
   'ntapi.interrupted-turn',
   () => null,
   () => ({ text: '' }),
-  searchKey
+  searchKey,
+  tokenFields,
+  foldTurnTokens
 );
 
 /* ------------------------------------------------- two sends, one turn */
@@ -302,7 +309,7 @@ check(
 const renderer = fs.readFileSync(path.join(root, 'src/renderer/app.js'), 'utf8');
 check(
   'the window draws one bubble per user entry',
-  /if \(m\.kind === 'user'\) \{\n\s*renderUserMessage\(/.test(renderer)
+  /if \(m\.kind === 'user'\) \{\n\s*const userWrap = renderUserMessage\(/.test(renderer)
 );
 
 /* ------------------------ a turn that only thought (2026-11-26) */
@@ -408,6 +415,8 @@ async function recoveryTurn(draft) {
     'withoutTodoReminder',
     'isLimitError',
     'isUpgradeRequiredText',
+    'tokenFields',
+    'foldTurnTokens',
     `return (${source});`
   )(
     (t) => ({ text: String(t || '').trim(), imagePaths: [], filePaths: [] }),
@@ -418,7 +427,9 @@ async function recoveryTurn(draft) {
     realKey,
     (c) => c,
     () => false,
-    () => false
+    () => false,
+    tokenFields,
+    foldTurnTokens
   );
   for (const [label, typed, stored] of [
     ['with words', `/skill:clip ${ask}`, expandedAsk],

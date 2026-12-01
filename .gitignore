@@ -36,3 +36,6 @@ app/C:*
 # Agent scratch space and generated graph output: never source, never shipped.
 .pi/
 graphify-out/
+
+# Files fetched for the user, not part of the project.
+Downloads/

@@ -13,6 +13,8 @@
  * only what the picker falls back to when the catalog cannot be read.
  */
 
+const { provisionalRows } = require('./provisional');
+
 const MISTRAL_PROVIDER = 'mistral';
 const MISTRAL_BASE_URL = 'https://api.mistral.ai/v1';
 const REQUEST_TIMEOUT_MS = 12000;
@@ -188,24 +190,15 @@ async function resolveMistralModels(rawKey, { fetchImpl } = {}) {
     // New chat ids appear on the account before a release names them. Keep them
     // with the family floor; embeddings, OCR, moderation and audio are not chat
     // routes and stay out. Only the Pixtral line is a known vision spelling.
-    const known = new Set(MISTRAL_MODEL_CANDIDATES.map((m) => m.id));
-    const fresh = [...live]
-      .filter((id) => !known.has(id) && !NON_CHAT_ID.test(id))
-      .sort()
-      .map((id) => {
-        const listed = (check.models || []).find((row) => row?.id === id);
-        const contextWindow = Number(listed?.context_window);
-        const maxTokens = Number(listed?.max_output_tokens);
-        return {
-          id,
-          name: id,
-          contextWindow:
-            Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : 128000,
-          maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 8192,
-          vision: /^pixtral/.test(id),
-          cost: null,
-        };
-      });
+    const fresh = provisionalRows({
+      live: [...live],
+      known: MISTRAL_MODEL_CANDIDATES.map((m) => m.id),
+      rows: check.models,
+      contextWindow: 128000,
+      maxTokens: 8192,
+      vision: (id) => /^pixtral/.test(id),
+      accept: (id) => !NON_CHAT_ID.test(id),
+    });
 
     const out = matched.concat(fresh);
     return out.length ? out : [MISTRAL_MODEL_CANDIDATES[0]];

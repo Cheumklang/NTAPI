@@ -23,6 +23,8 @@
  * badge a promise the account cannot always keep.
  */
 
+const { provisionalRows } = require('./provisional');
+
 const GOOGLE_PROVIDER = 'google';
 const GOOGLE_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const REQUEST_TIMEOUT_MS = 12000;
@@ -222,7 +224,18 @@ async function resolveGoogleModels(rawKey, { fetchImpl } = {}) {
       })
     );
   }
-  return out;
+  // A family nobody listed yet (`gemini-4-pro`) is still a chat model the key
+  // can call, so it joins the picker. Embedding/vision-generation ids are not.
+  const fresh = provisionalRows({
+    live,
+    known: out.map((m) => m.id),
+    rows,
+    contextWindow: 32768,
+    maxTokens: 8192,
+    vision: () => true,
+    accept: (id) => /^gemini-/.test(id) && !/embed|aqa|imagen|veo|learnlm|tts/.test(id),
+  });
+  return out.concat(fresh);
 }
 
 function toModel(candidate, id, overrides = {}) {

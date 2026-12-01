@@ -244,7 +244,7 @@ const { focusExistingWindow } = require('./single-instance');
 const { isUserAbort } = require('./turn-abort');
 const { createLoopGuard } = require('./thinking-loop');
 const { promptOptionsFor } = require('./prompt-mode');
-const { usageTotals } = require('./usage-totals');
+const { usageTotals, tokenFields, foldTurnTokens } = require('./usage-totals');
 const { fetchUsdThb } = require('./fx-rate');
 
 /**
@@ -2988,6 +2988,9 @@ function messagesForUi(messages) {
           thinking,
           tools,
           ts: m.timestamp,
+          // The provider's own numbers for this request, when it reported any.
+          // Folded onto the whole turn by `foldTurnTokens` before this returns.
+          usage: tokenFields(m.usage),
           unfinished: m.stopReason === 'aborted' || m.stopReason === 'toolUse',
         });
       } else if (m.stopReason === 'error') {
@@ -3028,7 +3031,7 @@ function messagesForUi(messages) {
       });
     }
   }
-  return out;
+  return foldTurnTokens(out);
 }
 
 function tabSummary(tabId) {
@@ -7140,25 +7143,14 @@ function resolveInsideWorkspace(cwd, target) {
   return abs === root || abs.startsWith(root + path.sep) ? abs : null;
 }
 
-/**
- * The picture a prompt brought with it may live outside the workspace.
- *
- * Chat attachments are written to `outputs/.ntapi-attachments` under the app
- * data root, not into the project folder, so the workspace rule above refused
- * them and a replayed message could not get its thumbnail back. That one folder
- * is readable as well — nothing else is added to the allowlist.
- */
-function attachmentRoot(cwd) {
-  return path.resolve(resolveFolder('attachments', cwd));
-}
-
 function resolveReadableImage(cwd, target) {
   const inside = resolveInsideWorkspace(cwd, target);
   if (inside) return inside;
-  if (!cwd || !target) return null;
-  const abs = path.resolve(String(cwd), String(target));
-  const root = attachmentRoot(cwd);
-  return abs.startsWith(root + path.sep) ? abs : null;
+  if (!target) return null;
+  // A reply may name a picture outside the project (`/home/nt/Desktop/...`). The
+  // right-click menu already hands those to the desktop, so the viewer accepts
+  // the same path instead of sending the reader to another program (2026-12-01).
+  return resolveAnyPath(cwd, target);
 }
 
 function imageMimeFor(ext) {

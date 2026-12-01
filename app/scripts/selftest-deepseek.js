@@ -159,14 +159,20 @@ async function main() {
   /* ------------------------------ the live catalog --------------------------- */
 
   const live = await resolveDeepSeekModels('sk-ok', { fetchImpl: good });
-  check('the catalog keeps the ids the account can call', live.length === 2);
-  check('a retired id is not offered', !live.some((m) => m.id === 'deepseek-chat'));
+  check(
+    'the catalog keeps the ids the account can call',
+    live.map((m) => m.id).join(',') === 'deepseek-flash,deepseek-v4-pro,deepseek-chat',
+    live.map((m) => m.id).join(',')
+  );
+  // The hand list is not the catalog: an id the account lists but a release
+  // never named still joins the picker, text-only, so a new model is usable
+  // without waiting for an update.
   check('a live row keeps its name and plan', live[0].name === 'DeepSeek V4.1 Flash');
-
-  const gone = await resolveDeepSeekModels('sk-ok', {
-    fetchImpl: fakeFetch({ body: { data: [{ id: 'some-other-model' }] } }),
-  });
-  check('a catalog with none of our ids offers nothing', gone.length === 0);
+  check(
+    'an unnamed id joins text-only',
+    live.find((m) => m.id === 'deepseek-chat')?.vision === false,
+    JSON.stringify(live.find((m) => m.id === 'deepseek-chat'))
+  );
 
   const flaky = await resolveDeepSeekModels('sk-ok', {
     fetchImpl: fakeFetch({ error: new Error('socket hang up') }),

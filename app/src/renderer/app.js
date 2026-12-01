@@ -2938,6 +2938,62 @@ function renderUserMessage(text, attachments, extra = {}) {
 }
 
 /**
+ * The token line under a bubble.
+ *
+ * Every figure here was reported by the provider; a model that reports nothing
+ * gets no line rather than a zero that would read as "free". The row is updated
+ * in place, because a tool-using turn draws several assistant messages into the
+ * same bubble and only the turn's total belongs under it.
+ *
+ * Only the reply carries the line. The question was shown the same figures until
+ * 2026-12-01 and it read as if sending cost nothing until the answer arrived; one
+ * line per turn, under the answer, is what it means.
+ */
+function paintTokens(wrap, tokens) {
+  if (!wrap || !tokens) return;
+  const n = (value) => Number(value || 0).toLocaleString();
+  const line = wrap.querySelector(':scope > .msg-tokens') || document.createElement('div');
+  line.className = 'msg-tokens';
+  line.textContent = t('tokensUsed', { total: n(tokens.total), sent: n(tokens.sent), replied: n(tokens.replied) });
+  line.title = t('tokensNote', {
+    sent: n(tokens.sent),
+    input: n(tokens.input),
+    cache: n(tokens.cache),
+    replied: n(tokens.replied),
+    reasoning: n(tokens.reasoning),
+    calls: n(tokens.calls),
+  });
+  if (!line.parentElement) wrap.appendChild(line);
+}
+
+/**
+ * Write the token lines onto the turn that was just drawn live.
+ *
+ * A settle leaves the DOM alone on purpose (`options.soft`), so the figures —
+ * which exist only once main has folded the provider's usage — have to be put on
+ * the bubbles already on screen. Without this the line showed up only after
+ * switching chat away and back (2026-12-01), because nothing repainted it.
+ */
+function paintSettledTokens(view) {
+  const items = (view && view.messages) || [];
+  // Only the turn that just settled: a reply with no figures of its own ends the
+  // search, so an older turn's numbers can never be painted onto this one.
+  let turn = null;
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    const item = items[i];
+    if (!item) continue;
+    if (item.kind === 'assistant' && item.turn) {
+      turn = item.turn;
+      break;
+    }
+    if (item.kind === 'user') break;
+  }
+  if (!turn) return;
+  const bots = transcript.querySelectorAll('.msg.assistant');
+  if (bots.length) paintTokens(bots[bots.length - 1], turn);
+}
+
+/**
  * A message typed while the agent is working is held for a few seconds first.
  *
  * Sending mid-turn was instant and final: a typo, or a second thought, could not
@@ -3427,7 +3483,7 @@ function modelOptionButton(model, current) {
   const fav = favoriteModels.has(modelKey(model));
 
   const holder = document.createElement('div');
-  holder.className = 'model-row';
+  holder.className = 'model-row' + (model.vision ? ' vision' : '');
 
   const row = document.createElement('button');
   row.type = 'button';
@@ -3444,6 +3500,9 @@ function modelOptionButton(model, current) {
   row.dataset.search =
     `${provider} ${name} ${model.id} ${plan} ${plan === 'paid' ? 'paid เสียเงิน' : 'free ฟรี'}`.toLowerCase();
   row.tabIndex = -1;
+  // A row that reads a picture says so: whether the screenshot was understood
+  // or never seen is worth one glyph next to the star.
+  if (model.vision) row.setAttribute('aria-description', t('visionBadge'));
 
   const check = document.createElement('span');
   check.className = 'model-option-check';
@@ -3484,7 +3543,16 @@ function modelOptionButton(model, current) {
   star.setAttribute('aria-label', star.title);
   star.setAttribute('aria-pressed', String(fav));
 
-  holder.append(row, star);
+  holder.append(row);
+  if (model.vision) {
+    const eye = document.createElement('span');
+    eye.className = 'model-vision';
+    eye.title = t('visionBadge');
+    eye.setAttribute('role', 'img');
+    eye.setAttribute('aria-label', t('visionBadge'));
+    holder.append(eye);
+  }
+  holder.append(star);
   return holder;
 }
 
@@ -4127,7 +4195,7 @@ function renderActiveTab() {
   const gaps = [];
   const draw = (m) => {
     if (m.kind === 'user') {
-      renderUserMessage(m.text, [...(m.images || []), ...fileChipsFor(m.filePaths)], { imagePaths: m.imagePaths, cwd: view.cwd });
+      const userWrap = renderUserMessage(m.text, [...(m.images || []), ...fileChipsFor(m.filePaths)], { imagePaths: m.imagePaths, cwd: view.cwd });
       currentAssistant = null;
     } else if (m.kind === 'assistant') {
       const text = m.text || '';
@@ -4181,6 +4249,9 @@ function renderActiveTab() {
           card.querySelector('.tool-status').textContent = t('toolNoResult');
         }
       }
+      // Under the bubble this step belongs to, so a turn drawn as four steps still
+      // carries the one line that says what the whole turn cost.
+      paintTokens(wrap, m.turn);
     } else if (m.kind === 'compaction') {
       renderCompactionMark(m);
       currentAssistant = null;
@@ -6170,7 +6241,12 @@ function applyTabState(state, options = {}) {  if (!state) return;
       modelFallback: state.modelFallback || null,
       usage: state.usage || null,
     });
-    if (!state.busy) view.liveMessages = [];
+    if (!state.busy) {
+      view.liveMessages = [];
+      // The numbers arrive with this very state, and nothing is rebuilt here: the
+      // lines go onto the turn that is already drawn (2026-12-01).
+      paintSettledTokens(view);
+    }
     if (state.cwd) lastWorkspace = state.cwd;
     if (state.name && sessionTitle.value !== state.name && document.activeElement !== sessionTitle) {
       sessionTitle.value = state.name;
@@ -9129,6 +9205,20 @@ function openImageViewer(src, caption = '') {
   imageViewerClose?.focus();
 }
 
+/**
+ * Show a picture the reply named, here instead of in another program.
+ *
+ * The menu could already hand the file to the desktop's own viewer, which meant
+ * leaving the app to look at a screenshot the agent had just mentioned
+ * (2026-12-01).
+ */
+async function showImageHere(cwd, p) {
+  const shown = await api.readImage(cwd, p).catch(() => null);
+  if (!shown?.ok) return false;
+  openImageViewer(shown.dataUri, p);
+  return true;
+}
+
 function closeImageViewer() {
   if (!imageViewer || imageViewer.hidden) return;
   imageViewer.hidden = true;
@@ -10787,6 +10877,21 @@ function openFileMenu(anchor, rel, cwd) {
   menu.style.left = `${Math.round(Math.max(8, Math.min(r.left, window.innerWidth - width - 8)))}px`;
 }
 
+/*
+ * A path in inline code is where a reply usually names its picture, and that
+ * span carried no control of its own: the reader had to right-click for the
+ * menu. One left click now shows the picture — unless the click is a drag over
+ * words meant to be copied.
+ */
+document.addEventListener('click', async (e) => {
+  if (!(e.target instanceof Element)) return;
+  if (e.target.closest('.file-link')) return;
+  if (window.getSelection()?.toString()) return;
+  const p = pathInReply(e.target);
+  if (!p || mediaKindOf(p) !== 'image') return;
+  if (await showImageHere(activeView()?.cwd || '', p)) e.preventDefault();
+});
+
 document.addEventListener('click', (e) => {
   const target = e.target instanceof Element ? e.target : null;
   if (target) {
@@ -10845,9 +10950,11 @@ function linkFilePaths(container, cwd) {
       link.className = 'file-link';
       link.textContent = raw;
       link.title = t('fileActions');
-      link.addEventListener('click', (e) => {
+      link.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        // A picture opens on the first click; anything else still offers its menu.
+        if (mediaKindOf(raw) === 'image' && (await showImageHere(cwd, raw))) return;
         openFileMenu(link, raw, cwd);
       });
       frag.appendChild(link);
@@ -10889,6 +10996,8 @@ function pathInReply(target) {
 }
 
 async function pathMenuAct(cwd, p, action) {
+  // "Open" on a picture means look at it: the viewer here, not another program.
+  if (action === 'open' && mediaKindOf(p) === 'image' && (await showImageHere(cwd, p))) return;
   const res = await api.pathAction(cwd, p, action).catch(() => null);
   if (!res?.ok) showNotice(res?.error === 'missing' ? t('pathMissing') : t('fileOpenFailed'));
 }
@@ -14509,6 +14618,10 @@ Object.assign(STRINGS.en, {
   favorites: 'Favorites',
   star: 'Add to favorites',
   unstar: 'Remove from favorites',
+  visionBadge: 'Reads images',
+  tokensUsed: '{total} tokens used (sent {sent} · replied {replied})',
+  tokensNote:
+    'Sent {sent} — prompt {input}, cache {cache}. Replied {replied} — reasoning {reasoning}. The turn asked {calls} time(s).',
   newChat: 'New chat',
   settingsItem: 'Settings',
   searchItem: 'Search conversation',
@@ -14698,6 +14811,10 @@ Object.assign(STRINGS.th, {
   favorites: 'รายการโปรด',
   star: 'เพิ่มในรายการโปรด',
   unstar: 'เอาออกจากรายการโปรด',
+  visionBadge: 'ดูรูปได้',
+  tokensUsed: 'ใช้ไป {total} โทเคน (ส่ง {sent} · ตอบ {replied})',
+  tokensNote:
+    'ส่ง {sent} — prompt {input}, cache {cache} · ตอบ {replied} — คิด {reasoning} · เทิร์นนี้ถาม {calls} ครั้ง',
   newChat: 'แชทใหม่',
   settingsItem: 'ตั้งค่า',
   searchItem: 'ค้นหาในบทสนทนา',

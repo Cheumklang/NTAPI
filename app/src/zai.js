@@ -14,6 +14,8 @@
  * already understands over an `openai-completions` registration.
  */
 
+const { provisionalRows } = require('./provisional');
+
 const ZAI_PROVIDER = 'zai';
 const ZAI_BASE_URL = 'https://api.z.ai/api/paas/v4';
 const ZAI_PLAN = 'paid';
@@ -195,27 +197,18 @@ async function resolveZaiModels(rawKey, { fetchImpl } = {}) {
       maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
     };
   });
-  // A new GLM id reaches the account before a release names it. Keep it rather
-  // than hiding it: the window comes from /models when published, otherwise from
-  // the family floor. `v` is the only GLM vision spelling, so it decides the
-  // image part; an id that is not `glm-*` is not ours and stays out.
-  const known = new Set(ZAI_MODEL_CANDIDATES.map((m) => m.id));
-  const fresh = [...live]
-    .filter((id) => !known.has(id) && /^glm-/.test(id))
-    .sort()
-    .map((id) => {
-      const listed = (check.models || []).find((row) => row?.id === id);
-      const contextWindow = Number(listed?.context_window);
-      const maxTokens = Number(listed?.max_output_tokens);
-      return {
-        id,
-        name: id,
-        contextWindow: Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : 131072,
-        maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 98304,
-        vision: /v$/.test(id),
-        cost: null,
-      };
-    });
+  // A new GLM id reaches the account before a release names it: keep it instead
+  // of hiding it. `v` is the only GLM vision spelling; an id that is not `glm-*`
+  // is not ours and stays out.
+  const fresh = provisionalRows({
+    live: [...live],
+    known: ZAI_MODEL_CANDIDATES.map((m) => m.id),
+    rows: check.models,
+    contextWindow: 131072,
+    maxTokens: 98304,
+    vision: (id) => /v$/.test(id),
+    accept: (id) => /^glm-/.test(id),
+  });
   const out = matched.concat(fresh);
   return out.length ? out : [ZAI_MODEL_CANDIDATES[0]];
 }

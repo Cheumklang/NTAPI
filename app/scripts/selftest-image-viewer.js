@@ -161,17 +161,36 @@ check(
 const readImage = body(main, 'resolveReadableImage');
 check('a reader for saved pictures exists', Boolean(readImage));
 check('it reads inside the workspace', /resolveInsideWorkspace\(cwd, target\)/.test(readImage));
-check('it also allows the chat attachment folder', /attachmentRoot\(cwd\)/.test(readImage));
-check('it still refuses anything outside both', /abs\.startsWith\(root \+ path\.sep\) \? abs : null/.test(readImage));
+// A reply that names a screenshot somewhere else on disk is exactly the case the
+// reader had to grow for: the desktop would open it, the app refused (2026-12-01).
+check(
+  'a picture named outside the project is read too',
+  /return resolveAnyPath\(cwd, target\)/.test(readImage)
+);
+check('an empty path still reads nothing', /if \(!target\) return null/.test(readImage));
+
+/* ---------- 1b. a picture opens here on the first click ---------- */
+
+check(
+  'a picture in inline code opens on one left click',
+  /showImageHere\(activeView\(\)\?\.cwd \|\| '', p\)/.test(app)
+);
+check(
+  'selecting words is not a request to open a file',
+  /if \(window\.getSelection\(\)\?\.toString\(\)\) return;/.test(app)
+);
+check(
+  'a file link opens its picture instead of its menu',
+  /mediaKindOf\(raw\) === 'image' && \(await showImageHere\(cwd, raw\)\)/.test(app)
+);
+check(
+  'both menus open a picture in the viewer',
+  /action === 'open' && mediaKindOf\(p\) === 'image'/.test(app)
+);
 check(
   'the image IPC uses that reader',
   /ipcMain\.handle\('fs:readImage'[\s\S]{0,120}resolveReadableImage\(cwd, target\)/.test(main)
 );
-check(
-  'the attachment folder is the configured one',
-  /function attachmentRoot\(cwd\) \{\s*\n\s*return path\.resolve\(resolveFolder\('attachments', cwd\)\);/.test(main)
-);
-
 const renderUser = body(app, 'renderUserMessage');
 check(
   'the bubble accepts saved picture paths',

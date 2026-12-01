@@ -128,4 +128,66 @@ function recentTurns(totals, count = 2) {
   return out;
 }
 
-module.exports = { usageTotals, recentTurns, turnDelta };
+/**
+ * The five numbers one `usage` block carries, in the shape a bubble shows.
+ *
+ * `cache` is folded from read+write and `total` is what the request consumed:
+ * the prompt it read (cache included — that is the same conversation re-sent) plus
+ * what it wrote back. Returns null when the provider reported nothing, so a
+ * caller can tell "no usage" from "zero usage".
+ */
+function tokenFields(usage) {
+  if (!usage || typeof usage !== 'object') return null;
+  const out = {
+    input: num(usage.input),
+    output: num(usage.output),
+    cache: num(usage.cacheRead) + num(usage.cacheWrite),
+    reasoning: num(usage.reasoning),
+  };
+  out.sent = out.input + out.cache;
+  out.replied = out.output || out.reasoning;
+  out.total = out.sent + out.replied;
+  return out;
+}
+
+/**
+ * Fold the token figures onto the transcript the window draws.
+ *
+ * One turn is one user message plus every assistant message under it (a turn
+ * that used tools asks the model several times), so the figures are summed per
+ * turn and the same numbers hang under both bubbles: the user's says what was
+ * sent, the reply's says what came back and what the turn cost.
+ *
+ * @param {Array} items  UI messages in order, assistant ones carrying `usage`.
+ * @returns {Array} the same array: `tokens` on a user item, `turn` on the
+ *          assistant items of that turn. Untouched when no provider reported.
+ */
+function foldTurnTokens(items) {
+  const list = Array.isArray(items) ? items : [];
+  for (let i = 0; i < list.length; i += 1) {
+    if (!list[i] || list[i].kind !== 'user') continue;
+    const turn = { calls: 0, input: 0, cache: 0, output: 0, reasoning: 0 };
+    let end = i + 1;
+    for (; end < list.length && list[end] && list[end].kind !== 'user'; end += 1) {
+      const usage = list[end].usage;
+      if (!usage) continue;
+      turn.calls += 1;
+      turn.input += usage.input;
+      turn.cache += usage.cache;
+      turn.output += usage.output;
+      turn.reasoning += usage.reasoning;
+    }
+    // Sealed from the fold's own fields: `tokenFields` reads a provider block
+    // (`cacheRead`/`cacheWrite`), and this turn is already summed.
+    if (!turn.calls) continue;
+    const replied = turn.output || turn.reasoning;
+    const sealed = { ...turn, sent: turn.input + turn.cache, replied, total: turn.input + turn.cache + replied };
+    list[i].tokens = sealed;
+    for (let k = i + 1; k < end; k += 1) {
+      if (list[k] && list[k].kind === 'assistant') list[k].turn = sealed;
+    }
+  }
+  return list;
+}
+
+module.exports = { usageTotals, recentTurns, turnDelta, tokenFields, foldTurnTokens };

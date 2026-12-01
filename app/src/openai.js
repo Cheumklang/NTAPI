@@ -13,8 +13,12 @@
  * picker never has to guess.
  */
 
+const { provisionalRows } = require('./provisional');
+
 const OPENAI_PROVIDER = 'openai';
 const OPENAI_BASE_URL = 'https://api.openai.com/v1';
+// Not chat routes: /v1/models also lists embeddings, TTS, whisper, images.
+const NON_CHAT_ID = /(embed|moderation|tts|whisper|dall|audio|realtime|transcri|image|sora|davinci|babbage)/;
 const REQUEST_TIMEOUT_MS = 12000;
 
 const OPENAI_MODEL_CANDIDATES = [
@@ -200,7 +204,20 @@ async function resolveOpenaiModels(rawKey, { fetchImpl } = {}) {
       maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
     };
   });
-  return matched.length ? matched : [OPENAI_MODEL_CANDIDATES[0]];
+  // A gpt id nobody listed yet (`gpt-6`) joins the picker with the image part:
+  // every current chat model on this endpoint reads a picture. Embeddings, TTS,
+  // whisper, moderation, image and audio routes are not chat at all.
+  const fresh = provisionalRows({
+    live: [...live],
+    known: OPENAI_MODEL_CANDIDATES.map((m) => m.id),
+    rows: check.models,
+    contextWindow: OPENAI_MODEL_CANDIDATES[0].contextWindow,
+    maxTokens: OPENAI_MODEL_CANDIDATES[0].maxTokens,
+    vision: () => true,
+    accept: (id) => !NON_CHAT_ID.test(id),
+  });
+  const out = matched.concat(fresh);
+  return out.length ? out : [OPENAI_MODEL_CANDIDATES[0]];
 }
 
 module.exports = {

@@ -16,6 +16,8 @@
  * of failing a turn.
  */
 
+const { provisionalRows } = require('./provisional');
+
 const ANTHROPIC_PROVIDER = 'anthropic';
 const ANTHROPIC_BASE_URL = 'https://api.anthropic.com';
 /** Pin the API version: the Messages API requires it on every request. */
@@ -198,7 +200,18 @@ async function resolveAnthropicModels(rawKey, { fetchImpl } = {}) {
     const id = exact || dated[0];
     if (id) out.push(toModel(candidate, id));
   }
-  return out;
+  // A claude id with no family in the hand list (`claude-5-sonnet-…`) is still
+  // a chat model; every Claude reads a picture, so it keeps the image part.
+  const fresh = provisionalRows({
+    live,
+    known: out.map((m) => m.id),
+    rows: check.models,
+    contextWindow: 200000,
+    maxTokens: 8192,
+    vision: () => true,
+    accept: (id) => /^claude-/.test(id),
+  });
+  return out.concat(fresh);
 }
 
 function toModel(candidate, id) {

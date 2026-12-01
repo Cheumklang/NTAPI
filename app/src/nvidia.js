@@ -19,6 +19,8 @@
  * candidate says it takes images, so no image is ever sent to a text endpoint.
  */
 
+const { provisionalRows } = require('./provisional');
+
 const NVIDIA_PROVIDER = 'nvidia';
 const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 const REQUEST_TIMEOUT_MS = 8000;
@@ -183,7 +185,18 @@ async function resolveNvidiaModels(rawKey, { fetchImpl } = {}) {
   const check = await checkNvidiaKey(key, { fetchImpl });
   if (check.ok) {
     const live = new Set(check.ids || []);
-    return NVIDIA_MODEL_CANDIDATES.filter((m) => live.has(m.id));
+    const matched = NVIDIA_MODEL_CANDIDATES.filter((m) => live.has(m.id));
+    // NVIDIA publishes hundreds of ids: the cap keeps the rows we documented
+    // first and puts the newest handful after them, text-only.
+    const fresh = provisionalRows({
+      live: [...live],
+      known: NVIDIA_MODEL_CANDIDATES.map((m) => m.id),
+      rows: check.models,
+      contextWindow: NVIDIA_MODEL_CANDIDATES[0].contextWindow,
+      maxTokens: NVIDIA_MODEL_CANDIDATES[0].maxTokens,
+      limit: 12,
+    });
+    return matched.concat(fresh);
   }
   if (check.offline) return [NVIDIA_MODEL_CANDIDATES[0]];
   return [];

@@ -1,0 +1,96 @@
+/**
+ * The token line under a message.
+ *
+ * A provider reports its own `usage` for every request; what a reader wants is
+ * the figure under the thing they wrote and the figure under the answer they
+ * got. This checks the fold that turns per-request usage into one turn, and that
+ * both bubbles paint it.
+ *
+ * Run: node scripts/selftest-message-tokens.js
+ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { tokenFields, foldTurnTokens } = require('../src/usage-totals');
+
+const root = path.join(__dirname, '..', 'src');
+const app = fs.readFileSync(path.join(root, 'renderer', 'app.js'), 'utf8');
+const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'renderer', 'styles.css'), 'utf8');
+
+let failures = 0;
+function check(name, ok) {
+  if (ok) {
+    console.log(`PASS ${name}`);
+  } else {
+    console.log(`FAIL ${name}`);
+    failures += 1;
+  }
+}
+
+/* ---------- one request's numbers ---------- */
+
+const one = tokenFields({ input: 100, output: 20, cacheRead: 900, cacheWrite: 5, reasoning: 7 });
+check('the prompt is the input', one.input === 100);
+check('the reply is the output', one.output === 20);
+check('cache read and write are folded together', one.cache === 905);
+check('what was sent counts the cache', one.sent === 1005);
+check('the total is sent plus replied', one.total === 1025);
+check('a request with no usage reports nothing', tokenFields(undefined) === null);
+check('zero usage is not the same as no usage', tokenFields({ input: 0, output: 0 }).total === 0);
+
+/* ---------- one turn, several requests ---------- */
+
+const transcript = [
+  { kind: 'user', text: 'hi' },
+  { kind: 'assistant', text: 'let me look', usage: tokenFields({ input: 10, output: 5, cacheRead: 100 }) },
+  { kind: 'tool', name: 'read' },
+  { kind: 'assistant', text: 'done', usage: tokenFields({ input: 20, output: 15, cacheRead: 200 }) },
+  { kind: 'user', text: 'thanks' },
+  { kind: 'assistant', text: 'welcome', usage: tokenFields({ input: 30, output: 2 }) },
+];
+foldTurnTokens(transcript);
+
+check('the user message carries the turn it caused', Boolean(transcript[0].tokens));
+check('both requests were counted', transcript[0].tokens.calls === 2);
+check('the sent figure is the sum of both prompts', transcript[0].tokens.sent === 330);
+check('the replied figure is the sum of both replies', transcript[0].tokens.replied === 20);
+check('the total covers both', transcript[0].tokens.total === 350);
+check('every assistant step of the turn shares the figure', transcript[1].turn === transcript[0].tokens);
+check('including the last step', transcript[3].turn === transcript[0].tokens);
+check('the next message gets its own figure', transcript[4].tokens.calls === 1 && transcript[4].tokens.sent === 30);
+
+/* ---------- what a provider reported nothing for ---------- */
+
+const bare = foldTurnTokens([{ kind: 'user', text: 'hi' }, { kind: 'assistant', text: 'hi' }]);
+check('a message with no usage gets no line', !bare[0].tokens && !bare[1].turn);
+const mixed = foldTurnTokens([
+  { kind: 'user', text: 'a' },
+  { kind: 'assistant', text: 'b' },
+  { kind: 'assistant', text: 'c', usage: tokenFields({ input: 5, output: 1 }) },
+]);
+check('a turn with one reporting step still counts', mixed[0].tokens.sent === 5);
+check('the silent step still shares the turn figure', mixed[1].turn === mixed[0].tokens);
+check('the reporting step carries it', mixed[2].turn === mixed[0].tokens);
+check('no list is not a crash', Array.isArray(foldTurnTokens(null)));
+
+/* ---------- it is wired to the reply bubble only ---------- */
+
+check('the transcript folds the turn before drawing it', /return foldTurnTokens\(out\)/.test(main));
+check('the stored usage is read from the provider block', /usage: tokenFields\(m\.usage\)/.test(main));
+check('the reply bubble is painted', /paintTokens\(wrap, m\.turn\)/.test(app));
+check('the question keeps no line of its own', !/paintTokens\([^)]*'user'/.test(app));
+check('no "sent" label is left in the dictionary', !/tokensSent/.test(app));
+check('the row is updated in place, not stacked', /wrap\.querySelector\(':scope > \.msg-tokens'\)/.test(app));
+check('a model that reported nothing paints nothing', /if \(!wrap \|\| !tokens\) return;/.test(app));
+// The settle leaves the DOM alone, so the line has to be written onto it there
+// or it only appears after the chat is switched away and back (2026-12-01).
+check('the settled turn is painted without a repaint', /function paintSettledTokens\(view\)/.test(app));
+check('the settle path calls it', /paintSettledTokens\(view\);\n\s*\}\n\s*if \(state\.cwd\) lastWorkspace/.test(app));
+check('only the turn that just settled is read', /paintTokens\(bots\[bots\.length - 1\], turn\)/.test(app));
+check('the row has its own style', /\.msg-tokens \{/.test(css));
+
+console.log(failures === 0 ? '\nAll message-token checks passed.' : `\n${failures} message-token check(s) failed.`);
+process.exitCode = failures === 0 ? 0 : 1;

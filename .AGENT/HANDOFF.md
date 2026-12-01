@@ -1,5 +1,52 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **📌 2026-12-01 (Linux · pi) — เหลือบรรทัดโทเคนแค่ใต้คําตอบ AI (ยังไม่ commit):**
+>
+> **ที่มา:** บรรทัด "ส่งไป …" ใต้ข้อความผู้ใช้ทําให้เข้าใจผิดว่ากดส่งแล้วไม่กินโทเคน (ความจริงผู้ให้บริการรายงาน usage ตอนตอบเสร็จ) → **ผู้ใช้สั่งเอาออก**
+> **ทํา:** `paintTokens(wrap, tokens)` ตัด `mode` เหลือป้ายเดียว · ลบ `lastUserWrap` + การวาดฝั่งผู้ใช้ใน `draw()`/`paintSettledTokens` · ลบ i18n `tokensSent` (en/th) · ลบ CSS `.msg.user .msg-tokens`
+> **คงไว้:** `foldTurnTokens` ยังติด `tokens` ให้ user entry (ข้อมูลเทิร์น ใช้เป็นจุดอ้างในเทสต์) · บรรทัดขึ้นทันทีตอนเทิร์นจบเหมือนเดิม
+> **เทสต์:** `selftest-message-tokens.js` เปลี่ยนเป็น "เฉพาะบับเบิลคําตอบ" + ห้ามมี `tokensSent` กลับมา · **132/132** · check:sara ok · **ยังไม่ commit · ยังไม่ bump (0.9.15)**
+
+> **📌 2026-12-01 (Linux · pi) — แก้บรรทัดโทเคนให้ขึ้นทันที (ยังไม่ commit):**
+>
+> **อาการ:** บรรทัดโทเคนขึ้นต้องสลับแชทออกแล้วกลับมา
+> **สาเหตุ:** ตอนเทิร์น settle เป็นอัปเดตแบบ soft ที่จงใจไม่วาด transcript ใหม่ (กันกระพริบ) → บับเบิลที่วาดสด ๆ ไม่มีบรรทัด
+> **แก้:** `renderer/app.js` `paintSettledTokens(view)` แปะบรรทัดลง DOM ที่มีอยู่ (หา user entry ตัวสุดท้าย + `turn` ของ assistant ใต้มัน) เรียกใน soft settle เมื่อ `!state.busy`
+> **เทสต์:** +3 เช็ค · **132/132** · check:sara ok · **ยังไม่ commit · ยังไม่ bump (0.9.15)**
+
+> **📌 2026-12-01 (Linux · pi) — บรรทัดโทเคนใต้ข้อความ (ยังไม่ commit):**
+>
+> **ที่มา:** ใต้ข้อความผู้ใช้บอก "ส่งไปกี่โทเคน" · ใต้คำตอบ AI บอก "ใช้ไปกี่โทเคน"
+> **`usage-totals.js`:** `tokenFields(usage)` + `foldTurnTokens(items)` — รวมทุก request ในเทิร์นเดียว (tool call ก็ถามซ้ำ) แล้วแปะ `tokens` ที่ข้อความผู้ใช้ และ `turn` ที่ข้อความผู้ช่วย
+> **`main.js`:** `messagesForUi` แนบ usage ของผู้ให้บริการแล้ว fold ก่อนคืน · **`app.js`:** `paintTokens()` อัปเดตแถวเดิมในที่ · i18n 3 คีย์ · **`styles.css`:** `.msg-tokens`
+> **เทสต์:** ใหม่ `selftest-message-tokens.js` (24 เช็ค) · แก้ `selftest-recovered-turn.js` (eval source ต้องส่ง tokenFields/foldTurnTokens) · **132/132** · check:sara ok
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.15)
+
+> **📌 2026-12-01 (Linux · pi) — รูปที่ Reply อ้างถึงเปิดในโปรแกรมได้ (ยังไม่ commit):**
+>
+> **ปัญหา:** ภาพที่โมเดลอื่นส่งมา (เช่น `/home/nt/Desktop/GAME2/screenshots/world_map_v119.png`) ต้องคลิกขวา > เปิด แล้วเด้งออกไปโปรแกรมข้างนอก
+> **`main.js`:** `resolveReadableImage` เลิกล็อกให้อยู่ใน workspace + attachments → รับพาธที่ reply ระบุได้ทุกที่ (`resolveAnyPath`) · ลบ `attachmentRoot()` ที่ไม่ใช้แล้ว
+> **`renderer/app.js`:** ใหม่ `showImageHere(cwd, p)` = `readImage` → `openImageViewer` · ต่อที่ คลิกซ้ายพาธใน inline code · คลิกซ้าย `.file-link` ที่เป็นรูป · `pathMenuAct('open')` (เมนู เปิด + คลิกขวา)
+> **เทสต์:** `selftest-image-viewer.js` ปรับนโยบายเดิม + เพิ่ม 4 เช็ค · **131/131** · check:sara ok
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.15)
+
+> **📌 2026-12-01 (Linux · pi) — ไอคอนรูปตาข้างดาว บอกรุ่นที่ดูรูปได้ (ยังไม่ commit):**
+>
+> **ใหม่ `app/src/model-vision.js`:** `withVision(entries, catalogs)` ติด `vision: true` ให้ entry ที่รุ่นนั้นเห็นภาพ (จับคู่ `provider||id`)
+> **`freepi-bridge.js`:** `rebuildModelList()` เรียกครั้งเดียวพร้อม catalog 16 เจ้า
+> **UI:** `renderer/app.js` เพิ่ม `span.model-vision` ซ้ายของดาว + `aria-description` + i18n `visionBadge` (en/th) · `styles.css` ตำแหน่ง right 30px · `assets/vision.svg`
+> **เทสต์:** +5 เช็คใน `selftest-provisional.js` · **131/131** · check:sara ok
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.15) · ยังค้างคำตอบเรื่อง commit/ปล่อย 0.9.16
+
+> **📌 2026-12-01 (Linux · pi) — กด "ดูรายการล่าสุด" แล้วรับโมเดลใหม่ได้ทุกเจ้า (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** ต้องรับใหม่ได้ทุกเจ้า ไม่ใช่แค่ z.ai/Mistral เพราะไม่รู้ว่าผู้ใช้ใช้เจ้าไหน
+> **ใหม่ `app/src/provisional.js`:** id ที่ `/models` บอกแต่ลิสต์มือไม่รู้ → แถวที่พื้นของเจ้านั้น · `cost: null` · **text-only ยกเว้นเจ้าที่ชื่อบอกรุ่นเห็นภาพเอง** (`v` ของ GLM, `pixtral`, Claude ทุกตัว, Gemini ทุกตัว)
+> **ต่อสาย:** deepseek · nvidia (cap 12 แถว) · google (gemini-* ที่เหลือ) · anthropic (claude-* ทั้งหมด) · openai (แชทล้วน) · zai/mistral ใช้ helper ตัวเดียวกัน
+> **ไม่ต้องแก้:** openrouter/kilo/coarena/cloudflare/llm7/pollinations/tokenharbor/grok (รับ catalog เต็มอยู่แล้ว)
+> **เทสต์:** `selftest-provisional.js` ใหม่ (21 เช็ค) + ปรับ deepseek/anthropic ที่เคยยืนยันว่า id แปลกถูกตัด · **131/131** · check:sara ok
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.15) · ขั้นถัดไป: รอคำสั่ง commit/ปล่อย 0.9.16
+
 > **📌 2026-12-01 (Linux · pi) — เอาะบบ PIN ของปุ่มควบคุมเบราว์เซอร์ออก (ขั้น 4 → 3):**
 >
 > **สั่งโดยผู้ใช้:** ไม่ต้องใส่ PIN เพราะมีปุ่มเปิด/ปิดอยู่แล้ว · ให้ "ขั้นที่ 4" เลื่อนมาเป็น "ขั้นที่ 3"

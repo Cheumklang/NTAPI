@@ -93,10 +93,17 @@ function fakeFetch({ status = 200, body = {}, throws = null } = {}) {
     },
   });
   const models = await resolveAnthropicModels('k', { fetchImpl: live });
-  check('reachable families only', models.length === 2, JSON.stringify(models.map((m) => m.id)));
+  check(
+    'the catalog keeps every id the key can reach',
+    models.length === 3,
+    JSON.stringify(models.map((m) => m.id))
+  );
   check('the plain alias wins when served', models.some((m) => m.id === 'claude-opus-4-5'));
   check('a dated snapshot is used when the alias is absent', models.some((m) => m.id === 'claude-sonnet-4-5-20250929'));
-  check('a retired family is dropped', !models.some((m) => m.id.startsWith('claude-haiku')));
+  // A family the release never named is still a model this key can call, so it
+  // joins the list instead of hiding until an update ships.
+  check('an unnamed family is still offered', models.some((m) => /haiku/.test(m.id)));
+  check('and it keeps the image part', models.find((m) => /haiku/.test(m.id))?.vision === true);
 
   const noKey = await resolveAnthropicModels('', {});
   check('no key means no models', Array.isArray(noKey) && noKey.length === 0);

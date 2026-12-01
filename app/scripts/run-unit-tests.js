@@ -124,6 +124,8 @@ const TESTS = [
   'selftest-summarize.js',
   'selftest-new-providers.js',
   'selftest-openai.js',
+  'selftest-provisional.js',
+  'selftest-message-tokens.js',
   'selftest-busy-guards.js',
   'selftest-provider-timeout.js',
   'selftest-resolve-sdk.js',

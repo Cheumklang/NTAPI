@@ -1365,6 +1365,20 @@ html[data-theme='dark'] .model-group-head:hover { background: #1c2231; }
 .model-row { position: relative; display: flex; align-items: center; }
 .model-row[hidden] { display: none; }
 .model-row .model-option { padding-right: 36px; }
+/* The eye sits between the row and its star: one glyph answers "will this model
+   see my screenshot", and the row keeps room for it only when it is drawn. */
+.model-row.vision .model-option { padding-right: 52px; }
+.model-vision {
+  position: absolute;
+  right: 31px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  background: url("assets/vision.svg") center / 12px 12px no-repeat;
+  opacity: 0.65;
+  pointer-events: none;
+}
 .model-star {
   position: absolute;
   right: 3px;
@@ -7397,6 +7411,16 @@ html[data-theme='light'] .tb-logo {
  * like text until hovered, so a paragraph full of paths still reads as a
  * paragraph (2026-11-26).
  */
+/* The token line under a bubble: what the turn sent and what it cost, in the
+   same small grey the rest of the message furniture uses. Tabular figures so two
+   messages' numbers line up when read one under the other. */
+.msg-tokens {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #565f73;
+  font-variant-numeric: tabular-nums;
+}
 .file-link {
   padding: 0 2px;
   margin: 0 -2px;

@@ -96,6 +96,7 @@ const {
   openaiProviderConfig,
   openaiModelEntries,
 } = require('./openai');
+const { withVision } = require('./model-vision');
 const { providerIdleTimeoutMs } = require('./provider-timeout');
 const { tagPlans } = require('./model-filter');
 const { pruneImages } = require('./image-history');
@@ -2541,25 +2542,47 @@ const providerApiExtension = providerApiAccess.length
    * cannot leave one of the branches behind.
    */
   function rebuildModelList() {
-    modelList = [
-      ...freePiEntries,
-      ...coarenaEntries,
-      ...zroEntries,
-      ...nvidiaEntries,
-      ...tokenharborEntries,
-      ...llm7Entries,
-      ...deepseekEntries,
-      ...anthropicEntries,
-      ...googleEntries,
-      ...zaiEntries,
-      ...openrouterEntries,
-      ...kiloEntries,
-      ...cloudflareEntries,
-      ...mistralEntries,
-      ...openaiEntries,
-      ...grokEntries,
-      ...pollinationsEntries,
-    ];
+    modelList = withVision(
+      [
+        ...freePiEntries,
+        ...coarenaEntries,
+        ...zroEntries,
+        ...nvidiaEntries,
+        ...tokenharborEntries,
+        ...llm7Entries,
+        ...deepseekEntries,
+        ...anthropicEntries,
+        ...googleEntries,
+        ...zaiEntries,
+        ...openrouterEntries,
+        ...kiloEntries,
+        ...cloudflareEntries,
+        ...mistralEntries,
+        ...openaiEntries,
+        ...grokEntries,
+        ...pollinationsEntries,
+      ],
+      // The same catalogs the entries came from: a row is marked when its model
+      // carries `vision`, so the picker can paint the eye next to the star.
+      {
+        coarena: coarenaModels,
+        zro: zroModels,
+        nvidia: nvidiaModels,
+        tokenharbor: tokenharborModels,
+        llm7: llm7Models,
+        deepseek: deepseekModels,
+        anthropic: anthropicModels,
+        google: googleModels,
+        zai: zaiModels,
+        openrouter: openrouterModels,
+        kilo: kiloModels,
+        cloudflare: cloudflareModels,
+        mistral: mistralModels,
+        openai: openaiModels,
+        grok: grokModels,
+        pollinations: pollinationsModels,
+      }
+    );
     return modelList;
   }
   rebuildModelList();
