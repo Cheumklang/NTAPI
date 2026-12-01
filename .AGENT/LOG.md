@@ -4862,3 +4862,11 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - ลบ i18n `tokensSent` ทั้ง en/th · ลบ CSS `.msg.user .msg-tokens`
 - คง `foldTurnTokens` ที่ติด `tokens` ให้ user entry ไว้เหมือนเดิม (ข้อมูลเทิร์น + เทสต์อ้างถึง)
 - เทสต์ `selftest-message-tokens.js`: \"เฉพาะบับเบิลคําตอบ\" + เช็คว่า `tokensSent` ไม่กลับมา · npm test 132/132 · check:sara ok (แก้สระอํา 4 จุดใน HANDOFF/LOG)
+
+## 2026-12-01 — ปล่อย v0.9.16
+- commit `d50ed02` "รับโมเดลใหม่ทุกเจ้า · ไอคอนดูรูปได้ · เปิดรูปในโปรแกรม · บรรทัดโทเคนใต้คําตอบขึ้นทันที" (+ commit provenance อัตโนมัติ `7cd169f`)
+- bump 0.9.15 → 0.9.16 (`npm version patch --no-git-tag-version`) · tag `v0.9.16` · push master + tag
+- CI Release (windows-latest) จบสถานะ success → `NTAPI-Setup-0.9.16.exe` (183 MB) + blockmap + latest.yml ที่ repo NTAPI-releases
+- ตรวจ `latest.yml` แล้ว: `version: 0.9.16`, sha512 + size ตรงกับไฟล์ exe → แอปเดิมอัปเดตได้
+- เพิ่ม `Downloads/` ใน `.gitignore` (ไฟล์ที่โหลดมาให้ผู้ใช้ ไม่ใช่ซอร์ส)
+- ผู้ใช้ทดสอบกับคีย์จริงแล้ว: openai / vision ของ z.ai + mistral / ปุ่ม refresh รับโมเดลใหม่ / เปิดรูป / บรรทัดโทเคน — ใช้งานได้ปกติ
