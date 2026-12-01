@@ -32,6 +32,7 @@ const CLOUDFLARE_PROVIDER = 'cloudflare';
 const MISTRAL_PROVIDER = 'mistral';
 const GROK_PROVIDER = 'grok';
 const POLLINATIONS_PROVIDER = 'pollinations';
+const OPENAI_PROVIDER = 'openai';
 const PREFERRED_FREE_PI_MODEL = 'deepseek-v4.1-flash';
 
 /**
@@ -51,7 +52,7 @@ const FREE_PI_TOOL_NAMES = ['web_search', 'docs_lookup', 'generate_image', 'free
  *   coarena: boolean,
  *   ads: boolean,
  *   freePiTools: boolean,
- *   defaultProvider: 'free-pi'|'coarena'|'zro'|'nvidia'|'tokenharbor'|'llm7'|'deepseek'|'anthropic'|'google'|'zai'|'openrouter'|'kilo'|'cloudflare'|null,
+ *   defaultProvider: 'free-pi'|'coarena'|'zro'|'nvidia'|'tokenharbor'|'llm7'|'deepseek'|'anthropic'|'google'|'zai'|'openrouter'|'kilo'|'cloudflare'|'openai'|null,
  *   defaultModel: string|null,
  *   available: boolean,
  * }}
@@ -73,6 +74,7 @@ function planProviders({
   mistralKey,
   grokKey,
   pollinationsKey,
+  openaiKey,
   freePiModels,
   coarenaModels,
   zroModels,
@@ -89,6 +91,7 @@ function planProviders({
   mistralModels,
   grokModels,
   pollinationsModels,
+  openaiModels,
 }) {
   const freePiList = Array.isArray(freePiModels) ? freePiModels : [];
   const coarenaList = Array.isArray(coarenaModels) ? coarenaModels : [];
@@ -106,6 +109,7 @@ function planProviders({
   const mistralList = Array.isArray(mistralModels) ? mistralModels : [];
   const grokList = Array.isArray(grokModels) ? grokModels : [];
   const pollinationsList = Array.isArray(pollinationsModels) ? pollinationsModels : [];
+  const openaiList = Array.isArray(openaiModels) ? openaiModels : [];
 
   // A key with no catalog is not a usable provider: the model dropdown would be
   // empty and a session could not pick a model at all.
@@ -125,6 +129,7 @@ function planProviders({
   const mistral = Boolean(mistralKey) && mistralList.length > 0;
   const grok = Boolean(grokKey) && grokList.length > 0;
   const pollinations = Boolean(pollinationsKey) && pollinationsList.length > 0;
+  const openai = Boolean(openaiKey) && openaiList.length > 0;
 
   let defaultProvider = null;
   let defaultModel = null;
@@ -202,6 +207,11 @@ function planProviders({
   } else if (pollinations) {
     defaultProvider = POLLINATIONS_PROVIDER;
     defaultModel = pollinationsList[0].id;
+  } else if (openai) {
+    // A prepaid balance like DeepSeek and Claude, so it sits behind every free
+    // lane: a saved key must never start spending on its own.
+    defaultProvider = OPENAI_PROVIDER;
+    defaultModel = openaiList[0].id;
   }
 
   return {
@@ -221,6 +231,7 @@ function planProviders({
     mistral,
     grok,
     pollinations,
+    openai,
     ads: freePi,
     freePiTools: freePi,
     defaultProvider,
@@ -241,7 +252,8 @@ function planProviders({
       cloudflare ||
       mistral ||
       grok ||
-      pollinations,
+      pollinations ||
+      openai,
   };
 }
 
@@ -263,6 +275,7 @@ module.exports = {
   MISTRAL_PROVIDER,
   GROK_PROVIDER,
   POLLINATIONS_PROVIDER,
+  OPENAI_PROVIDER,
   PREFERRED_FREE_PI_MODEL,
   FREE_PI_TOOL_NAMES,
 };

@@ -19,22 +19,6 @@
         margin: 0 0 10px;
         color: #9aa1ad;
       }
-      label {
-        display: block;
-        margin-bottom: 6px;
-        color: #9aa1ad;
-      }
-      input {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 8px 10px;
-        font: inherit;
-        letter-spacing: 0.25em;
-        color: inherit;
-        background: #1d2027;
-        border: 1px solid #2c313b;
-        border-radius: 8px;
-      }
       button {
         width: 100%;
         margin-top: 8px;
@@ -55,11 +39,6 @@
         background: #232732;
         border: 1px solid #333947;
       }
-      hr {
-        margin: 14px 0 10px;
-        border: 0;
-        border-top: 1px solid #232732;
-      }
       #status {
         margin-top: 10px;
         color: #9aa1ad;
@@ -74,11 +53,7 @@
   </head>
   <body>
     <h1>NTAPI Browser Bridge</h1>
-    <p>Paste the code shown in NTAPI → the browser chip.</p>
-    <label for="code">Pairing code</label>
-    <input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000" />
-    <button id="save">Connect</button>
-    <hr />
+    <p>Turn browser control on in NTAPI. There is no code to paste.</p>
     <p>Hand the tab you are looking at over to the agent. It will only ever touch that one.</p>
     <button id="claim" class="secondary">ใช้แท็บที่เปิดอยู่</button>
     <div id="status">Checking...</div>

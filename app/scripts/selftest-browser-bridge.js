@@ -58,8 +58,8 @@ async function open(url, origin) {
   return ws;
 }
 
-async function hello(ws, token, extensionVersion) {
-  ws.send(JSON.stringify({ type: 'hello', token, version: 1, extensionVersion }));
+async function hello(ws, extensionVersion) {
+  ws.send(JSON.stringify({ type: 'hello', version: 1, extensionVersion }));
   return new Promise((res) => ws.once('message', (d) => res(JSON.parse(d.toString()))));
 }
 
@@ -70,7 +70,7 @@ async function main() {
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntapi-bridge-'));
   const auditPath = path.join(dir, 'audit.log');
-  const bridge = b.createBrowserBridge({ port: 0, extensionId: 'testext', token: '123456', auditPath });
+  const bridge = b.createBrowserBridge({ port: 0, extensionId: 'testext', auditPath });
   const { port } = await bridge.start();
   check('server listening on a real port', Number.isInteger(port) && port > 0, `port=${port}`);
   check('audit file created', fs.existsSync(auditPath));
@@ -94,17 +94,10 @@ async function main() {
   await new Promise((res) => bad.once('close', res));
   check('wrong origin leaves us disconnected', bridge.status().connected === false);
 
-  // Wrong token.
-  const w1 = await open(`ws://127.0.0.1:${port}`, 'chrome-extension://testext');
-  const r1 = await hello(w1, '000000');
-  check('wrong token rejected', r1.ok === false);
-  check('wrong token leaves us disconnected', bridge.status().connected === false);
-  w1.close();
-
-  // Right token.
+  // No pairing code: an allowed origin is enough.
   const w2 = await open(`ws://127.0.0.1:${port}`, 'chrome-extension://testext');
-  const r2 = await hello(w2, '123456', '0.3.1');
-  check('right token accepted', r2.ok === true);
+  const r2 = await hello(w2, '0.3.1');
+  check('a hello with no code is accepted', r2.ok === true);
   check('status connected', bridge.status().connected === true);
   // Which build Chrome is running cannot be guessed from the app's own files:
   // an app update leaves the old extension loaded until it is reloaded.
@@ -158,7 +151,7 @@ async function main() {
   // --- claims decide which tab the agent may touch at all ---
   const { createClaims } = require('../src/browser-claims');
   const claims = createClaims({});
-  const claimBridge = b.createBrowserBridge({ port: 0, extensionId: 'testext', token: '123456' });
+  const claimBridge = b.createBrowserBridge({ port: 0, extensionId: 'testext' });
   claimBridge.setClaims(claims);
   const claimPort = (await claimBridge.start()).port;
 

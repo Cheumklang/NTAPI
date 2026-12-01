@@ -16,6 +16,8 @@
 const MISTRAL_PROVIDER = 'mistral';
 const MISTRAL_BASE_URL = 'https://api.mistral.ai/v1';
 const REQUEST_TIMEOUT_MS = 12000;
+// Not chat routes: /v1/models also lists embeddings, OCR, moderation and audio.
+const NON_CHAT_ID = /(embed|moderation|ocr|audio|transcrib|voxtral|tts)/;
 
 const MISTRAL_MODEL_CANDIDATES = [
   {
@@ -53,6 +55,27 @@ const MISTRAL_MODEL_CANDIDATES = [
     vision: false,
     plan: 'free',
     cost: { input: 0.3, output: 0.9, cacheRead: 0, cacheWrite: 0 },
+  },
+  // The Pixtral rows are the family's vision models: the four above take text
+  // only. A dropped id simply never matches `/v1/models`, so listing one that
+  // Mistral retires costs nothing.
+  {
+    id: 'pixtral-large-latest',
+    name: 'Pixtral Large (vision)',
+    contextWindow: 128000,
+    maxTokens: 4096,
+    vision: true,
+    plan: 'paid',
+    cost: { input: 2, output: 6, cacheRead: 0, cacheWrite: 0 },
+  },
+  {
+    id: 'pixtral-12b-2409',
+    name: 'Pixtral 12B (vision)',
+    contextWindow: 128000,
+    maxTokens: 4096,
+    vision: true,
+    plan: 'paid',
+    cost: { input: 0.15, output: 0.15, cacheRead: 0, cacheWrite: 0 },
   },
 ];
 
@@ -150,7 +173,7 @@ async function resolveMistralModels(rawKey, { fetchImpl } = {}) {
   const check = await checkMistralKey(key, { fetchImpl });
   if (check.ok) {
     const live = new Set(check.ids || []);
-    return MISTRAL_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) => {
+    const matched = MISTRAL_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) => {
       const listed = (check.models || []).find((row) => row?.id === m.id);
       const contextWindow = Number(listed?.context_window);
       const maxTokens = Number(listed?.max_output_tokens);
@@ -161,6 +184,31 @@ async function resolveMistralModels(rawKey, { fetchImpl } = {}) {
         maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
       };
     });
+
+    // New chat ids appear on the account before a release names them. Keep them
+    // with the family floor; embeddings, OCR, moderation and audio are not chat
+    // routes and stay out. Only the Pixtral line is a known vision spelling.
+    const known = new Set(MISTRAL_MODEL_CANDIDATES.map((m) => m.id));
+    const fresh = [...live]
+      .filter((id) => !known.has(id) && !NON_CHAT_ID.test(id))
+      .sort()
+      .map((id) => {
+        const listed = (check.models || []).find((row) => row?.id === id);
+        const contextWindow = Number(listed?.context_window);
+        const maxTokens = Number(listed?.max_output_tokens);
+        return {
+          id,
+          name: id,
+          contextWindow:
+            Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : 128000,
+          maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 8192,
+          vision: /^pixtral/.test(id),
+          cost: null,
+        };
+      });
+
+    const out = matched.concat(fresh);
+    return out.length ? out : [MISTRAL_MODEL_CANDIDATES[0]];
   }
   if (check.offline) return [MISTRAL_MODEL_CANDIDATES[0]];
   return [];

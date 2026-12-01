@@ -132,18 +132,8 @@ function setBadge(text, color, title) {
 
 /* -------------------------------------------------------------- connection */
 
-async function readToken() {
-  const { token } = await chrome.storage.local.get('token');
-  return String(token || '').trim();
-}
-
 async function connect() {
   if (connecting || socket || !wantConnection) return;
-  const token = await readToken();
-  if (!token) {
-    setBadge('?', '#b48b16', 'NTAPI Browser Bridge — enter the pairing code');
-    return;
-  }
 
   connecting = true;
   let ws;
@@ -163,7 +153,7 @@ async function connect() {
     try {
       extensionVersion = chrome.runtime.getManifest().version;
     } catch {}
-    ws.send(JSON.stringify({ type: 'hello', token, version: 1, extensionVersion }));
+    ws.send(JSON.stringify({ type: 'hello', version: 1, extensionVersion }));
   };
 
   ws.onmessage = (event) => {
@@ -179,7 +169,7 @@ async function connect() {
         socket = ws;
         setBadge('', '#2e9e5b', 'NTAPI Browser Bridge — connected');
       } else {
-        setBadge('!', '#c0392b', 'NTAPI Browser Bridge — wrong pairing code');
+        setBadge('!', '#c0392b', 'NTAPI Browser Bridge — the app refused the connection');
         try {
           ws.close();
         } catch {}
@@ -351,7 +341,15 @@ async function userWindowId() {
  * A group the user has expanded stays expanded — adding a tab must not snap it
  * shut while they are looking inside.
  */
-async function placeInGroup(tabId) {
+/** Serialised: two opens at once would otherwise each create their own group. */
+let groupChain = Promise.resolve();
+function placeInGroup(tabId) {
+  const run = groupChain.then(() => placeInGroupNow(tabId));
+  groupChain = run.catch(() => {});
+  return run;
+}
+
+async function placeInGroupNow(tabId) {
   let gid = agentGroupId ?? (await readSavedGroupId());
   if (Number.isInteger(gid)) {
     try {
@@ -373,7 +371,7 @@ async function placeInGroup(tabId) {
   await chrome.tabGroups
     .update(gid, {
       title: GROUP_TITLE,
-      color: 'grey',
+      color: 'purple',
       ...(openByUser ? {} : { collapsed: true }),
     })
     .catch(() => {});
@@ -994,7 +992,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
     return true;
   }
   if (msg.type === 'status') {
-    respond({ connected: Boolean(socket), token: Boolean(msg.needToken) });
+    respond({ connected: Boolean(socket) });
   }
 });
 

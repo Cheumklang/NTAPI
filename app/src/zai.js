@@ -63,6 +63,11 @@ const ZAI_MODEL_CANDIDATES = [
   { id: 'glm-5.3-flashx', name: 'GLM-5.3 FlashX', contextWindow: 131072, maxTokens: 98304, vision: false, cost: null },
   { id: 'glm-5.3-flashx-legal', name: 'GLM-5.3 FlashX Legal', contextWindow: 131072, maxTokens: 98304, vision: false, cost: null },
   { id: 'glm-5.4', name: 'GLM-5.4', contextWindow: 131072, maxTokens: 98304, vision: false, cost: null },
+  // The V ids are the only GLM routes that read a picture; the text rows above
+  // refuse an image part. `resolveZaiModels` drops either one when the account's
+  // /models does not list it, so a stale id can never reach the picker.
+  { id: 'glm-4.5v', name: 'GLM-4.5V (vision)', contextWindow: 65536, maxTokens: 16384, vision: true, cost: null },
+  { id: 'glm-4.6v', name: 'GLM-4.6V (vision)', contextWindow: 65536, maxTokens: 16384, vision: true, cost: null },
 ];
 
 /** `$0.60/$2.20` — the paid row's short cost hint, in the picker's own format. */
@@ -190,7 +195,29 @@ async function resolveZaiModels(rawKey, { fetchImpl } = {}) {
       maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
     };
   });
-  return matched.length ? matched : [ZAI_MODEL_CANDIDATES[0]];
+  // A new GLM id reaches the account before a release names it. Keep it rather
+  // than hiding it: the window comes from /models when published, otherwise from
+  // the family floor. `v` is the only GLM vision spelling, so it decides the
+  // image part; an id that is not `glm-*` is not ours and stays out.
+  const known = new Set(ZAI_MODEL_CANDIDATES.map((m) => m.id));
+  const fresh = [...live]
+    .filter((id) => !known.has(id) && /^glm-/.test(id))
+    .sort()
+    .map((id) => {
+      const listed = (check.models || []).find((row) => row?.id === id);
+      const contextWindow = Number(listed?.context_window);
+      const maxTokens = Number(listed?.max_output_tokens);
+      return {
+        id,
+        name: id,
+        contextWindow: Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : 131072,
+        maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 98304,
+        vision: /v$/.test(id),
+        cost: null,
+      };
+    });
+  const out = matched.concat(fresh);
+  return out.length ? out : [ZAI_MODEL_CANDIDATES[0]];
 }
 
 module.exports = {

@@ -135,8 +135,11 @@ async function main() {
     zaiModelEntries(ZAI_MODEL_CANDIDATES).every((e) => e.plan === 'paid' && typeof e.planNote === 'string')
   );
   check(
-    'z.ai: text-only rows carry no image part',
-    zaiConfig.models.every((m) => m.input.length === 1 && m.input[0] === 'text')
+    'z.ai: text rows carry no image part, V rows do',
+    zaiConfig.models.every((m) => {
+      const cand = ZAI_MODEL_CANDIDATES.find((c) => c.id === m.id);
+      return cand?.vision ? m.input.join(',') === 'text,image' : m.input.length === 1 && m.input[0] === 'text';
+    })
   );
   check(
     'z.ai: cost is attached for the spend estimate',
@@ -172,6 +175,32 @@ async function main() {
     zaiResolved.length === 1 && zaiResolved[0].id === 'glm-4.5-air'
   );
   check('z.ai: no key means no catalog', (await resolveZaiModels('')).length === 0);
+  // A GLM id the release does not name yet still reaches the picker, and `v`
+  // decides the image part so a new vision id is not silently text-only.
+  const zaiFresh = await resolveZaiModels(KEY, {
+    fetchImpl: stubFetch(() =>
+      jsonResponse({
+        data: [
+          { id: 'glm-6', context_window: 210000, max_output_tokens: 40000 },
+          { id: 'glm-6v' },
+          { id: 'cogview-4' },
+        ],
+      })
+    ),
+  });
+  check(
+    'z.ai: an unnamed GLM id is kept',
+    zaiFresh.map((m) => m.id).join(',') === 'glm-6,glm-6v',
+    zaiFresh.map((m) => m.id).join(',')
+  );
+  check(
+    'z.ai: published window wins, floor otherwise',
+    zaiFresh[0].contextWindow === 210000 &&
+      zaiFresh[0].maxTokens === 40000 &&
+      zaiFresh[1].contextWindow === 131072
+  );
+  check('z.ai: a fresh `v` id reads a picture', zaiFresh[1].vision === true && zaiFresh[0].vision === false);
+  check('z.ai: a fresh row has no invented price', zaiFresh.every((m) => m.cost === null));
 
   /* ----------------------------- OpenRouter ---------------------------- */
   const routerConfig = openrouterProviderConfig({ apiKey: KEY });
@@ -603,6 +632,31 @@ async function main() {
   check(
     'plan: Mistral alone is usable',
     mistralPlan.available === true && mistralPlan.defaultProvider === 'mistral'
+  );
+
+  // The live catalog carries ids the hand list does not name: chat rows are
+  // kept with the family floor, non-chat routes (embed/OCR/audio) stay out.
+  const mistralFresh = await resolveMistralModels(KEY, {
+    fetchImpl: stubFetch(() =>
+      jsonResponse({
+        data: [
+          { id: 'mistral-large-latest' },
+          { id: 'pixtral-2-latest' },
+          { id: 'mistral-embed' },
+          { id: 'voxtral-mini-latest' },
+          { id: 'mistral-ocr-latest' },
+        ],
+      })
+    ),
+  });
+  check(
+    'mistral: unnamed chat ids are kept, non-chat ids dropped',
+    mistralFresh.map((m) => m.id).join(',') === 'mistral-large-latest,pixtral-2-latest',
+    mistralFresh.map((m) => m.id).join(',')
+  );
+  check(
+    'mistral: a fresh Pixtral row reads a picture',
+    mistralFresh[1].vision === true && mistralFresh[1].contextWindow === 128000
   );
 
   /* ----------------------------- Pollinations ---------------------------- */

@@ -1,6 +1,6 @@
 # ประกาศความเป็นส่วนตัว / Privacy Notice
 
-**ปรับปรุงล่าสุด:** 17 พฤศจิกายน 2569 (2026-11-17)
+**ปรับปรุงล่าสุด:** 1 ธันวาคม 2569 (2026-12-01)
 **ผู้ควบคุมข้อมูลส่วนบุคคล:** นายชนาธิป เชื่อมกลาง (Chanathip Cheumklang) — cheumklang@gmail.com
 
 ประกาศนี้อธิบายว่าโปรแกรม **NTAPI** เก็บ ใช้ และส่งข้อมูลอะไรบ้าง ตามพระราชบัญญัติ
@@ -54,9 +54,9 @@
 
 ### ลิงก์แนะนำของผู้ให้บริการ (referral)
 
-ปุ่ม “สมัคร/เข้าสู่ระบบ” ของ FreePi ในหน้าบัญชี เปิดหน้า `freepi.ai` ในเบราว์เซอร์ของคุณ
-พร้อม **รหัสแนะนำของผู้พัฒนา** (`?ref=…`) เพื่อให้ผู้ให้บริการทราบว่าคุณมาจาก NTAPI
-และอาจให้เครดิตหรือสิทธิประโยชน์แก่ผู้พัฒนา
+ปุ่ม “สมัคร/เข้าสู่ระบบ” ของผู้ให้บริการบางราย (ปัจจุบัน FreePi, Token Harbor และ z.ai)
+เปิดหน้าเว็บของผู้ให้บริการนั้นพร้อม **รหัสแนะนำของผู้พัฒนา** (`?ref=…`, `?invite=…`, `?ic=…`)
+เพื่อให้ผู้ให้บริการทราบว่าคุณมาจาก NTAPI และอาจให้เครดิตหรือสิทธิประโยชน์แก่ผู้พัฒนา
 
 - โปรแกรม **ไม่ได้** ส่งข้อมูลใด ๆ เพิ่มไปกับการเปิดลิงก์ — รหัสเป็นเพียงข้อความในที่อยู่เว็บ
   ที่เบราว์เซอร์ของคุณเปิด และโปรแกรมไม่ได้อ่านผลลัพธ์กลับมา
@@ -143,7 +143,7 @@ call is an anonymous per-launch UUID sent every 45 s to
 memory only. Messages you send go directly to the AI provider you chose, with
 your own key — not through the developer. No analytics, no tracking, no ad SDKs.
 Some provider sign-in buttons open the provider's site with this developer's
-referral code (`?ref=…`): the app adds no data to that link, the price and quota
+referral code (`?ref=…`, `?invite=…`, `?ic=…`): the app adds no data to that link, the price and quota
 you get are the same as signing up directly, and the developer receives no
 account, email or usage data from it — only the provider may set cookies, under
 its own policy.

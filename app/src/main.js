@@ -75,6 +75,7 @@ app.setAppUserModelId('ai.ntapi.desktop');
 
 const bridge = require('./freepi-bridge');
 const { messagesBeforeCompaction } = require('./compacted-history');
+const { withoutTodoReminder } = require('./todo-nudge');
 const { createLlamaCpp } = require('./llamacpp');
 const { resetFreePiSession } = require('./session-reset');
 const {
@@ -235,6 +236,7 @@ const { checkCloudflareKey, cloudflareBaseUrl } = require('./cloudflare');
 const { checkAnthropicKey, ANTHROPIC_BASE_URL } = require('./anthropic');
 const { checkGoogleKey, GOOGLE_BASE_URL } = require('./google-ai');
 const { checkMistralKey, MISTRAL_BASE_URL } = require('./mistral');
+const { checkOpenaiKey, OPENAI_BASE_URL } = require('./openai');
 const { checkGrokKey, GROK_BASE_URL } = require('./grok');
 const { PROVIDER_APIS } = require('./provider-apis');
 const { checkPollinationsKey, POLLINATIONS_BASE_URL } = require('./pollinations');
@@ -593,6 +595,11 @@ const pollinationsKeys = createProviderKeyStore({
   dir: DATA_ROOT,
   safeStorage,
   fileName: 'pollinations.json',
+});
+const openaiKeys = createProviderKeyStore({
+  dir: DATA_ROOT,
+  safeStorage,
+  fileName: 'openai.json',
 });
 /** 60 s cache for GET /key so opening Settings does not burn the rate limit. */
 let coarenaInfoCache = { at: 0, key: null, status: null };
@@ -1072,22 +1079,12 @@ function pruneSessionMarkStore() {
 
 /* --------------------------- browser control ---------------------------
  * Drives the user's own Chrome through the companion extension. Nothing
- * listens until the chip in the toolbar is switched on, and the pairing code
- * is the only thing that lets the extension in.
+ * listens until the chip in the toolbar is switched on; the extension's own
+ * pinned origin is what lets it in, so there is no code to exchange.
  */
-
-/** Six digits, created once and kept in prefs so pairing survives a restart. */
-function ensureBrowserToken() {
-  const existing = readPrefs().browserBridge && readPrefs().browserBridge.token;
-  if (typeof existing === 'string' && /^\d{6}$/.test(existing)) return existing;
-  const token = String(Math.floor(100000 + Math.random() * 900000));
-  writePrefs({ browserBridge: { ...(readPrefs().browserBridge || {}), token } });
-  return token;
-}
 
 const browserBridge = createBrowserBridge({
   extensionId: EXTENSION_ID,
-  token: ensureBrowserToken(),
   auditPath: path.join(DATA_ROOT, 'browser-audit.log'),
   log: (line) => console.log('[browser]', line),
   bundledVersion: (() => {
@@ -2611,9 +2608,25 @@ function messageTextOf(m) {
     .join('\n');
 }
 
-/** The opening words of a text, folded enough to survive whitespace rewrites. */
+/**
+ * The opening words of a text, folded enough to survive whitespace rewrites.
+ *
+ * A `/skill:name …` prompt is the same message in two shapes: the draft keeps
+ * what was typed, the session keeps it after pi wrapped the whole SKILL.md around
+ * it. Keyed as they were, the two never matched — a finished clip turn was taken
+ * for a lost one and the prompt was written back at the foot of the chat as a
+ * second copy (2026-11-29). Both fold to the words after the command here, or to
+ * `/skill:name` when there were none.
+ */
 function searchKey(text) {
-  return String(text || '')
+  let s = String(text || '');
+  const expanded = SKILL_BLOCK.exec(s);
+  if (expanded) s = s.slice(expanded[0].length).trim() || `/skill:${expanded[1]}`;
+  else {
+    const typed = /^\s*(\/skill:[^\s]+)\s*([\s\S]*)$/.exec(s);
+    if (typed) s = typed[2].trim() || typed[1];
+  }
+  return s
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
@@ -2764,9 +2777,36 @@ const ATTACHED_IMAGE_HINT =
  */
 function splitAttachmentNotes(raw) {
   const imagePaths = [];
+  const filePaths = [];
   const kept = [];
+  /*
+   * Files get a block of their own (`prompt:send`): "[Attached file:" or
+   * "[Attached files:", one "path (kind)" line per file — the last one closes
+   * the bracket — then a paragraph of advice for the agent. Reloading a chat
+   * drew all of it as the message, where the live bubble had shown a 📄 chip
+   * (2026-11-29). The regexes live here so the function stands on its own.
+   */
+  const FILE_OPEN = /^\[Attached files?:$/;
+  const FILE_HINT = /^These files are on disk and were not read into the conversation\./;
+  const fileLine = (text) => {
+    const m = /^(.*?) \(([^()]*)\)$/.exec(text);
+    return (m ? m[1] : text).trim();
+  };
+  let inFiles = false;
   for (const line of String(raw || '').split(/\r?\n/)) {
     const trimmed = line.trim();
+    if (inFiles) {
+      const closes = trimmed.endsWith(']');
+      const entry = fileLine(closes ? trimmed.slice(0, -1) : trimmed);
+      if (entry) filePaths.push(entry);
+      if (closes) inFiles = false;
+      continue;
+    }
+    if (FILE_OPEN.test(trimmed)) {
+      inFiles = true;
+      continue;
+    }
+    if (FILE_HINT.test(trimmed)) continue;
     const note = ATTACHED_IMAGE_NOTE.exec(trimmed);
     if (note) {
       imagePaths.push(note[1].trim());
@@ -2775,7 +2815,7 @@ function splitAttachmentNotes(raw) {
     if (ATTACHED_IMAGE_HINT.test(trimmed)) continue;
     kept.push(line);
   }
-  return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), imagePaths };
+  return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), imagePaths, filePaths };
 }
 
 /**
@@ -2817,7 +2857,10 @@ function messagesForUi(messages) {
         ? m.content
         : content.filter((c) => c.type === 'text').map((c) => c.text).join('');
     if (m.role === 'user') {
-      const key = searchKey(splitAttachmentNotes(splitSkillExpansion(text).text).text);
+      const skill = splitSkillExpansion(text);
+      // A bare `/skill:name` leaves no words, yet a restored note of it still
+      // keys as the command: count it, or that note draws it a second time.
+      const key = searchKey(splitAttachmentNotes(skill.text).text || (skill.skill ? `/skill:${skill.skill}` : ''));
       if (key) seenUser.add(key);
     } else if (m.role === 'assistant' && text) {
       seenAssistant.add(searchKey(text));
@@ -2906,7 +2949,7 @@ function messagesForUi(messages) {
       // disk. Both are removed here so the bubble shows what the user typed.
       const skill = splitSkillExpansion(text);
       const split = splitAttachmentNotes(skill.text);
-      if (split.text || images.length || split.imagePaths.length || skill.skill) {
+      if (split.text || images.length || split.imagePaths.length || (split.filePaths || []).length || skill.skill) {
         if (split.text) seenUser.add(searchKey(split.text));
         out.push({
           kind: 'user',
@@ -2916,6 +2959,7 @@ function messagesForUi(messages) {
           skill: skill.skill || undefined,
           images,
           imagePaths: split.imagePaths,
+          filePaths: split.filePaths || [],
           ts: m.timestamp,
         });
       }
@@ -2964,7 +3008,7 @@ function messagesForUi(messages) {
     }
 
     if (m.role === 'toolResult') {
-      const text = (m.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+      const text = (withoutTodoReminder(m.content) || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
       // Keep the file diff available after a restart so the transcript can show
       // "what changed", not just the tool's text output.
       const details = m.details || {};
@@ -3298,7 +3342,11 @@ function subscribeTab(tabId) {
         sendTab(tabId, 'agent:toolEnd', {
           id: event.toolCallId,
           name: event.toolName,
-          result: sanitizeToolPayload(event.result),
+          result: sanitizeToolPayload(
+            event.result && Array.isArray(event.result.content)
+              ? { ...event.result, content: withoutTodoReminder(event.result.content) }
+              : event.result
+          ),
           isError: Boolean(event.isError),
           durationMs: event.durationMs,
           diff,
@@ -3580,6 +3628,8 @@ async function attachTab(tabId, manager, cwd) {
     mistralKey: mistralKeys.read(),
     grokKey: grokKeys.read(),
     pollinationsKey: pollinationsKeys.read(),
+    // OpenAI is the same shape: one key, a live /models list, billed per token.
+    openaiKey: openaiKeys.read(),
   });
 
   // Every new workspace gets its output folders up front.
@@ -4698,6 +4748,7 @@ function summarizeTarget(tabId) {
     zro: ZRO_BASE_URL,
     anthropic: ANTHROPIC_BASE_URL,
     google: GOOGLE_BASE_URL,
+    openai: OPENAI_BASE_URL,
   };
   const stores = {
     zai: zaiKeys,
@@ -4712,6 +4763,7 @@ function summarizeTarget(tabId) {
     zro: zroKeys,
     anthropic: anthropicKeys,
     google: googleKeys,
+    openai: openaiKeys,
   };
   const baseUrl = baseUrls[provider] || '';
   const store = stores[provider] || null;
@@ -4936,6 +4988,15 @@ function applyMistralKeyToTabs(key) {
   });
 }
 
+function applyOpenaiKeyToTabs(key) {
+  return applyKeyToTabs({
+    provider: 'openai',
+    label: 'ChatGPT',
+    key,
+    apply: (handle, next) => handle.applyOpenaiKey(next),
+  });
+}
+
 function applyGrokKeyToTabs(key) {
   return applyKeyToTabs({
     provider: 'grok',
@@ -4980,6 +5041,7 @@ function keyHealth() {
     { provider: 'mistral', status: mistralKeys.status() },
     { provider: 'grok', status: grokKeys.status() },
     { provider: 'pollinations', status: pollinationsKeys.status() },
+    { provider: 'openai', status: openaiKeys.status() },
   ]);
 }
 
@@ -5564,6 +5626,57 @@ ipcMain.handle('mistral:clearKey', async () => {
   return { ok: true, status: await mistralStatus(), applied };
 });
 
+async function openaiStatus() {
+  return openaiKeys.status();
+}
+
+ipcMain.handle('openai:status', async () => openaiStatus());
+
+ipcMain.handle('openai:setKey', async (_e, { key } = {}) => {
+  const raw = String(key || '').trim();
+  if (!raw) {
+    return { ok: false, status: await openaiStatus(), error: 'Enter an OpenAI API key first.' };
+  }
+
+  // A rejected key never touches the disk; an unreachable API is not a wrong
+  // key, so it is saved and left to prove itself on the first turn.
+  const check = await checkOpenaiKey(raw);
+  if (!check.ok && !check.offline && check.status !== 402 && check.status !== 429) {
+    return { ok: false, status: await openaiStatus(), error: check.error, code: check.code || null };
+  }
+
+  try {
+    openaiKeys.save(raw);
+    const applied = await applyOpenaiKeyToTabs(raw);
+    return {
+      ok: true,
+      status: await openaiStatus(),
+      unverified: Boolean(check.offline),
+      applied,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: await openaiStatus(),
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+});
+
+ipcMain.handle('openai:clearKey', async () => {
+  try {
+    openaiKeys.clear();
+  } catch (err) {
+    return {
+      ok: false,
+      status: await openaiStatus(),
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+  const applied = await applyOpenaiKeyToTabs(null);
+  return { ok: true, status: await openaiStatus(), applied };
+});
+
 async function grokStatus() {
   return grokKeys.status();
 }
@@ -5972,6 +6085,7 @@ ipcMain.handle('settings:get', async (_e, { cwd } = {}) => {
     mistral: await mistralStatus(),
     grok: await grokStatus(),
     pollinations: await pollinationsStatus(),
+    openai: await openaiStatus(),
     // Looking at a picture: which route, and is the local model ready to serve it.
     visionMode: visionMode(),
     llamacpp: llamaCpp.status(),
@@ -7153,6 +7267,65 @@ ipcMain.handle('fs:openPath', async (_e, { cwd, path: target } = {}) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error('[openPath]', message);
+    return { ok: false, error: message };
+  }
+});
+
+/*
+ * A path the reply names, right-clicked: view it, show where it is, or copy it.
+ *
+ * Work lands outside the workspace — a finished clip went to ~/Videos/Clips/… —
+ * and the workspace rule above refused it, so the path in the reply was text the
+ * reader had to retype into a file manager (2026-11-29). The reader asked for
+ * this one file by pressing on it, so any place on disk is fine. Opening is the
+ * one step that hands the file to another program: a launcher, script or binary
+ * would *run* there, so those are shown in their folder instead.
+ */
+const RUNNABLE_EXT = /\.(desktop|sh|bash|zsh|run|bin|appimage|exe|msi|bat|cmd|com|ps1|vbs|scr|jar|py|pl|rb|command|app)$/i;
+
+function resolveAnyPath(cwd, target) {
+  let p = String(target || '').trim();
+  if (!p) return null;
+  if (p === '~' || p.startsWith('~/') || p.startsWith('~\\')) p = path.join(os.homedir(), p.slice(1));
+  return path.resolve(cwd ? String(cwd) : os.homedir(), p);
+}
+
+async function pathAction(cwd, target, action) {
+  const abs = resolveAnyPath(cwd, target);
+  if (!abs) return { ok: false, error: 'noPath' };
+  let stat;
+  try {
+    stat = await fs.promises.stat(abs);
+  } catch {
+    return { ok: false, error: 'missing', path: abs };
+  }
+  const isDir = stat.isDirectory();
+  if (action === 'stat') return { ok: true, path: abs, isDir };
+  if (action === 'reveal') {
+    shell.showItemInFolder(abs);
+    return { ok: true, path: abs, isDir };
+  }
+  if (action === 'open') {
+    // Anything that would run instead of open: show it where it sits.
+    // The exec bit counts only without an extension: a drive mounted from Windows
+    // marks every file runnable, and an .mp4 there must still play.
+    const bareRunnable = process.platform !== 'win32' && (stat.mode & 0o111) && !path.extname(abs);
+    if (!isDir && (RUNNABLE_EXT.test(abs) || bareRunnable)) {
+      shell.showItemInFolder(abs);
+      return { ok: true, path: abs, isDir, revealed: true };
+    }
+    const res = await openWithSystem(abs);
+    return { ...res, path: abs, isDir };
+  }
+  return { ok: false, error: 'badAction' };
+}
+
+ipcMain.handle('fs:pathAction', async (_e, { cwd, path: target, action } = {}) => {
+  try {
+    return await pathAction(cwd, target, String(action || ''));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[pathAction]', message);
     return { ok: false, error: message };
   }
 });
@@ -8456,12 +8629,11 @@ function browserExtensionDir() {
 }
 
 function browserStatus() {
-  const { enabled, connected, port, paired } = browserBridge.status();
+  const { enabled, connected, port } = browserBridge.status();
   return {
     enabled,
     connected,
     port,
-    paired,
     installed: fs.existsSync(path.join(browserExtensionDir(), 'manifest.json')),
     claim: browserClaims.get(),
     claims: browserClaims.list(),
@@ -8492,7 +8664,6 @@ ipcMain.handle('browser:toggle', async (_e, { enabled } = {}) => {
 ipcMain.handle('browser:installInfo', async () => ({
   folder: browserExtensionDir(),
   chromeUrl: CHROME_EXTENSIONS_URL,
-  code: ensureBrowserToken(),
 }));
 
 ipcMain.handle('browser:openFolder', async () => {

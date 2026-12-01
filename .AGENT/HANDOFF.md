@@ -1,5 +1,86 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **📌 2026-12-01 (Linux · pi) — เอาะบบ PIN ของปุ่มควบคุมเบราว์เซอร์ออก (ขั้น 4 → 3):**
+>
+> **สั่งโดยผู้ใช้:** ไม่ต้องใส่ PIN เพราะมีปุ่มเปิด/ปิดอยู่แล้ว · ให้ "ขั้นที่ 4" เลื่อนมาเป็น "ขั้นที่ 3"
+> **`browser-bridge.js`:** ตัด token ย่อยหมด — เหลือด่านเดิม `chrome-extension://<EXTENSION_ID>` + สวิตช์เปิด/ปิด · status ไม่มี `paired` แล้ว
+> **`main.js`:** ลบ `ensureBrowserToken()` · `browser:installInfo` ไม่คืน `code`
+> **ส่วนขยาย:** `background.js` ไม่ส่ง token · popup ไม่มีช่องกรอกรหัส · manifest 0.5.0 → **0.6.0**
+> **UI:** ลบ `<li>` ที่มีช่องรหัส → "ทำงานในแท็บของคุณ" เป็นขั้นที่ 3 เอง · ลบ i18n `stepPair`/`stepPairHint` (en+th)
+> **เทสต์:** ปรับ `selftest-browser-bridge.js`/`selftest-browser-extension.js` · `npm test` **130/130** · `check:sara` ok
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.14) · ผู้ใช้ที่ Chrome ยังโหลดส่วนขยายเก่า (0.5.0) ต้องกด reload ที่ chrome://extensions ครั้งเดียว
+>
+
+> **📌 2026-12-01 (Linux · pi) — ปุ่ม "ดูรายการล่าสุด" รับโมเดลใหม่เองได้แล้ว (z.ai + Mistral):**
+>
+> **สั่งโดยผู้ใช้:** อยากให้ผู้ใช้กดรีเฟรชแล้วได้โมเดลใหม่เอง ไม่ต้องรออัปเดตแอป
+> **`src/zai.js`:** id `glm-*` ที่ไม่มีในลิสต์มือ → เข้า catalog (ctx/max จาก `/models` ถ้าไม่ประกาศใช้พื้น 131072/98304 · `vision` = ลงท้าย `v` · cost null)
+> **`src/mistral.js`:** id ใหม่ที่ไม่ใช่ embed/moderation/ocr/audio/voxtral/tts → เข้า catalog (พื้น 128000/8192 · `vision` = ขึ้นต้น `pixtral`)
+> **ไม่ทำกับ:** NVIDIA (catalog ร้อยกว่าตัว จะท่วม picker) · DeepSeek (family ครบแล้ว) · OpenRouter/Kilo/Coarena (รับ catalog เต็มอยู่แล้ว) · Google/Anthropic (จับ family อยู่แล้ว)
+> **เทสต์:** +5 เช็คใน `scripts/selftest-new-providers.js` · `npm test` **130/130** · `check:sara` ok
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.14) · ยังไม่ได้ยิง `/models` จริงกับคีย์ z.ai/Mistral
+>
+
+> **📌 2026-12-01 (Linux · pi) — เพิ่ม vision ของ z.ai/Mistral + ผู้ให้บริการ ChatGPT (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** ทำตามที่แนะนำ (ไม่เปิดธง vision ให้โมเดล text แต่เพิ่มโมเดล vision ของเจ้านั้น) + เพิ่มผู้ให้บริการ ChatGPT
+> **z.ai:** `glm-4.5v` / `glm-4.6v` vision:true (ที่เหลือยัง text) · **Mistral:** `pixtral-large-latest` / `pixtral-12b-2409`
+> **ใหม่ `app/src/openai.js`:** provider `openai` ป้าย ChatGPT · api.openai.com/v1 · แคนดิเดต 7 ตัว vision ทั้งหมด · catalog = แคนดิเดต ∩ `/models`
+> **ต่อสาย:** freepi-bridge · provider-plan · main.js · preload · app.js (i18n en/th) · provider-ui · index.html · provider-apis · `assets/providers/openai.svg`
+> **เทสต์:** `scripts/selftest-openai.js` ใหม่ + แก้เช็ค z.ai เดิม · `npm test` **130/130** · `check:sara` ok
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.14) · ไฟล์รอบนี้: `src/openai.js`, `zai.js`, `mistral.js`, `freepi-bridge.js`, `provider-plan.js`, `main.js`, `preload.js`, `provider-apis.js`, `renderer/app.js`, `renderer/provider-ui.js`, `renderer/index.html`, `assets/providers/openai.svg`, `scripts/selftest-openai.js`, `scripts/selftest-new-providers.js`, `scripts/run-unit-tests.js`
+>
+> **ตอบคำถามค้าง:** ปุ่ม "ดูรายการล่าสุด" ไม่ได้แสดงทุกตัวทุกเจ้า — OpenRouter/Kilo/Coarena สร้างจาก catalog สดทั้งก้อน · Pollinations/TokenHarbor = ที่รู้จัก + id สดที่เหลือ · z.ai/Mistral/DeepSeek/NVIDIA = `แคนดิเดต ∩ /models` (id ใหม่ที่ไม่อยู่ในลิสต์มือจึงไม่โผล่) · Google/Anthropic จับคู่ตาม family จึงเห็นรุ่นใหม่
+
+> **📌 2026-12-01 (Linux · pi) — ลิงก์แนะนำ Token Harbor + z.ai · กลุ่มแท็บสีม่วงกลุ่มเดียว (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** ใส่ลิงก์นายหน้า (referral) ให้ผู้ให้บริการทุกเจ้าที่ทำได้ · ข้าม Kilo (ยังไม่เป็น partner) · และให้ส่วนขยายเปิดหลายแท็บในกลุ่มเดียว สีม่วง
+> **ค้นแล้ว:** มีโปรแกรมแนะนำจริง 4 เจ้า — FreePi (ใส่ไว้แล้ว `?ref=3tygm5kd`) · Token Harbor (invite code) · z.ai (`?ic=`) · Kilo (Partner Program ต้องอนุมัติ + ต้องมี Kilo Pass — ข้ามตามคำสั่ง) · OpenRouter/Coarena/Zro/LLM7/Pollinations/DeepSeek/Anthropic/Google/Mistral/Grok/NVIDIA/Cloudflare ไม่มี
+> **ทำ:** `app/src/renderer/app.js` — ปุ่ม z.ai (ขอคีย์ + ซื้อ) → `https://z.ai/subscribe?ic=ILPKQMZON6` · ปุ่ม Token Harbor ขอคีย์ → `https://tokenharbor.ai/login?invite=TH-XRW7-TQCX` (ปุ่มซื้อคงเป็น pricing) · `PRIVACY.md` + `TERMS.md` ระบุชื่อผู้ให้บริการที่มีลิงก์แนะนำ + รูปแบบ `?invite=`/`?ic=` + วันปรับปรุง 2026-12-01 · `TERMS_VERSION` 2026-11-17 → 2026-12-01 (ผู้ใช้เดิมเห็นหน้าข้อกำหนดอีกรอบ)
+> **กลุ่มแท็บ (สาเหตุจริง):** เปิดสองแท็บพร้อมกันตอนที่ยังไม่มี groupId → `placeInGroup` สร้างกลุ่มใหม่ทั้งคู่ ⇒ `background.js` ห่อ `placeInGroup` ด้วยคิว `groupChain` แล้วเรียก `placeInGroupNow` ทีละตัว · สี `grey` → `purple`
+> **เทสต์:** `npm test` 129/129 · `npm run check:sara` ok · ทดสอบจริงใน Chrome: เปิด 5 แท็บพร้อมกัน → อยู่กลุ่ม `NTAPI` เดียว สีม่วง (ผู้ใช้เห็นเองแล้ว)
+> **ค้าง:** ยังไม่ commit — ไฟล์ของรอบนี้: `app/browser-extension/background.js`, `app/src/renderer/app.js`, `TERMS.md`, `PRIVACY.md`, `.AGENT/HANDOFF.md`, `.AGENT/LOG.md` (+ ไฟล์ค้างจากรอบก่อนอีก 13 ไฟล์) · ยังไม่ bump เวอร์ชัน (0.9.14)
+
+> **📌 2026-11-29 (Linux · Claude) — เปิดแชทใหม่ช้า (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** กดเปิด session ใหม่ช้ามาก สงสัยว่าเป็นโฆษณา FreePi ถ้าใช่ให้ไม่เลือกโมเดลอัตโนมัติ
+> **สาเหตุ (วัดจริง):** ไม่ใช่โฆษณา (โฆษณาโหลดตอนส่งข้อความ ไม่ใช่ตอนเปิดแชท) — `cachedCatalog` (freepi-bridge.js) จำรายชื่อโมเดลแค่ 10 นาที หลังจากนั้นแชทใหม่ต้องรอ provider ทั้ง 15 เจ้าตอบก่อน · instance แยก + key จริงของผู้ใช้: cache หมดอายุ 6.6 วิ / cache สด 0.5 วิ
+> **ทำ:** stale-while-revalidate — รายชื่อโมเดลเกิน 10 นาที (ไม่เกิน 3 วัน `CATALOG_STALE_MAX_MS`) ตอบทันทีแล้วโหลดใหม่เบื้องหลัง · บัญชี (`me`) ส่ง `{ stale: false }` ไม่ใช้ค่าเก่า · `loadCatalogCache`/`saveCatalogCache` เก็บตาม `catalogKeepMs`
+> **เทสต์:** `selftest-catalog-cache.js` แทนเคส "expired ignored" ที่ผ่านแบบหลอก (โหลด path เดิมซ้ำจึงไม่อ่าน) ด้วย 9 เคสใหม่ · npm test 129/129 · instance แยก cache อายุ 11 นาที: 600/552/531 ms, โมเดลครบ 1135, catalogs.json สดขึ้นเองหลังเปิด
+> **ไม่ได้ทำ:** ไม่ได้เปลี่ยนการเลือกโมเดลอัตโนมัติ (ไม่ใช่สาเหตุ) · ที่เหลือ ~0.5 วิยังไม่ได้ไล่
+> **ค้าง:** รอสั่ง commit (รวม todo nudge + ชิปไฟล์ + /skill ซ้ำ + เมนูคลิกขวา)
+
+> **📌 2026-11-29 (Linux · Claude) — คลิกขวาที่ path ในคำตอบ: เปิด / แสดงในโฟลเดอร์ / คัดลอกที่อยู่ (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** คำตอบบอก "ไฟล์อยู่ที่: `/home/nt/Videos/Clips/Renders/สายที่ไม่มีชื่อ/`" อยากคลิกขวาเพื่อดู/เปิดที่ตั้ง/คัดลอก
+> **ทำ:** renderer `pathFromText` / `pathInReply` / `openPathMenu` + `contextmenu` listener ระดับ document (inline code ที่เป็น path หรือ `.file-link`, ไม่รวม `pre`) ใช้หน้าตา `.ctx-menu` เดิม · main `fs:pathAction` (open/reveal/stat) ใช้ได้ทุกที่บนดิสก์ (เดิม `resolveInsideWorkspace` ปฏิเสธนอก workspace) — "เปิด" ไฟล์ที่รันได้ (`RUNNABLE_EXT` หรือ exec bit ไม่มีนามสกุล) จะแสดงในโฟลเดอร์แทน · คัดลอกผ่าน `api.copyText` (main) · เมนูคลิกซ้ายของไฟล์สื่อก็เปลี่ยนไปใช้ `pathMenuAct` → ไฟล์นอก workspace เปิดได้ด้วย
+> **เทสต์:** `selftest-path-menu.js` (ใหม่) · `selftest-media-cards.js` ปรับ regex · npm test 129/129 · instance แยกเปิดสำเนาแชท Battery: เจอ 2 path, เมนูขึ้น 3 ปุ่ม, กดคัดลอกขึ้น "คัดลอกแล้ว" (อ่าน clipboard กลับไม่ได้ เพราะ X/Wayland คนละตัว) · ไม่ได้กดเปิด/แสดงในโฟลเดอร์จริง
+> **ค้าง:** รอสั่ง commit (รวม todo nudge + ชิปไฟล์ + /skill ซ้ำ)
+
+> **📌 2026-11-29 (Linux · Claude) — ข้อความ /skill ของผู้ใช้โผล่ซ้ำท้ายแชทหลังงานเสร็จ (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** แชท 2026-11-28T20-56-48 (/skill:clip วิดีโอ Battery) ทำคลิปเสร็จ เครื่องหนักแล้วแอปดับ เปิดมามีข้อความของผู้ใช้ซ้ำ 2 อันท้ายแชท
+> **สาเหตุ:** ไม่เกี่ยวกับแอปดับ — `recoverInterruptedTurn` เทียบ draft "/skill:clip …" (แบบที่พิมพ์) กับข้อความใน session ที่ pi ห่อ SKILL.md ทั้งก้อนไว้ข้างหน้า → `searchKey` ไม่ตรง → คิดว่าเทิร์นหาย เขียนโน้ต `ntapi.interrupted-turn` ทั้งที่งานจบปกติ · `messagesForUi` ก็ไม่ตัดซ้ำด้วยเหตุเดียวกัน
+> **ทำ:** `searchKey` (main.js) พับทั้งสองรูปเป็นคำหลังคำสั่ง (หรือ `/skill:name` ถ้าไม่มีคำ) · pre-walk ของ `messagesForUi` นับ `/skill:name` เปล่าด้วย → แชทเก่าที่มีโน้ตซ้ำแล้วก็แสดงครั้งเดียว
+> **เทสต์:** `selftest-recovered-turn.js` เพิ่ม 6 เคส (searchKey จริง, recover จริง, messagesForUi จริง) · npm test 128/128
+> **ค้าง:** โน้ตในไฟล์แชทยังอยู่และยังส่งให้โมเดล ("Continue from that point") — ไม่ได้แก้ไฟล์แชทของผู้ใช้ · รอสั่ง commit (รวม todo nudge + ชิปไฟล์)
+
+> **📌 2026-11-29 (Linux · Claude) — แนบไฟล์แล้วเปิดแอปใหม่ ข้อความกลายเป็นโน้ตดิบ (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** ส่ง clip-skills.zip + "ติดตั้งสกิล" ตอนส่งเห็นชิป 📄 สวย แต่เปิดแอปใหม่กลายเป็น "[Attached file: …] These files are on disk…"
+> **สาเหตุ:** `splitAttachmentNotes` (main.js) ถอดเฉพาะโน้ตรูปภาพ ไม่รู้จักบล็อก "[Attached file(s):" ที่ `prompt:send` เขียน
+> **ทำ:** `splitAttachmentNotes` ถอดบล็อกไฟล์ (regex อยู่ในตัวฟังก์ชันเพราะเทสต์โหลดแค่ body) คืน `filePaths` · `messagesForUi` ส่ง `filePaths` · renderer `draw` แปลงเป็น `{kind:'file'}` ให้ `renderUserMessage` วาดชิปเหมือนตอนส่ง
+> **เทสต์:** `selftest-image-viewer.js` เพิ่มเคสไฟล์ · instance แยกเปิดสำเนาแชท 2026-11-28T18-00-24 → เห็นชิป 📄 clip-skills.zip + "ติดตั้งสกิล"
+> **ขั้นถัดไป:** รอสั่ง commit
+
+> **📌 2026-11-29 (Linux · Claude) — แผงแผนงานไม่ขยับระหว่างทำงาน (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** แผงแผนงาน (todo) ขึ้นตอน AI วางแผน แต่ไม่ขยับเลยจนงานเสร็จแล้วปิดไป
+> **สาเหตุ:** แผงวาดใหม่ทุกครั้งที่โมเดลเรียก `todo` อยู่แล้ว แต่โมเดลไม่เรียก — session จริง 2026-11-28T17-38 เรียก todo ที่ tool call ที่ 7 แล้วอีกทีที่ 60 (ติ๊ก done หมดทีเดียว)
+> **ทำ:** `app/src/todo-nudge.js` (`createTodoNudger`): ถ้ายังมีขั้นค้างและผ่านไป 4 tool call ไม่เรียก todo → ต่อท้ายผลเครื่องมือด้วย "[Plan reminder: …]" · ผูกใน todoExtension ของ `freepi-bridge.js` (`pi.on('tool_result')`, reset ที่ `before_agent_start`) — ใช้ได้ทุกเจ้า · คำอธิบาย tool `todo` สั่งให้อัปเดตทีละขั้น · `main.js` ซ่อนข้อความเตือนจากจอ (`withoutTodoReminder` ทั้ง `messagesForUi` และ `agent:toolEnd`)
+> **เทสต์:** `selftest-todo-nudge.js` · ทดสอบจริง instance แยก FreePi DeepSeek V4.1 Flash งาน 5 ขั้น: แผงขยับ 0/5→1/5→…→4/5→ปิด
+> **ขั้นถัดไป:** รอผู้ใช้ปิด-เปิดแอปแล้วลอง · รอสั่ง commit (รวมงาน browser group / compact / chat-info)
+
 > **📌 2026-11-29 (Ubuntu) — ปล่อย v0.9.14 ขึ้น release แล้ว (แอป 0.9.14):**
 >
 > **สั่งโดยผู้ใช้:** "ปล่อยอัปเดต" (= ส่งอัปเดต ไม่ใช่ build)

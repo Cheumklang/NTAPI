@@ -4753,3 +4753,41 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - commit งานค้าง 4 เรื่อง · bump 0.9.13 → 0.9.14 · แท็ก v0.9.14 · push → CI success
 - release: latest.yml 0.9.14 · exe 183181823 bytes · sha256 f7df72f0f233…
 - PROVENANCE record-release + anchor + verify OK
+
+## 2026-12-01 — ลิงก์แนะนำ Token Harbor + z.ai · กลุ่มแท็บเดียวสีม่วง
+
+- ค้นโปรแกรมแนะนำของผู้ให้บริการในแอปทั้ง 16 เจ้า: มีจริง 4 (FreePi มีแล้ว · Token Harbor · z.ai · Kilo ต้องอนุมัติ) ที่เหลือไม่มี
+- `app/src/renderer/app.js`: z.ai ขอคีย์/ซื้อ → `https://z.ai/subscribe?ic=ILPKQMZON6` · Token Harbor ขอคีย์ → `https://tokenharbor.ai/login?invite=TH-XRW7-TQCX`
+- `PRIVACY.md`/`TERMS.md`: ระบุชื่อเจ้าที่มีลิงก์แนะนำ + `?invite=`/`?ic=` + วันปรับปรุง 2026-12-01 · `TERMS_VERSION` → 2026-12-01
+- `app/browser-extension/background.js`: `placeInGroup` ห่อคิว `groupChain` (สาเหตุที่ได้ 2 กลุ่ม = เปิดพร้อมกันตอนยังไม่มี groupId) · สีกลุ่ม `grey` → `purple`
+- เทสต์: npm test 129/129 · check:sara ok
+- ค้าง: reload ส่วนขยายใน Chrome · ยังไม่ commit
+- ยืนยันจากผู้ใช้: เปิด 5 แท็บพร้อมกันแล้วได้กลุ่ม `NTAPI` เดียวสีม่วงจริง (ปิดแท็บทดสอบแล้ว) · ยังไม่ commit
+
+## 2026-12-01 — เพิ่มโมเดล vision ของ z.ai/Mistral + ผู้ให้บริการ ChatGPT (OpenAI)
+- z.ai: เพิ่ม `glm-4.5v` / `glm-4.6v` (`vision: true`) — GLM text ยังไม่รับรูป (เรื่องนี้ยืนยันจากโค้ดเดิม)
+- Mistral: เพิ่ม `pixtral-large-latest` / `pixtral-12b-2409` (vision) — ตัวอื่นคง text-only
+- ใหม่ `app/src/openai.js`: provider `openai` ป้าย "ChatGPT" · base https://api.openai.com/v1 · 7 แคนดิเดต (gpt-4o, 4o-mini, 4.1, 4.1-mini, gpt-5, gpt-5-mini, o4-mini) vision ทั้งหมด · catalog = แคนดิเดต ∩ /models
+- ต่อสายครบ: freepi-bridge (key/catalog/plan/apply/refresh/exports) · provider-plan · main.js (keystore + IPC + prefs + summarize) · preload · renderer app.js (i18n en/th, paint, save/remove, tile, meter) · provider-ui · index.html · provider-apis (chat) · assets/providers/openai.svg
+- เทสต์ใหม่ `scripts/selftest-openai.js` (ลงทะเบียนใน run-unit-tests) · แก้เช็คเดิม z.ai ใน selftest-new-providers (เคยยืนยันว่า text ทุกตัว)
+- ผล: npm test 130/130 ผ่าน · check:sara ok
+- ยังไม่ commit · ยังไม่ bump (0.9.14)
+- หมายเหตุ: ไม่ได้เปิดธง vision ให้โมเดล text — ใช้วิธีเพิ่มโมเดล vision ของเจ้านั้นแทน (กัน 400 กลางเทิร์น)
+
+## 2026-12-01 — กด "ดูรายการล่าสุด" แล้วรับโมเดลใหม่เองได้ (z.ai + Mistral)
+- `src/zai.js` `resolveZaiModels`: id ที่ขึ้นต้น `glm-` และไม่อยู่ในลิสต์มือ → เก็บเข้า catalog (ctx/max จาก /models ถ้าไม่ประกาศก็ใช้พื้น family 131072/98304, cost null, `vision` = ลงท้าย `v`)
+- `src/mistral.js` `resolveMistralModels`: id ใหม่ที่ไม่ใช่ embed/moderation/ocr/audio/voxtral/tts → เก็บเข้า catalog (พื้น 128000/8192, `vision` = ขึ้นต้น `pixtral`)
+- ไม่ทำกับ NVIDIA (catalog ยาวเป็นร้อย จะท่วม picker) และ DeepSeek (family ครบแล้ว)
+- เทสต์: +5 เช็คใน `scripts/selftest-new-providers.js` · npm test 130/130 · check:sara ยังผ่าน
+- ยังไม่ commit · ยังไม่ bump (0.9.14)
+
+## 2026-12-01 — เอา PIN/รหัสจับคู่ของปุ่มควบคุมเบราว์เซอร์ออก
+- `src/browser-bridge.js`: ตัด token ทั้งเส้น (option, state, `setToken`, เช็ค hello, `paired` ใน status) — เหลือด่านเดิมคือ origin `chrome-extension://<EXTENSION_ID>` + สวิตช์เปิด/ปิด
+- `src/main.js`: ลบ `ensureBrowserToken()` และ `token:` ที่ส่งให้ bridge · `browser:installInfo` ไม่คืน `code` แล้ว · `browserStatus()` ไม่มี `paired`
+- `browser-extension/background.js`: ไม่ต้องอ่าน/ส่ง token · badge ไม่มีสถานะ "ใส่รหัส" · status ตอบแค่ connected
+- `browser-extension/popup.html|js`: เอาช่องกรอกโค้ดออก เหลือปุ่ม \"ใช้แท็บที่เปิดอยู่\" + สถานะ
+- `renderer/index.html`: ลบ step ที่ 3 (วางรหัสจับคู่) → ขั้น \"ทำงานในแท็บของคุณ\" เลื่อนจากข้อ 4 มาเป็นข้อ 3 ตามที่สั่ง
+- `renderer/app.js`: ลบ i18n `stepPair`/`stepPairHint` (en+th), ลบการวาด `#browserCode`, ลบ `browserState.code`/`paired`
+- `browser-extension/manifest.json`: 0.5.0 → 0.6.0 (ให้แอปขอให้ Chrome reload ส่วนขยายเก่า)
+- เทสต์: ปรับ `selftest-browser-bridge.js` (hello ไม่มี token), `selftest-browser-extension.js` (storage ว่าง) · npm test 130/130 · check:sara ok
+- ยังไม่ commit · ยังไม่ bump (0.9.14)

@@ -31,6 +31,7 @@
   const MISTRAL_PROVIDER = 'mistral';
   const GROK_PROVIDER = 'grok';
   const POLLINATIONS_PROVIDER = 'pollinations';
+  const OPENAI_PROVIDER = 'openai';
   const SEPARATOR = ' \u00b7 ';
 
   /** Bundled marks, resolved relative to the renderer page. */
@@ -52,6 +53,7 @@
     mistral: 'assets/providers/mistral.webp',
     grok: 'assets/providers/grok.webp',
     pollinations: 'assets/providers/pollinations.png',
+    openai: 'assets/providers/openai.svg',
   };
 
   /** Human-facing provider name; unknown providers pass through unchanged. */
@@ -76,6 +78,7 @@
     if (provider === MISTRAL_PROVIDER) return 'Mistral';
     if (provider === GROK_PROVIDER) return 'Grok';
     if (provider === POLLINATIONS_PROVIDER) return 'Pollinations';
+    if (provider === OPENAI_PROVIDER) return 'ChatGPT';
     return String(provider || '');
   }
 
@@ -188,6 +191,7 @@
     if (provider === MISTRAL_PROVIDER) return { showAds: false, meter: 'mistral' };
     if (provider === GROK_PROVIDER) return { showAds: false, meter: 'grok' };
     if (provider === POLLINATIONS_PROVIDER) return { showAds: false, meter: 'pollinations' };
+    if (provider === OPENAI_PROVIDER) return { showAds: false, meter: 'openai' };
     return { showAds: false, meter: null };
   }
 

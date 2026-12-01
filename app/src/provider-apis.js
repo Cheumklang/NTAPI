@@ -28,6 +28,7 @@ const TOKENHARBOR_BASE_URL = 'https://tokenharbor.ai/v1';
 const LLM7_BASE_URL = 'https://api.llm7.io/v1';
 const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 const POLLINATIONS_BASE_URL = 'https://image.pollinations.ai';
+const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 
 /** Larger inputs are refused rather than silently truncated by the provider. */
 const MAX_INLINE_BYTES = 18 * 1024 * 1024;
@@ -446,6 +447,15 @@ const PROVIDER_APIS = {
     headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
     capabilities: {
       chat: openAiChat({ model: 'nvidia/nemotron-3.5-lightning-30b-a3b' }),
+    },
+  },
+  openai: {
+    label: 'ChatGPT',
+    baseUrl: OPENAI_BASE_URL,
+    keyName: 'openai',
+    headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
+    capabilities: {
+      chat: openAiChat({ model: 'gpt-5-mini' }),
     },
   },
   pollinations: {

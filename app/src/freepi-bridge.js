@@ -17,7 +17,7 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 
-const { planProviders, FREE_PI_TOOL_NAMES, ZRO_PROVIDER, NVIDIA_PROVIDER, TOKENHARBOR_PROVIDER, LLM7_PROVIDER, DEEPSEEK_PROVIDER, ANTHROPIC_PROVIDER, GOOGLE_PROVIDER, ZAI_PROVIDER, OPENROUTER_PROVIDER, KILO_PROVIDER, CLOUDFLARE_PROVIDER, MISTRAL_PROVIDER, POLLINATIONS_PROVIDER } = require('./provider-plan');
+const { planProviders, FREE_PI_TOOL_NAMES, ZRO_PROVIDER, NVIDIA_PROVIDER, TOKENHARBOR_PROVIDER, LLM7_PROVIDER, DEEPSEEK_PROVIDER, ANTHROPIC_PROVIDER, GOOGLE_PROVIDER, ZAI_PROVIDER, OPENROUTER_PROVIDER, KILO_PROVIDER, CLOUDFLARE_PROVIDER, MISTRAL_PROVIDER, POLLINATIONS_PROVIDER, OPENAI_PROVIDER } = require('./provider-plan');
 const { listAccess, describeForTool, callProvider } = require('./provider-apis');
 const { detectClientVersion, upgradedClientVersion, FALLBACK_CLIENT_VERSION } = require('./client-version');
 const { COARENA_PROVIDER, coarenaProviderConfig, coarenaModelEntries, fetchCoarenaModels, retagModels, setCoarenaFreeTier } = require('./coarena');
@@ -30,6 +30,7 @@ const {
   createBrowserBridge,
 } = require('./browser-bridge');
 const { formatSnapshot, findInTable } = require('./browser-snapshot');
+const { createTodoNudger } = require('./todo-nudge');
 const { createRefTables, resolveRefArgs, resolveFieldRefs } = require('./browser-target');
 const { ZRO_MODELS, zroProviderConfig, zroModelEntries } = require('./zro');
 const { resolveNvidiaModels, nvidiaProviderConfig, nvidiaModelEntries } = require('./nvidia');
@@ -90,6 +91,11 @@ const {
   pollinationsProviderConfig,
   pollinationsModelEntries,
 } = require('./pollinations');
+const {
+  resolveOpenaiModels,
+  openaiProviderConfig,
+  openaiModelEntries,
+} = require('./openai');
 const { providerIdleTimeoutMs } = require('./provider-timeout');
 const { tagPlans } = require('./model-filter');
 const { pruneImages } = require('./image-history');
@@ -313,7 +319,9 @@ async function cachedFetchMe(baseUrl, jwt) {
       return me;
     },
     null,
-    AUTH_TTL_MS
+    AUTH_TTL_MS,
+    // Never an old answer: guest or not, and the credits left, must be current.
+    { stale: false }
   );
 }
 
@@ -640,7 +648,23 @@ function createAdsClient(options) {
  * good list instead of emptying the picker.
  */
 const CATALOG_TTL_MS = 10 * 60 * 1000;
+/*
+ * How long an old model list may still open a chat while a fresh one is fetched.
+ *
+ * Ten minutes after the last fetch, "new chat" waited on every provider again —
+ * measured at 6.6 s with fifteen keys saved, against 0.5 s on a fresh cache
+ * (2026-11-29). A list of model ids is still right a day later, so past the ten
+ * minutes the saved list opens the chat at once and the refresh runs behind it.
+ * The account check never takes this path: guest or not, and credits, must be
+ * current.
+ */
+const CATALOG_STALE_MAX_MS = 3 * 24 * 60 * 60 * 1000;
 const catalogCache = new Map();
+
+/** How long an entry may be kept at all: its own clock if it cannot go stale. */
+function catalogKeepMs(entry) {
+  return entry && entry.stale === false ? entry.ttl || CATALOG_TTL_MS : CATALOG_STALE_MAX_MS;
+}
 /** Reads already on the wire, so two tabs opening at once share one request. */
 const catalogInFlight = new Map();
 /**
@@ -662,7 +686,7 @@ function loadCatalogCache(file) {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     for (const [id, entry] of Object.entries(saved || {})) {
       if (!entry || !Number.isFinite(entry.at)) continue;
-      if (Date.now() - entry.at >= CATALOG_TTL_MS) continue;
+      if (Date.now() - entry.at >= catalogKeepMs(entry)) continue;
       catalogCache.set(id, entry);
     }
   } catch {}
@@ -674,7 +698,7 @@ function saveCatalogCache() {
     catalogSaveTimer = null;
     const fresh = {};
     for (const [id, entry] of catalogCache) {
-      if (entry && Date.now() - entry.at < CATALOG_TTL_MS) fresh[id] = entry;
+      if (entry && Date.now() - entry.at < catalogKeepMs(entry)) fresh[id] = entry;
     }
     try {
       const tmp = `${catalogCacheFile}.tmp`;
@@ -686,23 +710,27 @@ function saveCatalogCache() {
   catalogSaveTimer.unref?.();
 }
 
-function cachedCatalog(name, key, run, empty = [], ttlMs = CATALOG_TTL_MS) {
+function cachedCatalog(name, key, run, empty = [], ttlMs = CATALOG_TTL_MS, { stale = true } = {}) {
   const clean = String(key || '').trim();
   if (!clean) return Promise.resolve(empty);
   // The id is a hash, and it has to be: this map is written to disk, and a
   // plain `${name}:${key}` would put the user's API keys in a file in the clear.
   const id = `${name}:${crypto.createHash('sha256').update(clean).digest('hex').slice(0, 16)}`;
   const hit = catalogCache.get(id);
-  if (hit && Date.now() - hit.at < (hit.ttl || CATALOG_TTL_MS)) return Promise.resolve(hit.value);
+  const age = hit ? Date.now() - hit.at : Infinity;
+  if (hit && age < (hit.ttl || CATALOG_TTL_MS)) return Promise.resolve(hit.value);
+  // Past its ten minutes but still a usable list: answer with it now and fetch
+  // the new one behind the chat (see CATALOG_STALE_MAX_MS).
+  const serveOld = Boolean(hit) && stale && hit.stale !== false && age < CATALOG_STALE_MAX_MS;
   // Restored tabs are opened together, and without this each one asked the same
   // provider for the same catalog in the same instant — four times the traffic
   // and four chances to wait on the same slow endpoint.
   const pending = catalogInFlight.get(id);
-  if (pending) return pending;
+  if (pending) return serveOld ? Promise.resolve(hit.value) : pending;
   const request = run()
     .then(
       (value) => {
-        catalogCache.set(id, { at: Date.now(), value, ttl: ttlMs });
+        catalogCache.set(id, stale ? { at: Date.now(), value, ttl: ttlMs } : { at: Date.now(), value, ttl: ttlMs, stale: false });
         saveCatalogCache();
         return value;
       },
@@ -710,7 +738,7 @@ function cachedCatalog(name, key, run, empty = [], ttlMs = CATALOG_TTL_MS) {
     )
     .finally(() => catalogInFlight.delete(id));
   catalogInFlight.set(id, request);
-  return request;
+  return serveOld ? Promise.resolve(hit.value) : request;
 }
 
 /**
@@ -949,6 +977,8 @@ async function createFreePiSession(options) {
     providerApiPrefs = {},
     /** Pollinations.ai API key, or null. OpenAI-compatible, free. */
     pollinationsKey = null,
+    /** OpenAI (ChatGPT) API key, or null. First party, paid per token. */
+    openaiKey = null,
     /**
      * File the provider catalogs survive in between launches. Main passes the
      * app data root; omitting it keeps the cache in memory only, as before.
@@ -977,6 +1007,7 @@ async function createFreePiSession(options) {
   let activeMistralKey = mistralKey ? String(mistralKey).trim() : null;
   let activeGrokKey = grokKey ? String(grokKey).trim() : null;
   let activePollinationsKey = pollinationsKey ? String(pollinationsKey).trim() : null;
+  let activeOpenaiKey = openaiKey ? String(openaiKey).trim() : null;
 
   // Shared by the pause-gate extension and the handle's pause()/resume() below.
   const pauseGate = createPauseGate();
@@ -1062,6 +1093,7 @@ async function createFreePiSession(options) {
     mistralModels,
     grokModels,
     pollinationsModels,
+    openaiModels,
   ] = await Promise.all([
       cachedCatalog('nvidia', activeNvidiaKey, () => resolveNvidiaModels(activeNvidiaKey)),
       cachedCatalog('tokenharbor', activeTokenHarborKey, () =>
@@ -1090,6 +1122,7 @@ async function createFreePiSession(options) {
       cachedCatalog('pollinations', activePollinationsKey, () =>
         resolvePollinationsModels(activePollinationsKey)
       ),
+      cachedCatalog('openai', activeOpenaiKey, () => resolveOpenaiModels(activeOpenaiKey)),
     ]);
   const llm7Models = activeLlm7Key ? tagPlans(llm7Catalog.models) : [];
 
@@ -1111,6 +1144,7 @@ async function createFreePiSession(options) {
     mistralKey: activeMistralKey,
     grokKey: activeGrokKey,
     pollinationsKey: activePollinationsKey,
+    openaiKey: activeOpenaiKey,
     freePiModels: models,
     coarenaModels,
     zroModels,
@@ -1127,10 +1161,11 @@ async function createFreePiSession(options) {
     mistralModels,
     grokModels,
     pollinationsModels,
+    openaiModels,
   });
   if (!plan.available) {
     throw new Error(
-      'No AI provider available — sign in to FreePi or add a provider key in Settings (Coarena, Zro, NVIDIA, Token Harbor, LLM7, DeepSeek, Claude, Gemini, z.ai, OpenRouter, Kilo, Cloudflare, Mistral, Grok, Pollinations).'
+      'No AI provider available — sign in to FreePi or add a provider key in Settings (Coarena, Zro, NVIDIA, Token Harbor, LLM7, DeepSeek, Claude, Gemini, z.ai, OpenRouter, Kilo, Cloudflare, Mistral, Grok, Pollinations, OpenAI).'
     );
   }
   log(
@@ -1149,7 +1184,8 @@ async function createFreePiSession(options) {
       `cloudflare=${plan.cloudflare ? cloudflareModels.length : 0}, ` +
       `mistral=${plan.mistral ? mistralModels.length : 0}, ` +
       `grok=${plan.grok ? grokModels.length : 0}, ` +
-      `pollinations=${plan.pollinations ? pollinationsModels.length : 0}`
+      `pollinations=${plan.pollinations ? pollinationsModels.length : 0}, ` +
+      `openai=${plan.openai ? openaiModels.length : 0}`
   );
 
   // Ads: one per user turn, tagged with the turn id the completion carries.
@@ -1268,6 +1304,12 @@ async function createFreePiSession(options) {
         pi.registerProvider(
           MISTRAL_PROVIDER,
           mistralProviderConfig({ apiKey: activeMistralKey, models: mistralModels })
+        );
+      }
+      if (plan.openai) {
+        pi.registerProvider(
+          OPENAI_PROVIDER,
+          openaiProviderConfig({ apiKey: activeOpenaiKey, models: openaiModels })
         );
       }
       if (plan.grok) {
@@ -2132,14 +2174,21 @@ async function createFreePiSession(options) {
   // visible checklist for multi-step work. Kept in memory for the tab's lifetime.
   const todoState = { items: [] };
 
+  // See todo-nudge.js: the plan panel only moves when the model calls `todo`.
+  const todoNudger = createTodoNudger();
+
   const todoExtension = {
     name: 'freepi-desktop-todo',
     factory(pi) {
+      pi.on('before_agent_start', () => {
+        todoNudger.reset();
+      });
+      pi.on('tool_result', (event) => todoNudger.onToolResult(event, todoState.items));
       pi.registerTool({
         name: 'todo',
         label: 'Todo',
         description:
-          'Track multi-step work with a visible checklist. Call it with the FULL list each time something changes; the user sees it live above the composer. Use it for any task with three or more steps.',
+          'Track multi-step work with a visible checklist the user watches live above the composer. Use it for any task with three or more steps. Call it with the FULL list every time a step changes: mark a step in_progress when you start it and done the moment it is finished, before starting the next one. Never leave the list untouched until the end and tick everything at once — the user then sees a plan that never moves.',
         promptSnippet: 'Keep a todo checklist for multi-step work',
         parameters: {
           type: 'object',
@@ -2481,6 +2530,7 @@ const providerApiExtension = providerApiAccess.length
   let kiloEntries = plan.kilo ? kiloModelEntries(kiloModels) : [];
   let cloudflareEntries = plan.cloudflare ? cloudflareModelEntries(cloudflareModels) : [];
   let mistralEntries = plan.mistral ? mistralModelEntries(mistralModels) : [];
+  let openaiEntries = plan.openai ? openaiModelEntries(openaiModels) : [];
   let grokEntries = plan.grok ? grokModelEntries(grokModels) : [];
   let pollinationsEntries = plan.pollinations ? pollinationsModelEntries(pollinationsModels) : [];
   let modelList = [];
@@ -2506,6 +2556,7 @@ const providerApiExtension = providerApiAccess.length
       ...kiloEntries,
       ...cloudflareEntries,
       ...mistralEntries,
+      ...openaiEntries,
       ...grokEntries,
       ...pollinationsEntries,
     ];
@@ -2894,6 +2945,35 @@ const providerApiExtension = providerApiAccess.length
   }
 
   /**
+   * Swap the OpenAI key while the tab is open. The catalog is the hand list
+   * intersected with `/v1/models`, so a retired id leaves the dropdown instead
+   * of failing every turn.
+   */
+  async function applyOpenaiKey(nextKey) {
+    if (piApi) {
+      try {
+        piApi.unregisterProvider(OPENAI_PROVIDER);
+      } catch {}
+    }
+
+    activeOpenaiKey = nextKey ? String(nextKey).trim() : null;
+    if (!activeOpenaiKey) {
+      openaiEntries = [];
+      return { ok: true, models: rebuildModelList() };
+    }
+
+    const models = await resolveOpenaiModels(activeOpenaiKey);
+    if (piApi && models.length) {
+      piApi.registerProvider(
+        OPENAI_PROVIDER,
+        openaiProviderConfig({ apiKey: activeOpenaiKey, models })
+      );
+    }
+    openaiEntries = openaiModelEntries(models);
+    return { ok: true, models: rebuildModelList() };
+  }
+
+  /**
    * Swap the Grok key while the tab is open. The catalog is re-resolved so
    * a retired id leaves the dropdown.
    */
@@ -3019,6 +3099,7 @@ const providerApiExtension = providerApiAccess.length
       ['mistral', activeMistralKey, () => applyMistralKey(activeMistralKey)],
       ['grok', activeGrokKey, () => applyGrokKey(activeGrokKey)],
       ['pollinations', activePollinationsKey, () => applyPollinationsKey(activePollinationsKey)],
+      ['openai', activeOpenaiKey, () => applyOpenaiKey(activeOpenaiKey)],
     ];
 
     const errors = [];
@@ -3081,6 +3162,7 @@ const providerApiExtension = providerApiAccess.length
     applyMistralKey,
     applyGrokKey,
     applyPollinationsKey,
+    applyOpenaiKey,
     /** Fetch and show a fresh banner ad without starting a new turn. */
     rotateAd: () => ads.rotateAd(),
 

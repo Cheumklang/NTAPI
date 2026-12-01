@@ -92,16 +92,67 @@ async function main() {
     JSON.stringify(revived)
   );
 
-  /* A stale entry is dropped rather than served. */
+  /*
+   * Past ten minutes, a model list still opens the chat at once and is refreshed
+   * behind it: waiting on every provider again was 6.6 s per new chat
+   * (2026-11-29). Too old a list, or an account answer, is never served.
+   * (Each load below spells the path differently: the same spelling twice is
+   * read only once.)
+   */
+  const old = 11 * 60 * 1000;
   fs.writeFileSync(
     file,
     JSON.stringify({
-      [`deepseek:${'0'.repeat(16)}`]: { at: Date.now() - 11 * 60 * 1000, value: [{ id: 'old' }] },
+      [`deepseek:${'0'.repeat(16)}`]: { at: Date.now() - old, value: [{ id: 'old' }] },
+      [`google:${'1'.repeat(16)}`]: { at: Date.now() - 4 * 24 * 60 * 60 * 1000, value: [{ id: 'ancient' }] },
+      [`me:${'2'.repeat(16)}`]: { at: Date.now() - 6 * 60 * 1000, value: { guest: true }, ttl: 5 * 60 * 1000, stale: false },
     })
   );
   catalogCache.clear();
-  loadCatalogCache(dir + '/./catalogs.json');
-  check('disk: an expired answer is ignored', catalogCache.size === 0, [...catalogCache.keys()].join(','));
+  loadCatalogCache(dir + '//catalogs.json');
+  check('disk: a list past ten minutes is kept to open chats with', catalogCache.has(`deepseek:${'0'.repeat(16)}`));
+  check('disk: a list days old is dropped', !catalogCache.has(`google:${'1'.repeat(16)}`));
+  check('disk: an expired account answer is dropped', !catalogCache.has(`me:${'2'.repeat(16)}`));
+
+  catalogCache.clear();
+  const SLOW = 'sk-slow-provider';
+  // Seed an old answer under the real hashed id, then ask again.
+  await cachedCatalog('mistral', SLOW, async () => [{ id: 'mistral-old' }]);
+  const seeded = [...catalogCache.entries()].find(([k]) => k.startsWith('mistral:'));
+  seeded[1].at = Date.now() - old;
+  let release;
+  let refreshRuns = 0;
+  const started = Date.now();
+  const served = await cachedCatalog('mistral', SLOW, () => {
+    refreshRuns += 1;
+    return new Promise((r) => {
+      release = () => r([{ id: 'mistral-new' }]);
+    });
+  });
+  check('stale: the old list answers at once', served[0].id === 'mistral-old' && Date.now() - started < 50, JSON.stringify(served));
+  check('stale: a refresh is started behind it', refreshRuns === 1);
+  const again = await cachedCatalog('mistral', SLOW, async () => {
+    refreshRuns += 1;
+    return [];
+  });
+  check('stale: a second chat while refreshing shares that refresh', refreshRuns === 1 && again[0].id === 'mistral-old');
+  release();
+  await wait(5);
+  const after = await cachedCatalog('mistral', SLOW, async () => {
+    refreshRuns += 1;
+    return [];
+  });
+  check('stale: the next chat gets the new list', after[0].id === 'mistral-new' && refreshRuns === 1, JSON.stringify(after));
+
+  /* The account check waits for a real answer instead. */
+  catalogCache.clear();
+  await cachedCatalog('me', 'tok-strict', async () => ({ credits: 5 }), null, 5 * 60 * 1000, { stale: false });
+  [...catalogCache.values()][0].at = Date.now() - 6 * 60 * 1000;
+  const me = await cachedCatalog('me', 'tok-strict', async () => ({ credits: 1 }), null, 5 * 60 * 1000, { stale: false });
+  check('account: an expired answer is fetched again, not served', me.credits === 1, JSON.stringify(me));
+
+  const bridgeSrc = fs.readFileSync(path.join(__dirname, '../src/freepi-bridge.js'), 'utf8');
+  check('account: the real check never serves an old answer', /cachedCatalog\(\s*'me',[\s\S]{0,800}AUTH_TTL_MS,[\s\S]{0,120}\{ stale: false \}/.test(bridgeSrc));
 
   /* An entry can carry a shorter clock than a catalog: the account check. */
   let accountRuns = 0;

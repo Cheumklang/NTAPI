@@ -994,14 +994,6 @@
           </li>
 
           <li>
-            <h3 class="step-title" data-i18n="stepPair">Paste the pairing code</h3>
-            <p class="step-hint" data-i18n="stepPairHint">Open the extension popup and paste this code there.</p>
-            <p class="step-row">
-              <span class="tool-chip" id="browserCode">------</span>
-            </p>
-          </li>
-
-          <li>
             <h3 class="step-title" data-i18n="browserTabsTitle">Work in one of your tabs</h3>
             <p class="step-hint" data-i18n="browserTabsHint">Hand the agent a tab you are already signed into. It only ever touches that one.</p>
             <div id="browserTabsList" class="tab-list" role="list"></div>
@@ -1323,6 +1315,13 @@
                       <span class="provider-tile-tick" aria-hidden="true" hidden>&#10003;</span>
                     </span>
                     <span class="provider-tile-name" data-i18n="nvidiaSection">NVIDIA</span>
+                  </button>
+                  <button type="button" class="provider-tile" data-provider="openai" aria-pressed="false">
+                    <span class="provider-tile-logo-wrap">
+                      <img class="provider-tile-logo" src="assets/providers/openai.svg" alt="" aria-hidden="true" />
+                      <span class="provider-tile-tick" aria-hidden="true" hidden>&#10003;</span>
+                    </span>
+                    <span class="provider-tile-name" data-i18n="openaiSection">ChatGPT</span>
                   </button>
                   <button type="button" class="provider-tile" data-provider="openrouter" aria-pressed="false">
                     <span class="provider-tile-logo-wrap">
@@ -1677,6 +1676,26 @@
                     </div>
                     <div class="provider-card-foot">
                       <button id="pollinationsGetKey" class="link-btn" data-i18n="pollinationsGetKey">Get a key at pollinations.ai</button>
+                    </div>
+                  </div>
+
+                  <div class="provider-card" id="openaiRow" data-provider="openai">
+                    <div class="provider-card-head">
+                      <img class="provider-logo" src="assets/providers/openai.svg" alt="" aria-hidden="true" />
+                      <div class="provider-info">
+                        <span class="provider-name" data-i18n="openaiSection">ChatGPT</span>
+                        <p id="openaiStatus" class="settings-hint">&mdash;</p>
+                      </div>
+                    </div>
+                    <div class="provider-actions">
+                      <input id="openaiKeyInput" class="settings-input mono" type="password" autocomplete="off" spellcheck="false" placeholder="sk-&hellip;" data-i18n-aria="keyAria" aria-label="OpenAI API key" />
+                      <button id="openaiSave" class="ghost small" data-i18n="openaiSave">Save</button>
+                      <button id="openaiRemove" class="ghost small danger" data-i18n="openaiRemove">Remove</button>
+                    </div>
+                    <div class="provider-card-foot">
+                      <button id="openaiGetKey" class="link-btn" data-i18n="openaiGetKey">Get a key at platform.openai.com</button>
+                      <span class="link-sep" aria-hidden="true">·</span>
+                      <button id="openaiBuy" class="link-btn" data-i18n="openaiBuy"></button>
                     </div>
                   </div>
 

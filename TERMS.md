@@ -1,6 +1,6 @@
 # ข้อกำหนดการใช้งาน / Terms of Use
 
-**ปรับปรุงล่าสุด:** 17 พฤศจิกายน 2569 (2026-11-17)
+**ปรับปรุงล่าสุด:** 1 ธันวาคม 2569 (2026-12-01)
 **ผู้ให้บริการ:** นายชนาธิป เชื่อมกลาง (Chanathip Cheumklang) — cheumklang@gmail.com
 
 การติดตั้งหรือใช้งานโปรแกรม **NTAPI** ถือว่าคุณยอมรับข้อกำหนดนี้ ถ้าไม่ยอมรับ
@@ -25,8 +25,8 @@ NTAPI เป็นโปรแกรมเดสก์ท็อป **แจก�
    — การกระทำดังกล่าวอาจทำให้บัญชีของคุณถูกระงับถาวร และเป็นความรับผิดชอบของคุณเอง
 4. โปรแกรมเก็บคีย์ไว้ในเครื่องคุณโดยเข้ารหัสด้วย Windows DPAPI ผู้พัฒนาไม่สามารถ
    เข้าถึงคีย์ของคุณได้
-5. **ลิงก์แนะนำ (referral)** — ปุ่ม "สมัคร/เข้าสู่ระบบ" ของผู้ให้บริการบางรายเปิดหน้าเว็บ
-   ของผู้ให้บริการนั้นพร้อม **รหัสแนะนำของผู้พัฒนา** หากคุณสมัครผ่านลิงก์ดังกล่าว
+5. **ลิงก์แนะนำ (referral)** — ปุ่ม "สมัคร/เข้าสู่ระบบ" ของผู้ให้บริการบางราย (ปัจจุบัน
+   FreePi, Token Harbor, z.ai) เปิดหน้าเว็บของผู้ให้บริการนั้นพร้อม **รหัสแนะนำของผู้พัฒนา** หากคุณสมัครผ่านลิงก์ดังกล่าว
    ผู้พัฒนาอาจได้รับเครดิตหรือสิทธิประโยชน์จากผู้ให้บริการรายนั้น
    - **ไม่มีผลต่อราคา โควตา หรือสิทธิ์ที่คุณได้รับ** — คุณได้เงื่อนไขเดียวกับที่สมัครตรง
      กับผู้ให้บริการ และผู้ให้บริการไม่คิดค่าตอบแทนเพิ่มจากคุณ
@@ -140,7 +140,7 @@ endorsements; donations are voluntary. The software is provided **"as is"**
 without warranty, to the extent permitted by Thai law. Governed by Thai law.
 
 **Referral links.** Some provider sign-in buttons open the provider's site with
-this developer's referral code (`?ref=...`). Signing up that way may earn the
+this developer's referral code (`?ref=...`, `?invite=...`, `?ic=...`). Signing up that way may earn the
 developer credit, never at your expense: your price, quota and rights are the
 same as signing up directly, the developer gets no access to your account or
 usage, and a referral link is not required to use NTAPI. The developer is not

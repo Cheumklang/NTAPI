@@ -99,6 +99,9 @@ contextBridge.exposeInMainWorld('freepi', {
   deepseekStatus: () => ipcRenderer.invoke('deepseek:status'),
   deepseekSetKey: (key) => ipcRenderer.invoke('deepseek:setKey', { key }),
   deepseekClearKey: () => ipcRenderer.invoke('deepseek:clearKey'),
+  openaiStatus: () => ipcRenderer.invoke('openai:status'),
+  openaiSetKey: (key) => ipcRenderer.invoke('openai:setKey', { key }),
+  openaiClearKey: () => ipcRenderer.invoke('openai:clearKey'),
   anthropicStatus: () => ipcRenderer.invoke('anthropic:status'),
   anthropicSetKey: (key) => ipcRenderer.invoke('anthropic:setKey', { key }),
   anthropicClearKey: () => ipcRenderer.invoke('anthropic:clearKey'),
@@ -230,6 +233,8 @@ contextBridge.exposeInMainWorld('freepi', {
   readMedia: (cwd, p) => ipcRenderer.invoke('fs:readMedia', { cwd, path: p }),
   revealPath: (cwd, p) => ipcRenderer.invoke('fs:revealPath', { cwd, path: p }),
   openPath: (cwd, p) => ipcRenderer.invoke('fs:openPath', { cwd, path: p }),
+  // Right-click on a path in a reply: 'open' | 'reveal' | 'stat', anywhere on disk.
+  pathAction: (cwd, p, action) => ipcRenderer.invoke('fs:pathAction', { cwd, path: p, action }),
 
   onBusy: on('agent:busy'),
   onDelta: on('agent:delta'),

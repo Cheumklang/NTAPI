@@ -186,8 +186,26 @@ check('a failed read leaves no broken thumbnail', /if \(res\?\.ok\) strip\.appen
 
 check(
   'a replayed message hands its paths and cwd to the bubble',
-  /renderUserMessage\(m\.text, m\.images, \{ imagePaths: m\.imagePaths, cwd: view\.cwd \}\)/.test(app)
+  /renderUserMessage\(m\.text, \[\.\.\.\(m\.images \|\| \[\]\), \.\.\.fileChipsFor\(m\.filePaths\)\], \{ imagePaths: m\.imagePaths, cwd: view\.cwd \}\)/.test(app)
 );
+
+/* ---------- 2b. an attached file comes back as a chip, not as the note ---------- */
+
+if (typeof split === 'function') {
+  const withFile =
+    'ติดตั้งสกิล\n\n' +
+    '[Attached file:\n/home/nt/NTAPI/clip-skills/dist/clip-skills.zip (archive)]\n' +
+    'These files are on disk and were not read into the conversation. Use your own tools on the path: read it, grep it, or run a command to inspect it.' +
+    ' If a format cannot be opened directly (a video, an archive, a binary), work out how to handle it yourself — list what tools are available, extract frames or text, or explain what you cannot do — rather than assuming it is unreadable.';
+  const f = split(withFile);
+  check('the file note leaves only what the user typed', f.text === 'ติดตั้งสกิล', JSON.stringify(f.text));
+  check('and returns the file path without its kind', JSON.stringify(f.filePaths) === JSON.stringify(['/home/nt/NTAPI/clip-skills/dist/clip-skills.zip']), JSON.stringify(f.filePaths));
+  const two = split('[Attached files:\n/a/b (video)\n/c d/e.txt (text)]\nThese files are on disk and were not read into the conversation. x');
+  check('several files are all returned', two.filePaths.length === 2 && two.filePaths[0] === '/a/b' && two.filePaths[1] === '/c d/e.txt' && two.text === '', JSON.stringify(two));
+  const prose = split('I [Attached file: nothing] here');
+  check('a sentence that mentions it is left alone', prose.text === 'I [Attached file: nothing] here' && prose.filePaths.length === 0);
+}
+check('a replayed message turns its files into chips', /kind: 'file',\s*path: p,/.test(app));
 
 /* ---------- 3. any picture opens in place, never in another program ---------- */
 

@@ -36,7 +36,7 @@ function main() {
   /* ---- renderer: the path in the words is the control ---- */
   check('renderer: a path in the reply becomes a control', /function linkFilePaths\(/.test(app) && /linkFilePaths\(body, view\.cwd\)/.test(app));
   check('renderer: nothing is drawn under the reply any more', !/appendMediaPreviews|msg-media|media-chip/.test(app));
-  check('renderer: the menu offers play, open and the folder', /t\('playFile'\)/.test(app) && /api\.openPath\(cwd, rel\)/.test(app) && /api\.revealPath\(cwd, rel\)/.test(app));
+  check('renderer: the menu offers play, open and the folder', /t\('playFile'\)/.test(app) && /pathMenuAct\(cwd, rel, 'open'\)/.test(app) && /pathMenuAct\(cwd, rel, 'reveal'\)/.test(app));
   check('renderer: an image path opens the picture in place', /api\.readImage\(cwd, rel\)[\s\S]{0,60}openImageViewer/.test(app));
   check(
     'renderer: a sound or a clip plays under the line that names it',

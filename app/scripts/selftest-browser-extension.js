@@ -81,7 +81,7 @@ function makeChrome() {
       setTitle: () => {},
     },
     storage: {
-      local: { get: async () => ({ token: '123456' }), set: async () => {} },
+      local: { get: async () => ({}), set: async () => {} },
       session: {
         get: async (key) => {
           const store = state.sessionStore || {};

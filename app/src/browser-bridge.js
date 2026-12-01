@@ -144,13 +144,12 @@ function bridgeError(code, message) {
  * The loopback server the extension pairs with. `start()` only listens; nothing
  * is written to prefs here. Callers own the enable flag.
  *
- * Returns { start, stop, status, call, setToken, onStatus }.
+ * Returns { start, stop, status, call, onStatus }.
  */
 function createBrowserBridge(options = {}) {
   const {
     port = DEFAULT_PORT,
     extensionId = EXTENSION_ID,
-    token: initialToken = '',
     auditPath = null,
     log = () => {},
     // The version of the extension shipped with this app. Chrome keeps running
@@ -160,7 +159,6 @@ function createBrowserBridge(options = {}) {
   } = options;
   const reloadAsked = new Set();
 
-  let token = String(initialToken || '');
   let server = null;
   let socket = null;
   let connected = false;
@@ -179,7 +177,6 @@ function createBrowserBridge(options = {}) {
       enabled: Boolean(server),
       connected,
       port: actualPort,
-      paired: Boolean(token),
       // Which extension Chrome is actually running: "the app was updated but
       // the extension was never reloaded" is invisible without this.
       extensionVersion: connected ? extensionVersion : '',
@@ -198,10 +195,6 @@ function createBrowserBridge(options = {}) {
   function onStatus(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
-  }
-
-  function setToken(next) {
-    token = String(next || '');
   }
 
   /** The claim store decides which tabs the agent may touch at all. */
@@ -364,7 +357,7 @@ function createBrowserBridge(options = {}) {
       return;
     }
 
-    let paired = false;
+    let ready = false;
 
     ws.on('message', (raw) => {
       let msg;
@@ -374,16 +367,11 @@ function createBrowserBridge(options = {}) {
         return;
       }
 
-      if (!paired) {
+      if (!ready) {
         if (!msg || msg.type !== 'hello') return;
-        if (String(msg.token || '') !== token) {
-          ws.send(JSON.stringify({ type: 'hello', ok: false, error: 'bad token' }));
-          try {
-            ws.close(1008, 'token');
-          } catch {}
-          return;
-        }
-        paired = true;
+        // No pairing code: the pinned origin above is the gate, and the on/off
+        // switch decides whether this server listens at all.
+        ready = true;
         socket = ws;
         connected = true;
         extensionVersion = typeof msg.extensionVersion === 'string' ? msg.extensionVersion : '';
@@ -632,7 +620,6 @@ function createBrowserBridge(options = {}) {
     stop,
     status,
     call,
-    setToken,
     setClaims,
     claimedTab,
     claimedTabs,

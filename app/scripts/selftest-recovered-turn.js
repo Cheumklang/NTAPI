@@ -359,6 +359,80 @@ async function recoveryTurn(draft) {
   });
   check('a real half-written answer is still put back', (withAnswer[0]?.details?.assistant || '') === 'half an ans');
 
+  /* ---------------- a finished /skill turn is not a lost one (2026-11-29) */
+
+  // The draft keeps `/skill:clip …` as typed; the session keeps it wrapped in the
+  // whole SKILL.md. Keyed differently, a clip turn that finished fine was written
+  // back as lost and the prompt showed up twice at the foot of the chat.
+  const SKILL_BLOCK = new Function(`return ${/const SKILL_BLOCK = (\/.*\/);/.exec(main)[1]};`)();
+  const realKey = new Function('SKILL_BLOCK', `return (${body(main, 'searchKey')});`)(SKILL_BLOCK);
+  const ask = 'วิดีโอให้ความรู้เกี่ยวกับ Battery ทำไมถึงละเบิด!?';
+  const expandedAsk = `<skill name="clip" location="/s/clip/SKILL.md">\nReferences are relative to /s/clip.\n\n# Clip\nlong briefing\n</skill>\n\n${ask}`;
+  check('a typed skill and its expansion key the same', realKey(`/skill:clip ${ask}`) === realKey(expandedAsk), realKey(expandedAsk));
+  check('a bare skill keys as its command', realKey('/skill:clip') === realKey(expandedAsk.replace(`\n\n${ask}`, '')));
+  check('plain text keys as before', realKey('  Hello   There ') === 'hello there');
+
+  const recoverReal = new Function(
+    'searchKey',
+    'messageTextOf',
+    'RECOVERED_TURN_CUSTOM_TYPE',
+    'sendTab',
+    'setTimeout',
+    `return (${body(main, 'recoverInterruptedTurn')});`
+  )(realKey, messageTextOf, 'ntapi.interrupted-turn', () => {}, (fn) => fn());
+  const wrote = [];
+  const finished = {
+    messages: [
+      { role: 'user', content: [{ type: 'text', text: expandedAsk }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'คลิปเสร็จแล้ว' }] },
+    ],
+    isStreaming: false,
+    async sendCustomMessage(msg) {
+      wrote.push(msg);
+    },
+  };
+  await recoverReal('tab', {
+    turnDraft: { prompts: [`/skill:clip ${ask}`], assistant: 'คลิปเสร็จแล้ว', tools: [], done: false },
+    handle: { session: finished },
+  });
+  check('a finished skill turn writes nothing back', wrote.length === 0, JSON.stringify(wrote).slice(0, 200));
+
+  // A chat that already has the stray note: the bubble is drawn once.
+  const buildReal = new Function(
+    'splitAttachmentNotes',
+    'splitSkillExpansion',
+    'RECOVERED_TURN_CUSTOM_TYPE',
+    'parseUnifiedDiff',
+    'friendlyProviderError',
+    'searchKey',
+    'withoutTodoReminder',
+    'isLimitError',
+    'isUpgradeRequiredText',
+    `return (${source});`
+  )(
+    (t) => ({ text: String(t || '').trim(), imagePaths: [], filePaths: [] }),
+    new Function('SKILL_BLOCK', `return (${body(main, 'splitSkillExpansion')});`)(SKILL_BLOCK),
+    'ntapi.interrupted-turn',
+    () => null,
+    () => ({ text: '' }),
+    realKey,
+    (c) => c,
+    () => false,
+    () => false
+  );
+  for (const [label, typed, stored] of [
+    ['with words', `/skill:clip ${ask}`, expandedAsk],
+    ['bare', '/skill:clip', expandedAsk.replace(`\n\n${ask}`, '')],
+  ]) {
+    const ui = buildReal([
+      { role: 'user', content: [{ type: 'text', text: stored }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'คลิปเสร็จแล้ว' }] },
+      { role: 'custom', customType: 'ntapi.interrupted-turn', details: { user: typed, userParts: [typed], assistant: '' } },
+    ]);
+    const bubbles = ui.filter((m) => m.kind === 'user');
+    check(`a stray note of a ${label} skill prompt is not drawn twice`, bubbles.length === 1, JSON.stringify(bubbles));
+  }
+
   if (failed) {
     console.error(`\n${failed} failure(s)`);
     process.exit(1);

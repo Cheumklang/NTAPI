@@ -83,8 +83,6 @@ const STRINGS = {
     browserInstallTitle: 'Install the extension (once)',
     browserInstallSteps: 'Open the extension folder, then in Chrome: chrome://extensions -> Developer mode -> Load unpacked -> pick that folder',
     stepEnable: 'Turn it on',
-    stepPair: 'Paste the pairing code',
-    stepPairHint: 'Open the extension popup and paste this code there.',
     browserOpenFolder: 'Open folder',
     browserCopyExtensions: 'Copy chrome://extensions',
     browserWatch: 'Watch what the agent does',
@@ -300,6 +298,25 @@ const STRINGS = {
     deepseekRemoved: 'DeepSeek key removed.',
     deepseekMeterLabel: 'Pay per token',
     deepseekLimits: 'peak $0.30 in / $1.20 out per 1M',
+    openaiSection: 'ChatGPT',
+    openaiKeyLabel: 'API key',
+    openaiSave: 'Save',
+    openaiRemove: 'Remove',
+    openaiRemoveTitle: 'Remove the ChatGPT key?',
+    openaiRemoveSub:
+      'ChatGPT models leave the dropdown. A turn already running finishes; the chat stays on ChatGPT until you switch.',
+    openaiConfigured: 'Configured',
+    openaiUnreadable: 'This key was saved on another machine and cannot be read here — enter it again.',
+    openaiNotConfigured: 'No key yet — ChatGPT models stay hidden.',
+    openaiGetKey: 'Get a key at platform.openai.com',
+    openaiBuy: 'Top up at platform.openai.com',
+    openaiSaved: 'ChatGPT key saved.',
+    openaiUnverified: 'OpenAI could not be reached — the key was saved unverified.',
+    openaiSaveFailed: 'Could not save the key:',
+    openaiRemoved: 'ChatGPT key removed.',
+    openaiMeterLabel: 'Pay per token',
+    openaiLimits: 'price varies by model',
+    openaiPrice: '{in} in / {out} out per 1M',
     anthropicSection: 'Claude',
     anthropicSave: 'Save',
     anthropicRemove: 'Remove',
@@ -621,6 +638,8 @@ const STRINGS = {
     viewFile: 'View',
     playFile: 'Play',
     fileOpenFailed: 'Could not open that file — check that the path is still correct.',
+    copyPath: 'Copy path',
+    pathMissing: 'Nothing is at that path any more.',
     fileActions: 'Press for play, open or show in folder',
     copied: 'Copied',
     copyOutput: 'Copy output',
@@ -821,8 +840,6 @@ const STRINGS = {
     browserInstallTitle: 'ติดตั้งส่วนขยาย (ครั้งเดียว)',
     browserInstallSteps: 'เปิดโฟลเดอร์ส่วนขยาย แล้วใน Chrome: chrome://extensions -> เปิด Developer mode -> Load unpacked -> เลือกโฟลเดอร์นั้น',
     stepEnable: 'เปิดการทำงาน',
-    stepPair: 'วางรหัสจับคู่',
-    stepPairHint: 'เปิด popup ของส่วนขยาย แล้ววางรหัสนี้ลงไป',
     browserOpenFolder: 'เปิดโฟลเดอร์',
     browserCopyExtensions: 'คัดลอก chrome://extensions',
     browserWatch: 'ดูว่า AI ทำอะไรอยู่',
@@ -1033,6 +1050,25 @@ const STRINGS = {
     deepseekRemoved: 'ลบคีย์ DeepSeek แล้ว',
     deepseekMeterLabel: 'จ่ายตามโทเคน',
     deepseekLimits: 'ราคา peak $0.30 เข้า / $1.20 ออก ต่อ 1M',
+    openaiSection: 'ChatGPT',
+    openaiKeyLabel: 'คีย์ API',
+    openaiSave: 'บันทึก',
+    openaiRemove: 'ลบออก',
+    openaiRemoveTitle: 'ลบคีย์ ChatGPT?',
+    openaiRemoveSub:
+      'โมเดล ChatGPT จะหายจากรายการ เทิร์นที่กำลังทำอยู่จะจบก่อน และแชทนี้จะอยู่กับ ChatGPT จนกว่าคุณจะเปลี่ยนเอง',
+    openaiConfigured: 'ตั้งค่าแล้ว',
+    openaiUnreadable: 'คีย์นี้ถูกบันทึกไว้บนเครื่องอื่นและอ่านไม่ได้ที่นี่ — กรอกใหม่',
+    openaiNotConfigured: 'ยังไม่มีคีย์ — โมเดล ChatGPT จะไม่แสดง',
+    openaiGetKey: 'ขอคีย์ที่ platform.openai.com',
+    openaiBuy: 'เติมเครดิตที่ platform.openai.com',
+    openaiSaved: 'บันทึกคีย์ ChatGPT แล้ว',
+    openaiUnverified: 'ติดต่อ OpenAI ไม่ได้ — บันทึกคีย์แบบยังไม่ยืนยัน',
+    openaiSaveFailed: 'บันทึกคีย์ไม่สำเร็จ:',
+    openaiRemoved: 'ลบคีย์ ChatGPT แล้ว',
+    openaiMeterLabel: 'จ่ายตามโทเคน',
+    openaiLimits: 'ราคาต่างกันตามโมเดล',
+    openaiPrice: '{in} เข้า / {out} ออก ต่อ 1M',
     anthropicSection: 'Claude',
     anthropicSave: 'บันทึก',
     anthropicRemove: 'ลบออก',
@@ -1354,6 +1390,8 @@ const STRINGS = {
     viewFile: 'ดู',
     playFile: 'เล่น',
     fileOpenFailed: 'เปิดไฟล์นี้ไม่ได้ — เช็คว่า path ในข้อความยังถูกอยู่ไหมคับ',
+    copyPath: 'คัดลอกที่อยู่',
+    pathMissing: 'ไม่มีไฟล์หรือโฟลเดอร์นี้แล้วคับ',
     fileActions: 'กดเพื่อเล่น เปิด หรือแสดงในโฟลเดอร์',
     copied: 'คัดลอกแล้ว',
     copyOutput: 'คัดลอกผลลัพธ์',
@@ -2830,6 +2868,19 @@ function displayPrompt(text) {
   return m ? s.slice(m[0].length) : s;
 }
 
+/**
+ * Files a stored message attached come back as paths only (main strips the
+ * "[Attached file: …]" note); they are drawn as the same 📄 chips the live
+ * bubble had, not as the note the agent was given.
+ */
+function fileChipsFor(paths) {
+  return (Array.isArray(paths) ? paths : []).map((p) => ({
+    kind: 'file',
+    path: p,
+    name: String(p).split(/[\\/]/).pop() || p,
+  }));
+}
+
 function renderUserMessage(text, attachments, extra = {}) {
   const wrap = addMessage('user');
   const bubble = wrap.querySelector('.bubble');
@@ -4076,7 +4127,7 @@ function renderActiveTab() {
   const gaps = [];
   const draw = (m) => {
     if (m.kind === 'user') {
-      renderUserMessage(m.text, m.images, { imagePaths: m.imagePaths, cwd: view.cwd });
+      renderUserMessage(m.text, [...(m.images || []), ...fileChipsFor(m.filePaths)], { imagePaths: m.imagePaths, cwd: view.cwd });
       currentAssistant = null;
     } else if (m.kind === 'assistant') {
       const text = m.text || '';
@@ -4452,7 +4503,12 @@ function paintProviderMeter(view) {
         ? t('deepseekPrice', { in: moneyText(inUsd), out: moneyText(outUsd) })
         : t('deepseekLimits');
     text.textContent = `${price} · ${view?.model?.name || '—'}`;
-  } else if (chrome.meter === 'anthropic' || chrome.meter === 'google' || chrome.meter === 'grok') {
+  } else if (
+    chrome.meter === 'anthropic' ||
+    chrome.meter === 'google' ||
+    chrome.meter === 'grok' ||
+    chrome.meter === 'openai'
+  ) {
     // Both are first-party routes: the balance lives in the vendor's own
     // console, so the useful thing here is what this model charges.
     const paid = chrome.meter;
@@ -4630,6 +4686,7 @@ let cloudflareStatus = null;
 let mistralStatus = null;
 let grokStatus = null;
 let pollinationsStatus = null;
+let openaiStatus = null;
 /** The local vision model (llama.cpp) and where a picture goes when it is looked at. */
 let llamacppStatus = null;
 let visionMode = 'model';
@@ -4695,6 +4752,38 @@ async function refreshDeepSeekStatus() {
   }
   paintDeepSeekSettings();
   return deepseekStatus;
+}
+
+/** Settings copy for the ChatGPT key: the shape, never the key. */
+function paintOpenaiSettings() {
+  const node = el('openaiStatus');
+  const remove = el('openaiRemove');
+  if (!node) return;
+
+  const s = openaiStatus;
+  let text = t('openaiNotConfigured');
+  if (s?.configured && s.readable) {
+    const how = s.encrypted ? t('coarenaEncrypted') : t('coarenaPlaintext');
+    text = `${t('openaiConfigured')} · ${how}`;
+    if (s.hint) text += ` · ...${s.hint}`;
+  } else if (s?.configured) {
+    text = t('openaiUnreadable');
+  }
+
+  node.textContent = text;
+  node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
+  if (remove) remove.disabled = !s?.configured;
+  paintProviderGrid();
+}
+
+async function refreshOpenaiStatus() {
+  try {
+    openaiStatus = await api.openaiStatus();
+  } catch {
+    openaiStatus = null;
+  }
+  paintOpenaiSettings();
+  return openaiStatus;
 }
 
 /** Settings copy for the Claude key: the shape, never the key. */
@@ -5742,6 +5831,7 @@ const PROVIDER_TILE_ORDER = [
   'llm7',
   'mistral',
   'nvidia',
+  'openai',
   'openrouter',
   'pollinations',
   'tokenharbor',
@@ -5775,6 +5865,7 @@ function providerStatusOf(id) {
       mistral: mistralStatus,
       grok: grokStatus,
       pollinations: pollinationsStatus,
+      openai: openaiStatus,
       // A local model has no key: "usable" means installed and switched on — the
       // tick must not blink just because the model is idle between pictures.
       llamacpp: llamacppStatus
@@ -7649,7 +7740,7 @@ el('tokenharborRemove')?.addEventListener('click', () => {
 });
 
 el('tokenharborGetKey')?.addEventListener('click', () => {
-  api.openExternal('https://tokenharbor.ai/dashboard/api-keys').catch(() => {});
+  api.openExternal('https://tokenharbor.ai/login?invite=TH-XRW7-TQCX').catch(() => {});
 });
 
 el('tokenharborBuy')?.addEventListener('click', () => {
@@ -7742,6 +7833,48 @@ el('deepseekBuy')?.addEventListener('click', () => {
   api.openExternal('https://platform.deepseek.com/top_up').catch(() => {});
 });
 
+el('openaiSave')?.addEventListener('click', async () => {
+  const inputEl = el('openaiKeyInput');
+  const button = el('openaiSave');
+  const key = (inputEl?.value || '').trim();
+  if (!key) return;
+
+  button.disabled = true;
+  try {
+    const res = await api.openaiSetKey(key);
+    if (res?.ok) {
+      if (inputEl) inputEl.value = '';
+      openaiStatus = res.status || null;
+      paintOpenaiSettings();
+      paintProviderMeter(activeView());
+      showNotice(res.unverified ? t('openaiUnverified') : t('openaiSaved'));
+    } else {
+      showNotice(`${t('openaiSaveFailed')} ${res?.error || ''}`.trim());
+    }
+  } catch (err) {
+    showNotice(`${t('openaiSaveFailed')} ${err instanceof Error ? err.message : String(err)}`.trim());
+  } finally {
+    button.disabled = false;
+  }
+});
+
+el('openaiRemove')?.addEventListener('click', () => {
+  showConfirmDialog({
+    kind: 'openaiRemove',
+    title: t('openaiRemoveTitle'),
+    sub: t('openaiRemoveSub'),
+    action: t('openaiRemove'),
+  });
+});
+
+el('openaiGetKey')?.addEventListener('click', () => {
+  api.openExternal('https://platform.openai.com/api-keys').catch(() => {});
+});
+
+el('openaiBuy')?.addEventListener('click', () => {
+  api.openExternal('https://platform.openai.com/settings/organization/billing').catch(() => {});
+});
+
 /* ------------------------- Claude key ------------------------- */
 
 el('anthropicSave')?.addEventListener('click', async () => {
@@ -7824,10 +7957,10 @@ el('zaiRemove')?.addEventListener('click', () => {
 });
 
 el('zaiGetKey')?.addEventListener('click', () => {
-  api.openExternal('https://z.ai/').catch(() => {});
+  api.openExternal('https://z.ai/subscribe?ic=ILPKQMZON6').catch(() => {});
 });
 el('zaiBuy')?.addEventListener('click', () => {
-  api.openExternal('https://z.ai/').catch(() => {});
+  api.openExternal('https://z.ai/subscribe?ic=ILPKQMZON6').catch(() => {});
 });
 
 el('openrouterSave')?.addEventListener('click', async () => {
@@ -8704,6 +8837,19 @@ el('confirmDelete').addEventListener('click', async () => {
     return;
   }
 
+  if (state.kind === 'openaiRemove') {
+    const res = await api.openaiClearKey();
+    if (res?.ok) {
+      openaiStatus = res.status || null;
+      paintOpenaiSettings();
+      paintProviderMeter(activeView());
+      showNotice(t('openaiRemoved'));
+    } else {
+      showNotice(`${t('openaiSaveFailed')} ${res?.error || ''}`.trim());
+    }
+    return;
+  }
+
   if (state.kind === 'anthropicRemove') {
     const res = await api.anthropicClearKey();
     if (res?.ok) {
@@ -9409,7 +9555,7 @@ window.addEventListener('blur', syncSponsorPlayback);
  * twice. Change this string in the same commit as the documents' date line;
  * `selftest-legal-docs.js` fails if the two disagree.
  */
-const TERMS_VERSION = '2026-11-17';
+const TERMS_VERSION = '2026-12-01';
 
 function termsAccepted() {
   return appPrefs?.termsAccepted === TERMS_VERSION;
@@ -9522,6 +9668,7 @@ function paintProviderStatuses() {
   refreshTokenharborStatus().catch(() => {});
   refreshLlm7Status().catch(() => {});
   refreshDeepSeekStatus().catch(() => {});
+  refreshOpenaiStatus().catch(() => {});
   refreshAnthropicStatus().catch(() => {});
   refreshGoogleStatus().catch(() => {});
   warnUnreadableKeys().catch(() => {});
@@ -10590,7 +10737,7 @@ function openFileMenu(anchor, rel, cwd) {
        * so if that refuses. A click that answers nothing reads as a broken app
        * even when the file simply is not where the words said it was.
        */
-      const opened = await api.openPath(cwd, rel).catch(() => null);
+      const opened = await api.pathAction(cwd, rel, 'open').catch(() => null);
       if (!opened?.ok) showNotice(t('fileOpenFailed'));
       return;
     }
@@ -10620,7 +10767,7 @@ function openFileMenu(anchor, rel, cwd) {
   open.textContent = t('openFile');
   open.addEventListener('click', () => {
     closeFileMenus();
-    api.openPath(cwd, rel);
+    pathMenuAct(cwd, rel, 'open');
   });
 
   const folder = document.createElement('button');
@@ -10629,7 +10776,7 @@ function openFileMenu(anchor, rel, cwd) {
   folder.textContent = t('revealFile');
   folder.addEventListener('click', () => {
     closeFileMenus();
-    api.revealPath(cwd, rel);
+    pathMenuAct(cwd, rel, 'reveal');
   });
 
   menu.append(look, open, folder);
@@ -10711,6 +10858,83 @@ function linkFilePaths(container, cwd) {
     node.parentNode.replaceChild(frag, node);
   }
 }
+
+/*
+ * Right-click a path in a reply: open it, show it in its folder, or copy it.
+ *
+ * A reply that says where the work went — `/home/nt/Videos/Clips/Renders/…/` —
+ * gave the reader text to retype into a file manager (2026-11-29). Any path the
+ * reply names, in inline code or already a file link, now carries the menu.
+ * A fenced block stays example text, like `linkFilePaths` treats it.
+ */
+function pathFromText(raw) {
+  const s = String(raw || '').trim().replace(/^["'`(]+|["'`),.;]+$/g, '');
+  if (!s || s.length > 1024 || /[\r\n]/.test(s) || s.includes('://')) return '';
+  // Shell lines are not paths: flags, pipes, variables.
+  if (/\s--?[A-Za-z]/.test(s) || /[`*$|;&<>]/.test(s)) return '';
+  const absolute = /^(?:~(?:[\\/]|$)|[A-Za-z]:[\\/]|\.{1,2}[\\/]|\/[^/\s][^/]*\/)/.test(s);
+  // `src/main.js`, `outputs/clip.mp4`: relative, but a folder and a file name.
+  const relative = /^[\w.฀-๿-]+(?:[\\/][^\\/]+)+\.[A-Za-z0-9]{1,8}$/.test(s);
+  return absolute || relative ? s : '';
+}
+
+function pathInReply(target) {
+  if (!(target instanceof Element)) return '';
+  if (!target.closest('.body, .tool-body')) return '';
+  const link = target.closest('.file-link');
+  if (link) return pathFromText(link.textContent) || link.textContent.trim();
+  const code = target.closest('code');
+  if (!code || code.closest('pre')) return '';
+  return pathFromText(code.textContent);
+}
+
+async function pathMenuAct(cwd, p, action) {
+  const res = await api.pathAction(cwd, p, action).catch(() => null);
+  if (!res?.ok) showNotice(res?.error === 'missing' ? t('pathMissing') : t('fileOpenFailed'));
+}
+
+function openPathMenu(x, y, cwd, p) {
+  closeSessionMenu();
+  closeFileMenus();
+  for (const stale of document.querySelectorAll('.ctx-menu.is-closing')) stale.remove();
+  const menu = document.createElement('div');
+  menu.className = 'ctx-menu path-menu';
+  menu.setAttribute('role', 'menu');
+  menu.style.left = `${x}px`;
+  menu.style.top = `${y}px`;
+  const item = (label, run) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeSessionMenu();
+      run();
+    });
+    menu.appendChild(b);
+  };
+  item(t('openFile'), () => pathMenuAct(cwd, p, 'open'));
+  item(t('revealFile'), () => pathMenuAct(cwd, p, 'reveal'));
+  item(t('copyPath'), async () => {
+    // The full path, so it pastes into a terminal or a file dialog from anywhere.
+    const res = await api.pathAction(cwd, p, 'stat').catch(() => null);
+    // Through main: the page clipboard refuses a window that lost focus.
+    const done = await api.copyText(res?.path || p).catch(() => null);
+    showNotice(done?.ok ? t('copied') : t('fileOpenFailed'), 1500);
+  });
+  document.body.appendChild(menu);
+  openMenuEl = menu;
+  const rect = menu.getBoundingClientRect();
+  if (rect.right > window.innerWidth) menu.style.left = `${window.innerWidth - rect.width - 8}px`;
+  if (rect.bottom > window.innerHeight) menu.style.top = `${window.innerHeight - rect.height - 8}px`;
+}
+
+document.addEventListener('contextmenu', (e) => {
+  const p = pathInReply(e.target);
+  if (!p) return;
+  e.preventDefault();
+  openPathMenu(e.clientX, e.clientY, activeView()?.cwd || '', p);
+});
 
 /**
  * Message queue: Ctrl+Enter while the agent is busy stores the message instead
@@ -12304,7 +12528,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ------------------------- browser control chip ------------------------- */
 
-let browserState = { enabled: false, connected: false, port: 0, paired: false, installed: true };
+let browserState = { enabled: false, connected: false, port: 0, installed: true };
 /** The tab the user handed over most recently, if any. Null means the agent's own window. */
 let browserClaim = null;
 /** Every tab handed over. A task can span sites (Facebook and TikTok), so this
@@ -12445,8 +12669,6 @@ function renderBrowserDialog() {
       : '';
     line.textContent = base + version;
   }
-  const code = el('browserCode');
-  if (code) code.textContent = browserState.code || '------';
   const power = el('browserPower');
   if (power) {
     for (const option of power.querySelectorAll('.ntfy-slide-opt')) {
@@ -12550,10 +12772,6 @@ async function refreshBrowserStatus() {
 }
 
 async function openBrowserDialog() {
-  try {
-    const info = await api.browserInstallInfo();
-    browserState.code = info.code;
-  } catch {}
   el('browserOverlay').hidden = false;
   renderBrowserDialog();
   // Focus follows the state, so Enter acts on what is already chosen.
