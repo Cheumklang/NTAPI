@@ -1318,7 +1318,7 @@
                   </button>
                   <button type="button" class="provider-tile" data-provider="openai" aria-pressed="false">
                     <span class="provider-tile-logo-wrap">
-                      <img class="provider-tile-logo" src="assets/providers/openai.svg" alt="" aria-hidden="true" />
+                      <img class="provider-tile-logo" src="assets/providers/openai.png" alt="" aria-hidden="true" />
                       <span class="provider-tile-tick" aria-hidden="true" hidden>&#10003;</span>
                     </span>
                     <span class="provider-tile-name" data-i18n="openaiSection">ChatGPT</span>
@@ -1343,6 +1343,13 @@
                       <span class="provider-tile-tick" aria-hidden="true" hidden>&#10003;</span>
                     </span>
                     <span class="provider-tile-name" data-i18n="tokenharborSection">Token Harbor</span>
+                  </button>
+                  <button type="button" class="provider-tile" data-provider="tokenrouter" aria-pressed="false">
+                    <span class="provider-tile-logo-wrap">
+                      <img class="provider-tile-logo" src="assets/providers/tokenrouter.svg" alt="" aria-hidden="true" />
+                      <span class="provider-tile-tick" aria-hidden="true" hidden>&#10003;</span>
+                    </span>
+                    <span class="provider-tile-name" data-i18n="tokenrouterSection">TokenRouter</span>
                   </button>
                   <button type="button" class="provider-tile" data-provider="zai" aria-pressed="false">
                     <span class="provider-tile-logo-wrap">
@@ -1461,6 +1468,26 @@
                       <button id="tokenharborGetKey" class="link-btn" data-i18n="tokenharborGetKey">Get a key at tokenharbor.ai</button>
                       <span class="link-sep" aria-hidden="true">·</span>
                       <button id="tokenharborBuy" class="link-btn" data-i18n="tokenharborBuy"></button>
+                    </div>
+                  </div>
+
+                  <div class="provider-card" id="tokenrouterRow" data-provider="tokenrouter">
+                    <div class="provider-card-head">
+                      <img class="provider-logo" src="assets/providers/tokenrouter.svg" alt="" aria-hidden="true" />
+                      <div class="provider-info">
+                        <span class="provider-name" data-i18n="tokenrouterSection">TokenRouter</span>
+                        <p id="tokenrouterStatus" class="settings-hint">&mdash;</p>
+                      </div>
+                    </div>
+                    <div class="provider-actions">
+                      <input id="tokenrouterKeyInput" class="settings-input mono" type="password" autocomplete="off" spellcheck="false" placeholder="sk-&hellip;" data-i18n-aria="keyAria" aria-label="TokenRouter API key" />
+                      <button id="tokenrouterSave" class="ghost small" data-i18n="tokenrouterSave">Save</button>
+                      <button id="tokenrouterRemove" class="ghost small danger" data-i18n="tokenrouterRemove">Remove</button>
+                    </div>
+                    <div class="provider-card-foot">
+                      <button id="tokenrouterGetKey" class="link-btn" data-i18n="tokenrouterGetKey">Get a key at tokenrouter.com</button>
+                      <span class="link-sep" aria-hidden="true">·</span>
+                      <button id="tokenrouterBuy" class="link-btn" data-i18n="tokenrouterBuy"></button>
                     </div>
                   </div>
 
@@ -1681,7 +1708,7 @@
 
                   <div class="provider-card" id="openaiRow" data-provider="openai">
                     <div class="provider-card-head">
-                      <img class="provider-logo" src="assets/providers/openai.svg" alt="" aria-hidden="true" />
+                      <img class="provider-logo" src="assets/providers/openai.png" alt="" aria-hidden="true" />
                       <div class="provider-info">
                         <span class="provider-name" data-i18n="openaiSection">ChatGPT</span>
                         <p id="openaiStatus" class="settings-hint">&mdash;</p>
@@ -1952,6 +1979,7 @@
 
     <script src="markdown.js"></script>
     <script src="provider-ui.js"></script>
+    <script src="tool-icons.js"></script>
     <script src="../error-messages.js"></script>
     <script src="../duration.js"></script>
     <script src="app.js"></script>

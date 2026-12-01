@@ -25,6 +25,7 @@ const KILO_BASE_URL = 'https://ai-gateway.kilo.ai/api/v1';
 const COARENA_BASE_URL = 'https://coarena.ai/api/v1';
 const ZRO_BASE_URL = 'https://zro.moonmath.ai/v1';
 const TOKENHARBOR_BASE_URL = 'https://tokenharbor.ai/v1';
+const TOKENROUTER_BASE_URL = 'https://api.tokenrouter.com/v1';
 const LLM7_BASE_URL = 'https://api.llm7.io/v1';
 const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 const POLLINATIONS_BASE_URL = 'https://image.pollinations.ai';
@@ -426,6 +427,15 @@ const PROVIDER_APIS = {
     label: 'TokenHarbor',
     baseUrl: TOKENHARBOR_BASE_URL,
     keyName: 'tokenharbor',
+    headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
+    capabilities: {
+      chat: openAiChat({ model: '' }),
+    },
+  },
+  tokenrouter: {
+    label: 'TokenRouter',
+    baseUrl: TOKENROUTER_BASE_URL,
+    keyName: 'tokenrouter',
     headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
     capabilities: {
       chat: openAiChat({ model: '' }),

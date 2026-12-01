@@ -262,6 +262,24 @@ const STRINGS = {
     tokenharborRemoved: 'Token Harbor key removed.',
     tokenharborFreeTier: 'Free tier',
     tokenharborLimits: 'weekly allowance',
+    tokenrouterSection: 'TokenRouter',
+    tokenrouterKeyLabel: 'API key',
+    tokenrouterSave: 'Save',
+    tokenrouterRemove: 'Remove',
+    tokenrouterRemoveTitle: 'Remove the TokenRouter key?',
+    tokenrouterRemoveSub:
+      'TokenRouter models disappear from the model list. A running turn keeps its current model until it finishes.',
+    tokenrouterConfigured: 'Configured',
+    tokenrouterUnreadable: 'This key was saved on another machine and cannot be read here \u2014 enter it again.',
+    tokenrouterNotConfigured: 'No key yet \u2014 TokenRouter models stay hidden.',
+    tokenrouterGetKey: 'Get a key at tokenrouter.com',
+    tokenrouterBuy: 'Top up at tokenrouter.com',
+    tokenrouterSaved: 'TokenRouter key saved.',
+    tokenrouterUnverified: 'TokenRouter could not be reached \u2014 the key was saved unverified.',
+    tokenrouterSaveFailed: 'Could not save the key:',
+    tokenrouterRemoved: 'TokenRouter key removed.',
+    tokenrouterFreeTier: 'Free routes',
+    tokenrouterLimits: 'free routes cost nothing',
     llm7Section: 'LLM7.io',
     llm7KeyLabel: 'API key',
     llm7Save: 'Save',
@@ -1015,6 +1033,23 @@ const STRINGS = {
     tokenharborRemoved: 'ลบคีย์ Token Harbor แล้ว',
     tokenharborFreeTier: 'โควตาฟรี',
     tokenharborLimits: 'โควตารายสัปดาห์',
+    tokenrouterSection: 'TokenRouter',
+    tokenrouterKeyLabel: 'คีย์ API',
+    tokenrouterSave: 'บันทึก',
+    tokenrouterRemove: 'ลบออก',
+    tokenrouterRemoveTitle: 'ลบคีย์ TokenRouter?',
+    tokenrouterRemoveSub: 'โมเดล TokenRouter จะหายจากรายการ โมเดลที่กำลังทำงานอยู่จะใช้ต่อจนจบเทิร์น',
+    tokenrouterConfigured: 'ตั้งค่าแล้ว',
+    tokenrouterUnreadable: 'คีย์นี้ถูกบันทึกไว้บนเครื่องอื่นและอ่านไม่ได้ที่นี่ — กรอกใหม่',
+    tokenrouterNotConfigured: 'ยังไม่มีคีย์ — โมเดล TokenRouter จะไม่แสดง',
+    tokenrouterGetKey: 'ขอคีย์ที่ tokenrouter.com',
+    tokenrouterBuy: 'เติมเครดิตที่ tokenrouter.com',
+    tokenrouterSaved: 'บันทึกคีย์ TokenRouter แล้ว',
+    tokenrouterUnverified: 'ติดต่อ TokenRouter ไม่ได้ — บันทึกคีย์แบบยังไม่ยืนยัน',
+    tokenrouterSaveFailed: 'บันทึกคีย์ไม่สำเร็จ:',
+    tokenrouterRemoved: 'ลบคีย์ TokenRouter แล้ว',
+    tokenrouterFreeTier: 'รุ่นฟรี',
+    tokenrouterLimits: 'รุ่นฟรีไม่คิดเงิน',
     llm7Section: 'LLM7.io',
     llm7KeyLabel: 'คีย์ API',
     llm7Save: 'บันทึก',
@@ -3247,6 +3282,7 @@ function toolCard(container, { id, name, args }) {
   card.dataset.toolId = id;
   card.innerHTML = `
     <div class="tool-head">
+      ${FPToolIcon.icon(name)}
       <span class="tool-name">${escapeHtml(name)}</span>
       <span class="tool-arg">${escapeHtml(summarizeArgs(args))}</span>
       <span class="tool-status">${escapeHtml(t('toolRunning'))}</span>
@@ -3336,10 +3372,11 @@ function refreshToolsSummary(container) {
     wrap.insertBefore(preview, toggle.nextSibling);
   }
   preview.replaceChildren();
+  const latestName = latest.querySelector('.tool-name')?.textContent || 'tool';
   preview.append(
     Object.assign(document.createElement('span'), {
       className: 'latest-name',
-      textContent: latest.querySelector('.tool-name')?.textContent || 'tool',
+      innerHTML: FPToolIcon.icon(latestName) + escapeHtml(latestName),
     }),
     Object.assign(document.createElement('span'), {
       className: 'latest-arg',
@@ -4550,6 +4587,10 @@ function paintProviderMeter(view) {
     // Token Harbor shows its allowance as a percentage in its own dashboard.
     label.textContent = t('tokenharborFreeTier');
     text.textContent = `${t('tokenharborLimits')} · ${view?.model?.name || '—'}`;
+  } else if (chrome.meter === 'tokenrouter') {
+    // TokenRouter lists no allowance either; the free routes are the story.
+    label.textContent = t('tokenrouterFreeTier');
+    text.textContent = `${t('tokenrouterLimits')} · ${view?.model?.name || '—'}`;
   } else if (chrome.meter === 'llm7') {
     // The balance lives in LLM7.io's dashboard; the free turbo lane is the part
     // worth naming here, since a zero balance still leaves it usable.
@@ -4742,6 +4783,40 @@ async function refreshTokenharborStatus() {
   }
   paintTokenharborSettings();
   return tokenharborStatus;
+}
+
+/* TokenRouter has no usage endpoint either: same store-state status. */
+let tokenrouterStatus = null;
+
+function paintTokenrouterSettings() {
+  const node = el('tokenrouterStatus');
+  const remove = el('tokenrouterRemove');
+  if (!node) return;
+
+  const s = tokenrouterStatus;
+  let text = t('tokenrouterNotConfigured');
+  if (s?.configured && s.readable) {
+    const how = s.encrypted ? t('coarenaEncrypted') : t('coarenaPlaintext');
+    text = `${t('tokenrouterConfigured')} · ${how}`;
+    if (s.hint) text += ` · …${s.hint}`;
+  } else if (s?.configured) {
+    text = t('tokenrouterUnreadable');
+  }
+
+  node.textContent = text;
+  node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
+  if (remove) remove.disabled = !s?.configured;
+  paintProviderGrid();
+}
+
+async function refreshTokenrouterStatus() {
+  try {
+    tokenrouterStatus = await api.tokenrouterStatus();
+  } catch {
+    tokenrouterStatus = null;
+  }
+  paintTokenrouterSettings();
+  return tokenrouterStatus;
 }
 
 /* LLM7.io shows balance only in its own dashboard, so the status is the key
@@ -5906,7 +5981,7 @@ const PROVIDER_TILE_ORDER = [
   'openrouter',
   'pollinations',
   'tokenharbor',
-  'zai',
+  'tokenrouter',
   'zro',
 ];
 
@@ -5925,6 +6000,7 @@ function providerStatusOf(id) {
       zro: zroStatus,
       nvidia: nvidiaStatus,
       tokenharbor: tokenharborStatus,
+      tokenrouter: tokenrouterStatus,
       llm7: llm7Status,
       deepseek: deepseekStatus,
       anthropic: anthropicStatus,
@@ -7040,6 +7116,7 @@ async function openSettings() {
   zroStatus = settingsData?.zro || null;
   nvidiaStatus = settingsData?.nvidia || null;
   tokenharborStatus = settingsData?.tokenharbor || null;
+  tokenrouterStatus = settingsData?.tokenrouter || null;
   llm7Status = settingsData?.llm7 || null;
   deepseekStatus = settingsData?.deepseek || null;
   anthropicStatus = settingsData?.anthropic || null;
@@ -7821,6 +7898,50 @@ el('tokenharborGetKey')?.addEventListener('click', () => {
 
 el('tokenharborBuy')?.addEventListener('click', () => {
   api.openExternal('https://tokenharbor.ai/pricing').catch(() => {});
+});
+
+/* ------------------------- TokenRouter key ------------------------- */
+
+el('tokenrouterSave')?.addEventListener('click', async () => {
+  const inputEl = el('tokenrouterKeyInput');
+  const button = el('tokenrouterSave');
+  const key = (inputEl?.value || '').trim();
+  if (!key) return;
+
+  button.disabled = true;
+  try {
+    const res = await api.tokenrouterSetKey(key);
+    if (res?.ok) {
+      if (inputEl) inputEl.value = '';
+      tokenrouterStatus = res.status || null;
+      paintTokenrouterSettings();
+      paintProviderMeter(activeView());
+      showNotice(res.unverified ? t('tokenrouterUnverified') : t('tokenrouterSaved'));
+    } else {
+      showNotice(`${t('tokenrouterSaveFailed')} ${res?.error || ''}`.trim());
+    }
+  } catch (err) {
+    showNotice(`${t('tokenrouterSaveFailed')} ${err instanceof Error ? err.message : String(err)}`.trim());
+  } finally {
+    button.disabled = false;
+  }
+});
+
+el('tokenrouterRemove')?.addEventListener('click', () => {
+  showConfirmDialog({
+    kind: 'tokenrouterRemove',
+    title: t('tokenrouterRemoveTitle'),
+    sub: t('tokenrouterRemoveSub'),
+    action: t('tokenrouterRemove'),
+  });
+});
+
+el('tokenrouterGetKey')?.addEventListener('click', () => {
+  api.openExternal('https://tokenrouter.com/console/token').catch(() => {});
+});
+
+el('tokenrouterBuy')?.addEventListener('click', () => {
+  api.openExternal('https://tokenrouter.com/console/topup').catch(() => {});
 });
 
 /* ------------------------- LLM7.io token ------------------------- */
@@ -8883,6 +9004,19 @@ el('confirmDelete').addEventListener('click', async () => {
       showNotice(t('tokenharborRemoved'));
     } else {
       showNotice(`${t('tokenharborSaveFailed')} ${res?.error || ''}`.trim());
+    }
+    return;
+  }
+
+  if (state.kind === 'tokenrouterRemove') {
+    const res = await api.tokenrouterClearKey();
+    if (res?.ok) {
+      tokenrouterStatus = res.status || null;
+      paintTokenrouterSettings();
+      paintProviderMeter(activeView());
+      showNotice(t('tokenrouterRemoved'));
+    } else {
+      showNotice(`${t('tokenrouterSaveFailed')} ${res?.error || ''}`.trim());
     }
     return;
   }

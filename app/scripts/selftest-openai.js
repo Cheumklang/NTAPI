@@ -73,6 +73,36 @@ async function main() {
   check('only live ids survive', live.map((m) => m.id).join(',') === 'gpt-4o,gpt-5-mini', live.map((m) => m.id).join(','));
   const gone = await resolveOpenaiModels('sk-test', { fetchImpl: fakeFetch(['text-embedding-3-small']) });
   check('no chat id live still yields one usable row', gone.length === 1 && gone[0].id === OPENAI_MODEL_CANDIDATES[0].id);
+
+  // 2b) a real account lists ~100 ids: the chat ones this build has never heard
+  // of must reach the picker, and the noise must not.
+  const busy = await resolveOpenaiModels('sk-test', {
+    fetchImpl: fakeFetch([
+      'gpt-4o',
+      'gpt-5.3-codex',
+      'gpt-6.2-sol',
+      'gpt-5.4-mini-2026-03-17',
+      'gpt-6.2-astra-healthcare',
+      'gpt-5-search-api',
+      'gpt-live-1',
+      'omni-moderation-latest',
+      'o3',
+    ]),
+  });
+  const busyIds = busy.map((m) => m.id);
+  check('an id this build never heard of joins the picker', busyIds.includes('gpt-5.3-codex'), busyIds.join(','));
+  check('a dated snapshot stays out', !busyIds.includes('gpt-5.4-mini-2026-03-17'), busyIds.join(','));
+  check(
+    'a specialised or non-chat route stays out',
+    !busyIds.includes('gpt-6.2-astra-healthcare') && !busyIds.includes('gpt-5-search-api') && !busyIds.includes('gpt-live-1') && !busyIds.includes('omni-moderation-latest'),
+    busyIds.join(',')
+  );
+  check(
+    'the newest id sits above the older unknown ones',
+    busyIds.indexOf('gpt-6.2-sol') < busyIds.indexOf('gpt-5.3-codex') && busyIds.indexOf('gpt-5.3-codex') < busyIds.indexOf('o3'),
+    busyIds.join(',')
+  );
+  check('a hand-listed row keeps its price above the unknown ones', busy[0].id === 'gpt-4o' && busy[0].cost !== null && busy.find((m) => m.id === 'gpt-5.3-codex').cost === null, busyIds.join(','));
   const offline = await resolveOpenaiModels('sk-test', {
     fetchImpl: async () => {
       throw new Error('ENOTFOUND');
@@ -105,7 +135,12 @@ async function main() {
 
   // 4) UI + plan
   check('label', providerLabel('openai') === 'ChatGPT');
-  check('bundled mark', /\.svg$/.test(providerLogoPath('openai')), providerLogoPath('openai'));
+  check('bundled mark', /^assets\/providers\/openai\.png$/.test(providerLogoPath('openai')), providerLogoPath('openai'));
+  check(
+    'the mark is shipped, not a dead path',
+    require('fs').existsSync(require('path').join(__dirname, '..', 'src', 'renderer', providerLogoPath('openai'))),
+    providerLogoPath('openai')
+  );
   check('meter', providerChrome({ provider: 'openai' }).meter === 'openai');
   const models = OPENAI_MODEL_CANDIDATES.map((m) => ({ id: m.id }));
   const freeFirst = planProviders({ hasFreePiAuth: true, openaiKey: 'sk-test', freePiModels: [{ id: 'x' }], openaiModels: models });

@@ -23,6 +23,7 @@ const PROVIDER_LABELS = {
   zro: 'Zro',
   nvidia: 'NVIDIA',
   tokenharbor: 'Token Harbor',
+  tokenrouter: 'TokenRouter',
   llm7: 'LLM7.io',
   deepseek: 'DeepSeek',
   anthropic: 'Claude',

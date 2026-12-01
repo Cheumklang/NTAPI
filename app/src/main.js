@@ -227,6 +227,7 @@ installSseErrorGuard();
 const { checkZroKey, ZRO_BASE_URL } = require('./zro');
 const { checkNvidiaKey, NVIDIA_BASE_URL } = require('./nvidia');
 const { checkTokenHarborKey, TOKENHARBOR_BASE_URL } = require('./tokenharbor');
+const { checkTokenRouterKey, TOKENROUTER_BASE_URL } = require('./tokenrouter');
 const { checkLlm7Key, LLM7_BASE_URL } = require('./llm7');
 const { checkDeepSeekKey, DEEPSEEK_BASE_URL } = require('./deepseek');
 const { checkZaiKey, ZAI_BASE_URL } = require('./zai');
@@ -530,6 +531,11 @@ const tokenharborKeys = createProviderKeyStore({
   dir: DATA_ROOT,
   safeStorage,
   fileName: 'tokenharbor.json',
+});
+const tokenrouterKeys = createProviderKeyStore({
+  dir: DATA_ROOT,
+  safeStorage,
+  fileName: 'tokenrouter.json',
 });
 const llm7Keys = createProviderKeyStore({
   dir: DATA_ROOT,
@@ -3611,6 +3617,8 @@ async function attachTab(tabId, manager, cwd) {
     nvidiaKey: nvidiaKeys.read(),
     // Token Harbor's free route rotates; also re-resolved per session.
     tokenharborKey: tokenharborKeys.read(),
+    // TokenRouter's free routes rotate too; re-resolved against /v1/models.
+    tokenrouterKey: tokenrouterKeys.read(),
     // LLM7's catalog is public, so one token reaches its free-turbo models and
     // the paid pro ones alike; re-resolved per session.
     llm7Key: llm7Keys.read(),
@@ -4748,6 +4756,7 @@ function summarizeTarget(tabId) {
     llm7: LLM7_BASE_URL,
     nvidia: NVIDIA_BASE_URL,
     tokenharbor: TOKENHARBOR_BASE_URL,
+    tokenrouter: TOKENROUTER_BASE_URL,
     zro: ZRO_BASE_URL,
     anthropic: ANTHROPIC_BASE_URL,
     google: GOOGLE_BASE_URL,
@@ -4763,6 +4772,7 @@ function summarizeTarget(tabId) {
     llm7: llm7Keys,
     nvidia: nvidiaKeys,
     tokenharbor: tokenharborKeys,
+    tokenrouter: tokenrouterKeys,
     zro: zroKeys,
     anthropic: anthropicKeys,
     google: googleKeys,
@@ -4909,6 +4919,15 @@ function applyTokenHarborKeyToTabs(key) {
   });
 }
 
+function applyTokenRouterKeyToTabs(key) {
+  return applyKeyToTabs({
+    provider: 'tokenrouter',
+    label: 'TokenRouter',
+    key,
+    apply: (handle, next) => handle.applyTokenRouterKey(next),
+  });
+}
+
 function applyLlm7KeyToTabs(key) {
   return applyKeyToTabs({
     provider: 'llm7',
@@ -5032,6 +5051,7 @@ function keyHealth() {
     { provider: 'zro', status: zroKeys.status() },
     { provider: 'nvidia', status: nvidiaKeys.status() },
     { provider: 'tokenharbor', status: tokenharborKeys.status() },
+    { provider: 'tokenrouter', status: tokenrouterKeys.status() },
     { provider: 'llm7', status: llm7Keys.status() },
     { provider: 'deepseek', status: deepseekKeys.status() },
     { provider: 'anthropic', status: anthropicKeys.status() },
@@ -5200,6 +5220,58 @@ async function tokenharborStatus() {
 }
 
 ipcMain.handle('tokenharbor:status', async () => tokenharborStatus());
+
+/** TokenRouter publishes no prices or usage: the status is the store's state. */
+async function tokenrouterStatus() {
+  return tokenrouterKeys.status();
+}
+
+ipcMain.handle('tokenrouter:status', async () => tokenrouterStatus());
+
+ipcMain.handle('tokenrouter:setKey', async (_e, { key } = {}) => {
+  const raw = String(key || '').trim();
+  if (!raw) {
+    return { ok: false, status: tokenrouterKeys.status(), error: 'Enter a TokenRouter key first.' };
+  }
+
+  // A wrong key is rejected before anything touches the disk. An unreachable
+  // API is not a wrong key: save it and mark it unverified.
+  const check = await checkTokenRouterKey(raw);
+  if (!check.ok && !check.offline) {
+    return { ok: false, status: tokenrouterKeys.status(), error: check.error, code: check.code || null };
+  }
+
+  try {
+    tokenrouterKeys.save(raw);
+    const applied = await applyTokenRouterKeyToTabs(raw);
+    return {
+      ok: true,
+      status: tokenrouterKeys.status(),
+      unverified: Boolean(check.offline),
+      applied,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: tokenrouterKeys.status(),
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+});
+
+ipcMain.handle('tokenrouter:clearKey', async () => {
+  try {
+    tokenrouterKeys.clear();
+  } catch (err) {
+    return {
+      ok: false,
+      status: tokenrouterKeys.status(),
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+  const applied = await applyTokenRouterKeyToTabs(null);
+  return { ok: true, status: tokenrouterKeys.status(), applied };
+});
 
 ipcMain.handle('tokenharbor:setKey', async (_e, { key } = {}) => {
   const raw = String(key || '').trim();
@@ -6077,6 +6149,7 @@ ipcMain.handle('settings:get', async (_e, { cwd } = {}) => {
     zro: await zroStatus(),
     nvidia: await nvidiaStatus(),
     tokenharbor: await tokenharborStatus(),
+    tokenrouter: await tokenrouterStatus(),
     llm7: await llm7Status(),
     deepseek: await deepseekStatus(),
     anthropic: await anthropicStatus(),

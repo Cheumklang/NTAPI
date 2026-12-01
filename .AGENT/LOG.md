@@ -4870,3 +4870,32 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - ตรวจ `latest.yml` แล้ว: `version: 0.9.16`, sha512 + size ตรงกับไฟล์ exe → แอปเดิมอัปเดตได้
 - เพิ่ม `Downloads/` ใน `.gitignore` (ไฟล์ที่โหลดมาให้ผู้ใช้ ไม่ใช่ซอร์ส)
 - ผู้ใช้ทดสอบกับคีย์จริงแล้ว: openai / vision ของ z.ai + mistral / ปุ่ม refresh รับโมเดลใหม่ / เปิดรูป / บรรทัดโทเคน — ใช้งานได้ปกติ
+
+## 2026-12-01 — ลิสต์โมเดล ChatGPT ตามของจริง (openai)
+- อาการ: picker โชว์ 7 รุ่นจากลิสต์มือ ขณะที่ `/models` มี 103 id (มี `gpt-5.3-codex`, `gpt-6.2-sol`)
+- สาเหตุ: `provisionalRows()` เรียงตัวอักษร + cap 20 → รุ่นใหม่อยู่ท้ายถูกตัด
+- แก้: `provisional.js` เพิ่ม `sort` option · `openai.js` เรียงใหม่→เก่าด้วย `versionOf`/`newestFirst` + `chatId` กรอง NON_CHAT/SPECIAL/snapshot
+- เทสต์: selftest-openai +5 เช็ค · npm test 132/132 · check:sara ok · ของจริง 26 แถว
+- ค้าง: ไม่ commit · ไม่ bump · เครดิต API = 0 (429) จึงยิงแชทจริงไม่ได้
+
+## 2026-12-01 — ไอคอน ChatGPT ตามรูปที่ผู้ใช้ให้
+- รูป 600×600 → ย่อ 256×256 `convert -strip` → `assets/providers/openai.png` · ลบ `openai.svg`
+- แก้ `provider-ui.js` (map) + `index.html` 2 จุด + `selftest-openai.js` (เช็ค .png + ไฟล์มีจริง)
+- npm test 132/132 · check:sara ok · ไม่เหลือ path ตาย
+
+## 2026-12-01 — ไอคอนเครื่องมือแบบ SVG (ไม่ใช่ emoji)
+- ใหม่ `app/src/renderer/tool-icons.js` — path 24×24 stroke, currentColor, ลดชื่อเป็น family (browser_*, system_*, server__tool)
+- ต่อสาย: `.tool-head` (การ์ดเครื่องมือ) + `.latest-name` (บรรทัดล่าสุด) + CSS `.tool-icon` + `<script>` ก่อน app.js
+- เทสต์ใหม่ `selftest-tool-icons.js` (17 เช็ค) · npm test 133/133 · check:sara ok
+- ค้าง: ไม่ commit · ไม่ bump · ต้องรีสตาร์ตแอปถึงเห็น
+
+## 2026-12-01 — Token Harbor: ใช้ชื่อ+ราคาจาก /models
+- ตรวจกับคีย์จริง: `deepseek-v4.1-flash-1017` มีใน /models (92 รุ่น) แต่ราคา $0.15/$0.60 — ไม่ฟรี · อีเมลที่ผู้ใช้ได้มาจาก "TokenRouter" คนละบริการ
+- `checkTokenHarborKey` คืน rows · `walletModel(row)` ใช้ label + pricing · $0/$0 = free แม้ไม่มี `:free`
+- เทสต์ selftest-tokenharbor +4 · npm test 133/133
+
+## 2026-12-01 — เพิ่มผู้ให้บริการ TokenRouter
+- ใหม่ src/tokenrouter.js (api.tokenrouter.com/v1, ฟรีจาก marker -free/:free, cap 60 แถว, vision จาก tags)
+- ต่อสาย: provider-plan, freepi-bridge, main.js (key store tokenrouter.json + IPC), preload, provider-apis, key-health, provider-ui, index.html, app.js (i18n 17 คีย์), ไอคอน svg
+- เทสต์ใหม่ selftest-tokenrouter (28 เช็ค) · npm test 134/134 · check:sara ok · check:grid ผ่าน (ปรับ 13→18 ไทล์)
+- ค้าง: ไม่ commit · ไม่ bump

@@ -44,18 +44,32 @@ const TOKENHARBOR_MODEL_CANDIDATES = [
   },
 ];
 
+/** `$0.15/$0.60` — the price the gateway publishes for a wallet route. */
+function walletNote(pricing) {
+  const input = Number(pricing?.input_usd_per_1m);
+  const output = Number(pricing?.output_usd_per_1m);
+  if (!Number.isFinite(input) || !Number.isFinite(output)) return 'wallet';
+  if (input === 0 && output === 0) return '';
+  return `$${input}/$${output}`;
+}
+
 /** Defaults for a wallet route discovered from `/v1/models`. */
-function walletModel(id) {
+function walletModel(row) {
+  const id = typeof row === 'string' ? row : row?.id;
+  const pricing = typeof row === 'string' ? null : row?.pricing;
+  // The gateway prices every account the same, so `$0/$0` is a free route even
+  // when its id carries no `:free` marker (`deepseek-v4.1-flash-1017` does not).
+  const free = Number(pricing?.input_usd_per_1m) === 0 && Number(pricing?.output_usd_per_1m) === 0;
   return {
     id,
-    name: id,
+    name: (typeof row === 'object' && row?.label) || id,
     contextWindow: 1048576,
     maxTokens: 128000,
     // The gateway does not publish modalities with the id, and a text-only
     // endpoint must never be handed an image part.
     vision: false,
-    plan: 'paid',
-    planNote: 'wallet',
+    plan: free ? 'free' : 'paid',
+    planNote: walletNote(pricing),
   };
 }
 
@@ -122,11 +136,13 @@ async function checkTokenHarborKey(rawKey, { fetchImpl } = {}) {
 
   if (res.ok) {
     let ids = [];
+    let models = [];
     try {
       const body = await res.json();
-      ids = Array.isArray(body?.data) ? body.data.map((m) => m?.id).filter(Boolean) : [];
+      models = Array.isArray(body?.data) ? body.data.filter((m) => m?.id) : [];
+      ids = models.map((m) => m.id);
     } catch {}
-    return { ok: true, status: res.status, ids };
+    return { ok: true, status: res.status, ids, models };
   }
 
   let message = `HTTP ${res.status}`;
@@ -163,7 +179,9 @@ async function resolveTokenHarborModels(rawKey, { fetchImpl } = {}) {
     const live = [...new Set(check.ids || [])];
     const known = TOKENHARBOR_MODEL_CANDIDATES.filter((m) => live.includes(m.id));
     const knownIds = new Set(known.map((m) => m.id));
-    const wallet = live.filter((id) => !knownIds.has(id)).map(walletModel);
+    const wallet = (check.models || [])
+      .filter((row) => row?.id && !knownIds.has(row.id))
+      .map(walletModel);
     return [...known, ...wallet];
   }
   if (check.offline) return [TOKENHARBOR_MODEL_CANDIDATES[0]];

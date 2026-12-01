@@ -1,5 +1,49 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **📌 2026-12-01 (Linux · pi) — เพิ่มผู้ให้บริการ TokenRouter (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** เพิ่มผู้ให้บริการ TokenRouter ไว้ก่อน เดี่ยวใส่ API เอง
+> **ใหม่ `src/tokenrouter.js`:** base `https://api.tokenrouter.com/v1` · OpenAI-compatible · ฟรี/เสียเงินอ่านจาก id (`-free`/`:free`) เพราะ `/models` ไม่ประกาศราคา · ค้นพบ 161 id → ตัดที่ `MAX_ROWS=60` และเอารุ่นฟรีขึ้นก่อน · `vision` จาก `tags` · ตรวจคีย์ก่อนบันทึก, offline ≠ คีย์ผิด
+> **ต่อสาย:** `provider-plan` (TOKENROUTER_PROVIDER + default/available) · `freepi-bridge` (catalog cache, registerProvider, entries, `applyTokenRouterKey`, refreshCatalogs, providerApiKeys) · `main.js` (key store `tokenrouter.json`, base url, applyToTabs, IPC `tokenrouter:status|setKey|clearKey`, settings payload) · `preload.js` · `provider-apis.js` · `key-health.js` · `provider-ui.js` (ชื่อ/โลโก้/meter) · `index.html` (ไทล์+การ์ด) · `app.js` (i18n en+th 17 คีย์, สถานะ, บันทึก/ลบ, ลิงก์ขอคีย์/เติมเครดิต) · `assets/providers/tokenrouter.svg`
+> **เทสต์:** ใหม่ `scripts/selftest-tokenrouter.js` (28 เช็ค) · `npm test` **134/134** · `check:sara` ok · `check:grid` ผ่าน (ปรับ 13→18 ไทล์ + เติมชื่อที่ขาด + รับ webp/jpeg)
+> **ข้อเท็จจริงที่ทดสอบกับของจริงมาก่อน:** `deepseek/deepseek-v4.1-flash-1017-free` ตอบ 200 ("2+2 equals 4.") แม้เครดิต $0 · รุ่นเสียเงินโดน 403 · ต่างเจ้ากับ Token Harbor จริง
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.16) · ต้องให้ผู้ใช้ใส่คีย์ในหน้าตั้งค่าแล้วรีสตาร์ตแอป
+
+> **📌 2026-12-01 (Linux · pi) — Token Harbor ใช้ชื่อ+ราคาจาก /models (ยังไม่ commit):**
+>
+> **ที่มา:** ผู้ใช้ได้อีเมลว่า `deepseek-v4.1-flash-1017` ฟรีบน "TokenRouter" แล้วถามว่าทำไมของเราไม่มี
+> **ข้อเท็จจริงจาก API:** รุ่นนั้น **อยู่ใน** `/models` ของคีย์ผู้ใช้ (92 รุ่น) และ `resolveTokenHarborModels` คืนมันมาอยู่แล้ว — แต่ราคา **$0.15/$0.60** ไม่ใช่ $0 · ตัวฟรีจริงคือ id ที่ลงท้าย `:free` 4 ตัว (`deepseek-v4.1-flash:free`, `deepseek-v4-flash:free`, `mimo-v2.5:free`, `mimo-v2.6-flash:free`) · **TokenRouter ≠ Token Harbor (tokenharbor.ai)** — คนละบริการ เราไม่ได้ต่อ TokenRouter
+> **`src/tokenharbor.js`:** `checkTokenHarborKey` คืน `models` (เดิมทิ้งข้อมูล) · `walletModel(row)` ใช้ `label` เป็นชื่อ และ `pricing` เป็นป้ายราคา (`$0.15/$0.6`) · `$0/$0` → `plan: 'free'` แม้ id ไม่มี `:free` (หรือ `planNote: 'wallet'` เมื่อไม่ประกาศราคา)
+> **เทสต์:** `selftest-tokenharbor.js` +4 เช็ค (ชื่อจาก label · ราคา · `$0` = free) · **`npm test` 133/133** · ของจริง: 92 แถว / free 4
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.16) · กด "ดูรายการล่าสุด"/รีสตาร์ตแอปจึงเห็นชื่อใหม่
+
+> **📌 2026-12-01 (Linux · pi) — ไอคอนเครื่องมือ (ไม่ใช่ emoji) ในการ์ดและบรรทัดล่าสุด (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** อยากได้ไอคอนที่ไม่ใช่ emoji ตรงจุดที่แสดงว่าใช้เครื่องมือ `read` `bash` `edit` ฯลฯ
+> **ใหม่ `src/renderer/tool-icons.js`:** `TOOL_ICONS` = path 24×24 stroke ล้วน (ไม่ใช่ emoji — สีตามธีมด้วย `currentColor`) · `toolIconKey()` ลดชื่อเป็น family (`browser_click`→`browser`, `system_keys`→`system`, `myserver__grep`→`grep`) · `toolIconSvg()` คืน markup (path คงที่ ไม่มีชื่อเครื่องมืออยู่ข้างใน) · โหลดเป็น classic script ก่อน `app.js`
+> **ต่อสาย:** `.tool-head` ในการ์ดเครื่องมือ + `.latest-name` ในบรรทัด "กำลังทำอะไร" (ทั้งคู่เห็นชื่อเครื่องมือ) · `styles.css` `.tool-icon` 15px + 12px ในบรรทัดล่าสุด + แดงเมื่อ error
+> **เทสต์:** ใหม่ `scripts/selftest-tool-icons.js` (17 เช็ค: ไม่มี emoji · ทุกเครื่องมือมีไอคอนเอง · ของไม่รู้จักไม่ทำให้พัง · ต่อสายจริงใน app.js/index.html) · **`npm test` 133/133** · `check:sara` ok
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.16) · ต้องปิด-เปิดแอปให้เห็นไอคอนใหม่
+
+> **📌 2026-12-01 (Linux · pi) — ไอคอน ChatGPT ใช้รูปที่ผู้ใช้ให้ (ยังไม่ commit):**
+>
+> **สั่งโดยผู้ใช้:** "ปรับในตั้งค่า ผู้ให้บริการ ใช้รูปนี้ ChatGPT" — รูป 600×600 RGBA ที่แนบมา
+> **ทำ:** ย่อเป็น **256×256** ด้วย `convert -strip` → `app/src/renderer/assets/providers/openai.png` (51 KB) · ลบ `openai.svg` เดิม (339 B)
+> **ต่อสาย:** `provider-ui.js` map `openai` → `.png` · `index.html` 2 จุด (`provider-tile-logo` ในหน้าตั้งค่า + `provider-logo` ในการ์ด) ที่ยังชี้ `.svg` อยู่
+> **เทสต์:** `selftest-openai.js` เปลี่ยนเช็คเป็น `.png` + เพิ่ม "ไฟล์มีจริง" (`existsSync`) กัน path ตาย · **132/132** · `check:sara` ok · ไม่เหลือที่อ้าง `openai.svg`
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.16) · ต้องปิด-เปิดแอปให้ไอคอนใหม่ขึ้น
+> **ข้อสังเกต:** ตัวอ่านภาพบอกว่ารูปนี้เป็นทรงเมฆ + `>_` (หน้าตาแบบ GitHub Copilot) ไม่ใช่โลโก้ ChatGPT — ผู้ใช้สั่งให้ใช้รูปนี้ตามที่ให้มา
+
+> **📌 2026-12-01 (Linux · pi) — ลิสต์โมเดล ChatGPT ตรงของจริงแล้ว (ยังไม่ commit):**
+>
+> **ที่มา:** ผู้ใช้ใส่คีย์ OpenAI แล้วถามว่า "ทำไมหา Codex ไม่เจอ" — ของจริงใน `/models` มี 103 id (`gpt-6.2-sol`, `gpt-5.3-codex`, `gpt-6.1-terra` …) แต่ picker โชว์ 7 ตัวจากลิสต์มือ
+> **สาเหตุ:** `provisionalRows()` เรียง id ตามตัวอักษรแล้วตัดที่ cap 20 → `chatgpt-*`/`codex-mini`/`gpt-3.5` กินที่ก่อน รุ่นใหม่อยู่ท้ายจึงถูกตัดทิ้ง
+> **`src/provisional.js`:** เพิ่ม option `sort = true` (ส่ง `sort: false` = รักษาลำดับที่ผู้เรียกเรียงมา) — provider อื่นไม่เปลี่ยน
+> **`src/openai.js`:** ใหม่ `versionOf()`/`newestFirst()`/`chatId()` · fresh rows เรียงใหม่→เก่า ไม่เรียงตัวอักษร · `accept` = `chatId` ตัด embedding/TTS/image/realtime/moderation + `-search-api` `-healthcare` `gpt-live-*` `chatgpt-*` + snapshot ที่ลงท้ายวันที่ · แถวในลิสต์มือยังอยู่บนสุด (มีราคา + เป็น default)
+> **เทสต์:** `selftest-openai.js` +5 เช็ค (codex เข้า picker · snapshot/รุ่นเฉพาะทางไม่เข้า · ใหม่ก่อนเก่า · แถวมือยังมีราคา) · **`npm test` 132/132** · `check:sara` ok
+> **ของจริง:** `resolveOpenaiModels()` กับคีย์ในเครื่อง = **26 แถว** (มี `gpt-5.3-codex`, `gpt-6.2-sol`) · context ของแถวใหม่ = พื้น 128k (endpoint ไม่ประกาศ `context_window`)
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump (0.9.16) · **เครดิต API ของผู้ใช้ = 0** → ยิงทดสอบจริงไม่ได้ (429 `credit_balance_exhausted`) · Codex ใช้ทาง CLI ไม่ใช่ API
+
 > **📌 2026-12-01 (Linux · pi) — ปล่อย v0.9.16 แล้ว:**
 >
 > commit `d50ed02` + provenance `7cd169f` · bump 0.9.15 → **0.9.16** · tag `v0.9.16` · CI Release **success** · `latest.yml` = 0.9.16 (`NTAPI-Setup-0.9.16.exe`, 183 MB) · เพิ่ม `Downloads/` ใน `.gitignore`

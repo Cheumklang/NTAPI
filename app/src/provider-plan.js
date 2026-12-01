@@ -21,6 +21,7 @@ const COARENA_PROVIDER = 'coarena';
 const ZRO_PROVIDER = 'zro';
 const NVIDIA_PROVIDER = 'nvidia';
 const TOKENHARBOR_PROVIDER = 'tokenharbor';
+const TOKENROUTER_PROVIDER = 'tokenrouter';
 const LLM7_PROVIDER = 'llm7';
 const DEEPSEEK_PROVIDER = 'deepseek';
 const ANTHROPIC_PROVIDER = 'anthropic';
@@ -52,7 +53,7 @@ const FREE_PI_TOOL_NAMES = ['web_search', 'docs_lookup', 'generate_image', 'free
  *   coarena: boolean,
  *   ads: boolean,
  *   freePiTools: boolean,
- *   defaultProvider: 'free-pi'|'coarena'|'zro'|'nvidia'|'tokenharbor'|'llm7'|'deepseek'|'anthropic'|'google'|'zai'|'openrouter'|'kilo'|'cloudflare'|'openai'|null,
+ *   defaultProvider: 'free-pi'|'coarena'|'zro'|'nvidia'|'tokenharbor'|'tokenrouter'|'llm7'|'deepseek'|'anthropic'|'google'|'zai'|'openrouter'|'kilo'|'cloudflare'|'openai'|null,
  *   defaultModel: string|null,
  *   available: boolean,
  * }}
@@ -63,6 +64,7 @@ function planProviders({
   zroKey,
   nvidiaKey,
   tokenharborKey,
+  tokenrouterKey,
   llm7Key,
   deepseekKey,
   anthropicKey,
@@ -80,6 +82,7 @@ function planProviders({
   zroModels,
   nvidiaModels,
   tokenharborModels,
+  tokenrouterModels,
   llm7Models,
   deepseekModels,
   anthropicModels,
@@ -98,6 +101,7 @@ function planProviders({
   const zroList = Array.isArray(zroModels) ? zroModels : [];
   const nvidiaList = Array.isArray(nvidiaModels) ? nvidiaModels : [];
   const tokenharborList = Array.isArray(tokenharborModels) ? tokenharborModels : [];
+  const tokenrouterList = Array.isArray(tokenrouterModels) ? tokenrouterModels : [];
   const llm7List = Array.isArray(llm7Models) ? llm7Models : [];
   const deepseekList = Array.isArray(deepseekModels) ? deepseekModels : [];
   const anthropicList = Array.isArray(anthropicModels) ? anthropicModels : [];
@@ -118,6 +122,7 @@ function planProviders({
   const zro = Boolean(zroKey) && zroList.length > 0;
   const nvidia = Boolean(nvidiaKey) && nvidiaList.length > 0;
   const tokenharbor = Boolean(tokenharborKey) && tokenharborList.length > 0;
+  const tokenrouter = Boolean(tokenrouterKey) && tokenrouterList.length > 0;
   const llm7 = Boolean(llm7Key) && llm7List.length > 0;
   const deepseek = Boolean(deepseekKey) && deepseekList.length > 0;
   const anthropic = Boolean(anthropicKey) && anthropicList.length > 0;
@@ -152,6 +157,10 @@ function planProviders({
   } else if (tokenharbor) {
     defaultProvider = TOKENHARBOR_PROVIDER;
     defaultModel = tokenharborList[0].id;
+  } else if (tokenrouter) {
+    // A gateway with free routes, so it is a free lane like Token Harbor's.
+    defaultProvider = TOKENROUTER_PROVIDER;
+    defaultModel = tokenrouterList[0].id;
   } else if (llm7) {
     defaultProvider = LLM7_PROVIDER;
     // A gateway's catalog opens with whichever model it happens to list first,
@@ -220,6 +229,7 @@ function planProviders({
     zro,
     nvidia,
     tokenharbor,
+    tokenrouter,
     llm7,
     deepseek,
     anthropic,
@@ -242,6 +252,7 @@ function planProviders({
       zro ||
       nvidia ||
       tokenharbor ||
+      tokenrouter ||
       llm7 ||
       deepseek ||
       anthropic ||
@@ -264,6 +275,7 @@ module.exports = {
   ZRO_PROVIDER,
   NVIDIA_PROVIDER,
   TOKENHARBOR_PROVIDER,
+  TOKENROUTER_PROVIDER,
   LLM7_PROVIDER,
   DEEPSEEK_PROVIDER,
   ANTHROPIC_PROVIDER,

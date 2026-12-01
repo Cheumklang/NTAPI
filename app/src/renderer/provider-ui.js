@@ -20,6 +20,7 @@
   const ZRO_PROVIDER = 'zro';
   const NVIDIA_PROVIDER = 'nvidia';
   const TOKENHARBOR_PROVIDER = 'tokenharbor';
+  const TOKENROUTER_PROVIDER = 'tokenrouter';
   const LLM7_PROVIDER = 'llm7';
   const DEEPSEEK_PROVIDER = 'deepseek';
   const ANTHROPIC_PROVIDER = 'anthropic';
@@ -42,6 +43,7 @@
     zro: 'assets/providers/zro.svg',
     nvidia: 'assets/providers/nvidia.svg',
     tokenharbor: 'assets/providers/tokenharbor.svg',
+    tokenrouter: 'assets/providers/tokenrouter.svg',
     llm7: 'assets/providers/llm7.png',
     deepseek: 'assets/providers/deepseek.svg',
     anthropic: 'assets/providers/anthropic.svg',
@@ -53,7 +55,7 @@
     mistral: 'assets/providers/mistral.webp',
     grok: 'assets/providers/grok.webp',
     pollinations: 'assets/providers/pollinations.png',
-    openai: 'assets/providers/openai.svg',
+    openai: 'assets/providers/openai.png',
   };
 
   /** Human-facing provider name; unknown providers pass through unchanged. */
@@ -67,6 +69,7 @@
     if (provider === ZRO_PROVIDER) return 'Zro';
     if (provider === NVIDIA_PROVIDER) return 'NVIDIA';
     if (provider === TOKENHARBOR_PROVIDER) return 'Token Harbor';
+    if (provider === TOKENROUTER_PROVIDER) return 'TokenRouter';
     if (provider === LLM7_PROVIDER) return 'LLM7.io';
     if (provider === DEEPSEEK_PROVIDER) return 'DeepSeek';
     if (provider === ANTHROPIC_PROVIDER) return 'Claude';
@@ -180,6 +183,7 @@
     if (provider === ZRO_PROVIDER) return { showAds: false, meter: 'zro' };
     if (provider === NVIDIA_PROVIDER) return { showAds: false, meter: 'nvidia' };
     if (provider === TOKENHARBOR_PROVIDER) return { showAds: false, meter: 'tokenharbor' };
+    if (provider === TOKENROUTER_PROVIDER) return { showAds: false, meter: 'tokenrouter' };
     if (provider === LLM7_PROVIDER) return { showAds: false, meter: 'llm7' };
     if (provider === DEEPSEEK_PROVIDER) return { showAds: false, meter: 'deepseek' };
     if (provider === ANTHROPIC_PROVIDER) return { showAds: false, meter: 'anthropic' };

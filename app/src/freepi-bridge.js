@@ -17,7 +17,7 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 
-const { planProviders, FREE_PI_TOOL_NAMES, ZRO_PROVIDER, NVIDIA_PROVIDER, TOKENHARBOR_PROVIDER, LLM7_PROVIDER, DEEPSEEK_PROVIDER, ANTHROPIC_PROVIDER, GOOGLE_PROVIDER, ZAI_PROVIDER, OPENROUTER_PROVIDER, KILO_PROVIDER, CLOUDFLARE_PROVIDER, MISTRAL_PROVIDER, POLLINATIONS_PROVIDER, OPENAI_PROVIDER } = require('./provider-plan');
+const { planProviders, FREE_PI_TOOL_NAMES, ZRO_PROVIDER, NVIDIA_PROVIDER, TOKENHARBOR_PROVIDER, TOKENROUTER_PROVIDER, LLM7_PROVIDER, DEEPSEEK_PROVIDER, ANTHROPIC_PROVIDER, GOOGLE_PROVIDER, ZAI_PROVIDER, OPENROUTER_PROVIDER, KILO_PROVIDER, CLOUDFLARE_PROVIDER, MISTRAL_PROVIDER, POLLINATIONS_PROVIDER, OPENAI_PROVIDER } = require('./provider-plan');
 const { listAccess, describeForTool, callProvider } = require('./provider-apis');
 const { detectClientVersion, upgradedClientVersion, FALLBACK_CLIENT_VERSION } = require('./client-version');
 const { COARENA_PROVIDER, coarenaProviderConfig, coarenaModelEntries, fetchCoarenaModels, retagModels, setCoarenaFreeTier } = require('./coarena');
@@ -39,6 +39,11 @@ const {
   tokenharborProviderConfig,
   tokenharborModelEntries,
 } = require('./tokenharbor');
+const {
+  resolveTokenRouterModels,
+  tokenrouterProviderConfig,
+  tokenrouterModelEntries,
+} = require('./tokenrouter');
 const {
   fetchLlm7Models,
   llm7ProviderConfig,
@@ -950,6 +955,8 @@ async function createFreePiSession(options) {
     nvidiaKey = null,
     /** Token Harbor key, or null. Only its free DeepSeek route is exposed. */
     tokenharborKey = null,
+    /** TokenRouter key, or null. A paid gateway with a few free routes. */
+    tokenrouterKey = null,
     /** LLM7 API token, or null. Free turbo models plus the paid pro lane. */
     llm7Key = null,
     deepseekKey = null,
@@ -996,6 +1003,7 @@ async function createFreePiSession(options) {
   let activeZroKey = zroKey ? String(zroKey).trim() : null;
   let activeNvidiaKey = nvidiaKey ? String(nvidiaKey).trim() : null;
   let activeTokenHarborKey = tokenharborKey ? String(tokenharborKey).trim() : null;
+  let activeTokenRouterKey = tokenrouterKey ? String(tokenrouterKey).trim() : null;
   let activeLlm7Key = llm7Key ? String(llm7Key).trim() : null;
   let activeDeepseekKey = deepseekKey ? String(deepseekKey).trim() : null;
   let activeAnthropicKey = anthropicKey ? String(anthropicKey).trim() : null;
@@ -1083,6 +1091,7 @@ async function createFreePiSession(options) {
   const [
     nvidiaModels,
     tokenharborModels,
+    tokenrouterModels,
     llm7Catalog,
     deepseekModels,
     anthropicModels,
@@ -1099,6 +1108,9 @@ async function createFreePiSession(options) {
       cachedCatalog('nvidia', activeNvidiaKey, () => resolveNvidiaModels(activeNvidiaKey)),
       cachedCatalog('tokenharbor', activeTokenHarborKey, () =>
         resolveTokenHarborModels(activeTokenHarborKey)
+      ),
+      cachedCatalog('tokenrouter', activeTokenRouterKey, () =>
+        resolveTokenRouterModels(activeTokenRouterKey)
       ),
       activeLlm7Key
         ? cachedCatalog('llm7', activeLlm7Key, () => fetchLlm7Models(), { models: [], source: 'none' })
@@ -1134,6 +1146,7 @@ async function createFreePiSession(options) {
     zroKey: activeZroKey,
     nvidiaKey: activeNvidiaKey,
     tokenharborKey: activeTokenHarborKey,
+    tokenrouterKey: activeTokenRouterKey,
     llm7Key: activeLlm7Key,
     deepseekKey: activeDeepseekKey,
     anthropicKey: activeAnthropicKey,
@@ -1151,6 +1164,7 @@ async function createFreePiSession(options) {
     zroModels,
     nvidiaModels,
     tokenharborModels,
+    tokenrouterModels,
     llm7Models,
     deepseekModels,
     anthropicModels,
@@ -1166,7 +1180,7 @@ async function createFreePiSession(options) {
   });
   if (!plan.available) {
     throw new Error(
-      'No AI provider available — sign in to FreePi or add a provider key in Settings (Coarena, Zro, NVIDIA, Token Harbor, LLM7, DeepSeek, Claude, Gemini, z.ai, OpenRouter, Kilo, Cloudflare, Mistral, Grok, Pollinations, OpenAI).'
+      'No AI provider available — sign in to FreePi or add a provider key in Settings (Coarena, Zro, NVIDIA, Token Harbor, TokenRouter, LLM7, DeepSeek, Claude, Gemini, z.ai, OpenRouter, Kilo, Cloudflare, Mistral, Grok, Pollinations, OpenAI).'
     );
   }
   log(
@@ -1175,6 +1189,7 @@ async function createFreePiSession(options) {
       `zro=${plan.zro ? zroModels.length : 0}, ` +
       `nvidia=${plan.nvidia ? nvidiaModels.length : 0}, ` +
       `tokenharbor=${plan.tokenharbor ? tokenharborModels.length : 0}, ` +
+      `tokenrouter=${plan.tokenrouter ? tokenrouterModels.length : 0}, ` +
       `llm7=${plan.llm7 ? llm7Models.length : 0} (catalog ${llm7Catalog.source}), ` +
       `deepseek=${plan.deepseek ? deepseekModels.length : 0}, ` +
       `anthropic=${plan.anthropic ? anthropicModels.length : 0}, ` +
@@ -1247,6 +1262,12 @@ async function createFreePiSession(options) {
         pi.registerProvider(
           TOKENHARBOR_PROVIDER,
           tokenharborProviderConfig({ apiKey: activeTokenHarborKey, models: tokenharborModels })
+        );
+      }
+      if (plan.tokenrouter) {
+        pi.registerProvider(
+          TOKENROUTER_PROVIDER,
+          tokenrouterProviderConfig({ apiKey: activeTokenRouterKey, models: tokenrouterModels })
         );
       }
       if (plan.llm7) {
@@ -2300,6 +2321,7 @@ const providerApiKeys = {
   coarena: activeCoarenaKey || '',
   zro: activeZroKey || '',
   tokenharbor: activeTokenHarborKey || '',
+  tokenrouter: activeTokenRouterKey || '',
   llm7: activeLlm7Key || '',
   nvidia: activeNvidiaKey || '',
   pollinations: activePollinationsKey || 'free',
@@ -2522,6 +2544,7 @@ const providerApiExtension = providerApiAccess.length
   let zroEntries = plan.zro ? zroModelEntries() : [];
   let nvidiaEntries = plan.nvidia ? nvidiaModelEntries(nvidiaModels) : [];
   let tokenharborEntries = plan.tokenharbor ? tokenharborModelEntries(tokenharborModels) : [];
+  let tokenrouterEntries = plan.tokenrouter ? tokenrouterModelEntries(tokenrouterModels) : [];
   let llm7Entries = plan.llm7 ? llm7ModelEntries(llm7Models) : [];
   let deepseekEntries = plan.deepseek ? deepseekModelEntries(deepseekModels) : [];
   let anthropicEntries = plan.anthropic ? anthropicModelEntries(anthropicModels) : [];
@@ -2549,6 +2572,7 @@ const providerApiExtension = providerApiAccess.length
         ...zroEntries,
         ...nvidiaEntries,
         ...tokenharborEntries,
+        ...tokenrouterEntries,
         ...llm7Entries,
         ...deepseekEntries,
         ...anthropicEntries,
@@ -2569,6 +2593,7 @@ const providerApiExtension = providerApiAccess.length
         zro: zroModels,
         nvidia: nvidiaModels,
         tokenharbor: tokenharborModels,
+        tokenrouter: tokenrouterModels,
         llm7: llm7Models,
         deepseek: deepseekModels,
         anthropic: anthropicModels,
@@ -2715,6 +2740,34 @@ const providerApiExtension = providerApiAccess.length
       );
     }
     tokenharborEntries = tokenharborModelEntries(models);
+    return { ok: true, models: rebuildModelList() };
+  }
+
+  /**
+   * Swap the TokenRouter key while the tab is open. Its free routes rotate the
+   * same way Token Harbor's do, so the catalog is re-resolved.
+   */
+  async function applyTokenRouterKey(nextKey) {
+    if (piApi) {
+      try {
+        piApi.unregisterProvider(TOKENROUTER_PROVIDER);
+      } catch {}
+    }
+
+    activeTokenRouterKey = nextKey ? String(nextKey).trim() : null;
+    if (!activeTokenRouterKey) {
+      tokenrouterEntries = [];
+      return { ok: true, models: rebuildModelList() };
+    }
+
+    const models = await resolveTokenRouterModels(activeTokenRouterKey);
+    if (piApi && models.length) {
+      piApi.registerProvider(
+        TOKENROUTER_PROVIDER,
+        tokenrouterProviderConfig({ apiKey: activeTokenRouterKey, models })
+      );
+    }
+    tokenrouterEntries = tokenrouterModelEntries(models);
     return { ok: true, models: rebuildModelList() };
   }
 
@@ -3111,6 +3164,7 @@ const providerApiExtension = providerApiAccess.length
       ['coarena', activeCoarenaKey, () => applyCoarenaKey(activeCoarenaKey)],
       ['nvidia', activeNvidiaKey, () => applyNvidiaKey(activeNvidiaKey)],
       ['tokenharbor', activeTokenHarborKey, () => applyTokenHarborKey(activeTokenHarborKey)],
+      ['tokenrouter', activeTokenRouterKey, () => applyTokenRouterKey(activeTokenRouterKey)],
       ['llm7', activeLlm7Key, () => applyLlm7Key(activeLlm7Key)],
       ['deepseek', activeDeepseekKey, () => applyDeepSeekKey(activeDeepseekKey)],
       ['anthropic', activeAnthropicKey, () => applyAnthropicKey(activeAnthropicKey)],
@@ -3174,6 +3228,7 @@ const providerApiExtension = providerApiAccess.length
     applyZroKey,
     applyNvidiaKey,
     applyTokenHarborKey,
+    applyTokenRouterKey,
     applyLlm7Key,
     applyDeepSeekKey,
     applyAnthropicKey,

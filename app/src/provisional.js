@@ -11,7 +11,9 @@
  * means pictures wait for the next release.
  *
  * The cap matters for a provider whose catalog runs to hundreds of ids
- * (NVIDIA): the picker must not bury the rows someone actually chose.
+ * (NVIDIA): the picker must not bury the rows someone actually chose. `sort` is
+ * off for a provider that hands its ids newest-first, where alphabetical order
+ * would let the cap eat the new rows.
  */
 const MAX_PROVISIONAL = 20;
 
@@ -24,10 +26,12 @@ function provisionalRows({
   vision = () => false,
   accept = () => true,
   limit = MAX_PROVISIONAL,
+  sort = true,
 } = {}) {
   const named = new Set(known || []);
   const out = [];
-  for (const id of [...(live || [])].map(String).sort()) {
+  const ids = [...(live || [])].map(String);
+  for (const id of sort ? ids.sort() : ids) {
     if (!id || named.has(id) || !accept(id)) continue;
     named.add(id);
     if (out.length >= limit) break;

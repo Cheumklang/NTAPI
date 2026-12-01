@@ -19,7 +19,26 @@ const OPENAI_PROVIDER = 'openai';
 const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 // Not chat routes: /v1/models also lists embeddings, TTS, whisper, images.
 const NON_CHAT_ID = /(embed|moderation|tts|whisper|dall|audio|realtime|transcri|image|sora|davinci|babbage)/;
+// Real chat ids, but not a general chat route: web search, a specialised
+// vertical, the live/voice aliases and the dated snapshots of an alias.
+const SPECIAL_ID = /(-search-api$|-healthcare$|^gpt-live|^chatgpt-|-\d{4}-\d{2}-\d{2}$)/;
 const REQUEST_TIMEOUT_MS = 12000;
+
+/** gpt-6.2-sol → 6.2 · o3 → 3 · chat-latest → 0 */
+function versionOf(id) {
+  const m = /^gpt-(\d+(?:\.\d+)?)/.exec(id) || /^o(\d+)/.exec(id);
+  return m ? Number(m[1]) : 0;
+}
+
+/** Newest id first, so the picker's cap drops the old ids, not the new ones. */
+function newestFirst(a, b) {
+  return versionOf(b) - versionOf(a) || String(a).localeCompare(String(b));
+}
+
+/** A chat id this endpoint can talk to (not an embedding, TTS, image route). */
+function chatId(id) {
+  return /^(gpt|chat)-|^o\d/.test(id) && !NON_CHAT_ID.test(id) && !SPECIAL_ID.test(id);
+}
 
 const OPENAI_MODEL_CANDIDATES = [
   {
@@ -204,17 +223,20 @@ async function resolveOpenaiModels(rawKey, { fetchImpl } = {}) {
       maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
     };
   });
-  // A gpt id nobody listed yet (`gpt-6`) joins the picker with the image part:
-  // every current chat model on this endpoint reads a picture. Embeddings, TTS,
-  // whisper, moderation, image and audio routes are not chat at all.
+  // This account lists ~100 ids and adds generations faster than a hand list
+  // can follow (`gpt-6.2-sol`, `gpt-5.3-codex`), so every live chat id the hand
+  // list does not name joins the picker with the image part — every chat model
+  // on this endpoint reads a picture. The hand-listed rows stay first because
+  // they carry the price and the default model.
   const fresh = provisionalRows({
-    live: [...live],
+    live: [...live].sort(newestFirst),
+    sort: false,
     known: OPENAI_MODEL_CANDIDATES.map((m) => m.id),
     rows: check.models,
     contextWindow: OPENAI_MODEL_CANDIDATES[0].contextWindow,
     maxTokens: OPENAI_MODEL_CANDIDATES[0].maxTokens,
     vision: () => true,
-    accept: (id) => !NON_CHAT_ID.test(id),
+    accept: chatId,
   });
   const out = matched.concat(fresh);
   return out.length ? out : [OPENAI_MODEL_CANDIDATES[0]];

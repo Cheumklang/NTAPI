@@ -117,6 +117,30 @@ const fake = (status, body) => async () => ({
   check('the wallet route says where the money comes from', listed[1].planNote === 'wallet');
   check('the wallet route is treated as text only', listed[1].vision === false);
 
+  // The gateway publishes a label and a price per id. A row that carries them
+  // is named the way the dashboard names it, and a `$0/$0` row is free even
+  // though its id has no `:free` marker.
+  const priced = await resolveTokenHarborModels(KEY, {
+    fetchImpl: fake(200, {
+      data: [
+        {
+          id: 'deepseek-v4.1-flash-1017',
+          label: 'DeepSeek V4.1 Flash 1017',
+          pricing: { input_usd_per_1m: 0.15, output_usd_per_1m: 0.6 },
+        },
+        {
+          id: 'deepseek-v9-flash-1018',
+          label: 'DeepSeek V9 Flash',
+          pricing: { input_usd_per_1m: 0, output_usd_per_1m: 0 },
+        },
+      ],
+    }),
+  });
+  check('a labelled row uses the gateway label', priced[0].name === 'DeepSeek V4.1 Flash 1017', priced[0].name);
+  check('a priced row shows the price', priced[0].planNote === '$0.15/$0.6', priced[0].planNote);
+  check('a priced row is a paid row', priced[0].plan === 'paid', priced[0].plan);
+  check('a $0 row is free without a :free marker', priced[1].plan === 'free' && priced[1].planNote === '', priced[1].plan);
+
   const missing = await resolveTokenHarborModels(KEY, {
     fetchImpl: fake(200, { data: [{ id: 'claude-opus-5.5' }] }),
   });

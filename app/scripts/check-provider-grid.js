@@ -5,7 +5,7 @@
  * fix could be found, and every new company pushed it further down. This check
  * pins the rules the grid has to keep:
  *
- *   - thirteen tiles, five to a row, each with its own bundled mark;
+ *   - eighteen tiles, five to a row, each with its own bundled mark;
  *   - a tick only for a key this machine can actually read;
  *   - the tick sits outside the logo, never on top of it;
  *   - one card open at a time, opened by its tile;
@@ -29,7 +29,7 @@ function check(name, ok, detail) {
 }
 
 // A-Z by the name on the tile, which is what the grid has to show.
-const TILE_ORDER = ['anthropic', 'cloudflare', 'coarena', 'deepseek', 'freepi', 'google', 'kilo', 'llm7', 'nvidia', 'openrouter', 'tokenharbor', 'zai', 'zro'];
+const TILE_ORDER = ['anthropic', 'cloudflare', 'coarena', 'deepseek', 'freepi', 'google', 'grok', 'kilo', 'llm7', 'mistral', 'nvidia', 'openai', 'openrouter', 'pollinations', 'tokenharbor', 'tokenrouter', 'zai', 'zro'];
 
 /** Statuses the stubbed main process reports: two keys saved, the rest empty. */
 function status(configured) {
@@ -222,7 +222,7 @@ app.whenReady().then(async () => {
       localCardLayout,
       columns: firstRow,
       gridWidth: Math.round(grid.getBoundingClientRect().width),
-      marksOk: marks.every((m) => /^assets\\/providers\\/.+\\.(svg|png)$/.test(m)),
+      marksOk: marks.every((m) => /^assets\\/providers\\/.+\\.(svg|png|webp|jpeg)$/.test(m)),
       names,
       ticked,
       tileOverlap,
@@ -244,7 +244,7 @@ app.whenReady().then(async () => {
     };
   })()`);
 
-  check('thirteen provider tiles without a duplicate llama.cpp tile', result.tiles === 13 && !result.order.includes('llamacpp'), { count: result.tiles, order: result.order });
+  check('eighteen provider tiles without a duplicate llama.cpp tile', result.tiles === 18 && !result.order.includes('llamacpp'), { count: result.tiles, order: result.order });
   check('llama.cpp details sit above the provider grid', result.localCardAboveGrid, result.localCardAboveGrid);
   check('llama.cpp uses a visible dedicated-card layout', result.localCardLayout !== 'none', result.localCardLayout);
   check('tiles run A-Z by the name they show', JSON.stringify(result.order) === JSON.stringify(TILE_ORDER), result.order);
