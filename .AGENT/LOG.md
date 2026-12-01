@@ -4791,3 +4791,9 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - `browser-extension/manifest.json`: 0.5.0 → 0.6.0 (ให้แอปขอให้ Chrome reload ส่วนขยายเก่า)
 - เทสต์: ปรับ `selftest-browser-bridge.js` (hello ไม่มี token), `selftest-browser-extension.js` (storage ว่าง) · npm test 130/130 · check:sara ok
 - ยังไม่ commit · ยังไม่ bump (0.9.14)
+
+## 2026-12-01 — ปล่อย v0.9.15 (ไม่ใช่ internal)
+- commit b5cfcd3 (+ provenance bfb075f) · tag `v0.9.15` · push แล้ว
+- CI สร้างเสร็จ: `NTAPI-Setup-0.9.15.exe` (183,216,396 B) + `latest.yml` + blockmap อยู่บน Cheumklang/NTAPI-releases
+- `latest.yml` = 0.9.15 · sha512 ตรงกับไฟล์ที่แนบ · เหลือรีลีสรุ่นเดียว (prune ทำงาน)
+- bump `app/package.json` + `app/package-lock.json` 0.9.14 → 0.9.15
