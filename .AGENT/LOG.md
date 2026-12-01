@@ -4855,16 +4855,16 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - เทสต์: ปรับ 2 เช็คใน `selftest-message-tokens.js` · npm test 132/132 · check:sara ok
 - ลบสคริปต์ probe ชั่วคราวแล้ว (scripts/tmp-probe-tokens.js)
 
-## 2026-12-01 — เอาบรรทัด \"ส่งไป …\" ใต้ข้อความผู้ใช้ออก (เหลือใต้คําตอบ)
-- เหตุผล: ทําให้เข้าใจผิดว่ากดส่งแล้วไม่กินโทเคน — ของจริงผู้ให้บริการรายงาน usage ตอนตอบเสร็จ (เทิร์นเดียวกัน) ผู้ใช้สั่งให้เหลือฝั่ง AI อย่างเดียว
+## 2026-12-01 — เอาบรรทัด \"ส่งไป …\" ใต้ข้อความผู้ใช้ออก (เหลือใต้คำตอบ)
+- เหตุผล: ทำให้เข้าใจผิดว่ากดส่งแล้วไม่กินโทเคน — ของจริงผู้ให้บริการรายงาน usage ตอนตอบเสร็จ (เทิร์นเดียวกัน) ผู้ใช้สั่งให้เหลือฝั่ง AI อย่างเดียว
 - `paintTokens(wrap, tokens)` ตัดพารามิเตอร์ `mode` เหลือป้าย \"ใช้ไป …\" อย่างเดียว
 - ลบ `lastUserWrap` และการวาดบรรทัดฝั่งผู้ใช้ทั้งใน `draw()` และ `paintSettledTokens()` (เหลือ `bots[bots.length-1]`)
 - ลบ i18n `tokensSent` ทั้ง en/th · ลบ CSS `.msg.user .msg-tokens`
 - คง `foldTurnTokens` ที่ติด `tokens` ให้ user entry ไว้เหมือนเดิม (ข้อมูลเทิร์น + เทสต์อ้างถึง)
-- เทสต์ `selftest-message-tokens.js`: \"เฉพาะบับเบิลคําตอบ\" + เช็คว่า `tokensSent` ไม่กลับมา · npm test 132/132 · check:sara ok (แก้สระอํา 4 จุดใน HANDOFF/LOG)
+- เทสต์ `selftest-message-tokens.js`: \"เฉพาะบับเบิลคำตอบ\" + เช็คว่า `tokensSent` ไม่กลับมา · npm test 132/132 · check:sara ok (แก้สระอำ 4 จุดใน HANDOFF/LOG)
 
 ## 2026-12-01 — ปล่อย v0.9.16
-- commit `d50ed02` "รับโมเดลใหม่ทุกเจ้า · ไอคอนดูรูปได้ · เปิดรูปในโปรแกรม · บรรทัดโทเคนใต้คําตอบขึ้นทันที" (+ commit provenance อัตโนมัติ `7cd169f`)
+- commit `d50ed02` "รับโมเดลใหม่ทุกเจ้า · ไอคอนดูรูปได้ · เปิดรูปในโปรแกรม · บรรทัดโทเคนใต้คำตอบขึ้นทันที" (+ commit provenance อัตโนมัติ `7cd169f`)
 - bump 0.9.15 → 0.9.16 (`npm version patch --no-git-tag-version`) · tag `v0.9.16` · push master + tag
 - CI Release (windows-latest) จบสถานะ success → `NTAPI-Setup-0.9.16.exe` (183 MB) + blockmap + latest.yml ที่ repo NTAPI-releases
 - ตรวจ `latest.yml` แล้ว: `version: 0.9.16`, sha512 + size ตรงกับไฟล์ exe → แอปเดิมอัปเดตได้
