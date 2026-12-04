@@ -4958,3 +4958,8 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
   2) ไฟล์ไม่มีนามสกุล: Windows ไม่มี exec bit และ `pathAction` ตั้งใจส่งให้ระบบเปิด (กันไดรฟ์ที่ mark ทุกไฟล์ว่ารันได้) ⇒ แยกเช็คตาม `process.platform`
 - เข้าถึง log CI ได้ด้วยโทเคนใน `~/.git-credentials` (repo เป็น public แต่ API log ต้องมีสิทธิ์)
 - npm test 134/134 · check:sara ok
+
+## 2026-12-04 — สรุปปิด session (ก่อนเปลี่ยน session)
+- HEAD `3617e4d` · `git status` สะอาด · รุ่น **0.9.17** ปล่อยแล้ว (แท็กเดียว) · CI run 47415711838 **success** · npm test 134/134 · check:sara ok · provenance verify OK 528
+- รอบนี้: TokenRouter 1M/64k · pickClaimTarget มีทางถอย (NO_TAB) · find_tab แสดงผลจริง · เวลาข้อความทุกบับ + คืน "คุณ" · ปล่อย 0.9.17 + provenance · ปิด CI แดง (เทสต์ path menu บน Windows)
+- ค้าง: GAME2 ชีตท่าเดินมาจากแชท ChatGPT ผิดตัว (ใช้ 6b0f272e แต่ต้อง 6b0f368e) · ยังไม่เห็นเวลาบนจอจริง · โทเคนต่อข้อความ "เอาไว้ก่อน"
