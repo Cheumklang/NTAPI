@@ -226,7 +226,7 @@ check(
 );
 check(
   'the limit is remembered when the turn ends on it',
-  /case 'message_end'[\s\S]{0,900}?tab\.limitFailure = \{[\s\S]{0,120}?seq: tab\.promptSeq \|\| 0/.test(main)
+  /case 'message_end'(?:(?!case ')[\s\S])*?tab\.limitFailure = \{[\s\S]{0,120}?seq: tab\.promptSeq \|\| 0/.test(main)
 );
 check('a user Stop is not a spent allowance', /async function abortTabTurn\(tabId\)[\s\S]{0,1400}?tab\.limitFailure = null;/.test(main));
 check(

@@ -153,7 +153,10 @@ check('never picks the agent window', pickClaimTarget(tabList).agent === false);
 check('falls back to the first usable tab', pickClaimTarget(tabList.map((t) => ({ ...t, active: false }))).id === 1);
 check('picks nothing from an empty list', pickClaimTarget([]) === null);
 check('picks nothing from a missing list', pickClaimTarget(undefined) === null);
-check('picks nothing when only the agent window is open', pickClaimTarget([tabList[2]]) === null);
+// A tab in the agent's group is still a tab the user may hand over: they open
+// tabs while that group is active, so its membership says nothing about who
+// owns the tab — and refusing here is the NO_TAB that never cleared (2026-12-03).
+check('offers an agent-group tab rather than refusing', pickClaimTarget([tabList[2]]).id === 7);
 check('skips rows without an id', pickClaimTarget([{ active: true, agent: false }, tabList[0]]).id === 1);
 
 // A blank tab is what the agent opens for itself. Offering it as the thing to
@@ -167,11 +170,11 @@ check(
   ]).id === 2
 );
 check(
-  'picks nothing when only agent and blank tabs exist',
+  'never offers a blank tab, even when the rest sit in the agent group',
   pickClaimTarget([
     { id: 1, active: true, agent: true, blank: false },
     { id: 2, active: true, agent: false, blank: true },
-  ]) === null
+  ]).id === 1
 );
 check('a tab without a blank flag is still usable', pickClaimTarget([{ id: 5, active: true, agent: false }]).id === 5);
 

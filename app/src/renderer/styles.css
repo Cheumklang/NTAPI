@@ -1689,10 +1689,25 @@ mark.tx-hit.is-current {
 
 .msg { display: flex; flex-direction: column; gap: 6px; }
 .msg .role {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: .7px;
   color: var(--muted);
+}
+
+/*
+ * When a message went out or an answer came in, beside the name it belongs to.
+ * Lower case and unspaced: this is a clock reading, not another label.
+ */
+.msg-time {
+  text-transform: none;
+  letter-spacing: 0;
+  opacity: .8;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
 }
 
 /*
@@ -1742,7 +1757,7 @@ mark.tx-hit.is-current {
  * every role label to find where a question starts.
  */
 .msg.user { align-items: flex-end; }
-.msg.user .role { text-align: right; }
+.msg.user .role { text-align: right; justify-content: flex-end; }
 .msg.user .bubble {
   background: var(--bg-3);
   border: 1px solid var(--line);
@@ -7675,6 +7690,7 @@ html[data-theme='light'] .composer-box:focus-within {
 /* The text gets the whole first row; the buttons sit under it on the right. */
 .composer-box > #input {
   flex: 1 1 100%;
+  field-sizing: content;
   min-height: 48px;
   font-size: 15px;
   line-height: 1.6;
@@ -7910,5 +7926,21 @@ html.read-resizing, html.read-resizing * { cursor: ew-resize !important; user-se
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------
+   The line above a message: name + when it was said (2026-12-03).
+
+   The newest theme block hides the user's role line outright, which took
+   "คุณ" and its clock with it — the clock is the point of this row, so the
+   line comes back on both sides. Last in the file so it wins.
+   ---------------------------------------------------------------- */
+.msg.user .role { display: flex; }
+.msg-time {
+  text-transform: none;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  opacity: .8;
   white-space: nowrap;
 }

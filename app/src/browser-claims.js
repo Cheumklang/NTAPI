@@ -262,16 +262,24 @@ function createClaims(options = {}) {
 
 /**
  * Which tab to offer the agent when it asks for one: the tab the user is
- * actually looking at, never the agent's own window, never a row without an id.
+ * actually looking at, never a blank tab the agent opened for itself, never a
+ * row without an id.
  */
 function pickClaimTarget(tabs) {
   if (!Array.isArray(tabs)) return null;
+  const withId = tabs.filter((tab) => tab && Number.isInteger(tab.id));
+  const pick = (rows) => rows.find((tab) => tab.active) || rows[0] || null;
   // Two things are never a choice: the agent's own window, and a blank tab it
   // opened for itself. Offering either asks the user to hand over nothing, and
   // when only those exist the answer used to be a silent refusal with no dialog.
-  const usable = tabs.filter((tab) => tab && !tab.agent && !tab.blank && Number.isInteger(tab.id));
-  if (!usable.length) return null;
-  return usable.find((tab) => tab.active) || usable[0];
+  const usable = withId.filter((tab) => !tab.agent && !tab.blank);
+  if (usable.length) return pick(usable);
+  // `agent` means "sits in the agent's tab group", not "the agent opened it":
+  // a tab the user opens while that group is active joins the group, so every
+  // tab can be flagged and the claim then answered NO_TAB forever (2026-12-03).
+  // The tab they are looking at is still theirs to hand over — the dialog names
+  // it — so an all-agent list is offered instead of refused. Only blanks stay out.
+  return pick(withId.filter((tab) => !tab.blank));
 }
 
 module.exports = { SUFFIXES, registrableDomain, sameSite, createClaims, pickClaimTarget };

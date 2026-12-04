@@ -444,6 +444,96 @@ async function recoveryTurn(draft) {
     check(`a stray note of a ${label} skill prompt is not drawn twice`, bubbles.length === 1, JSON.stringify(bubbles));
   }
 
+  // Exercise the on-disk checkpoint and the same retry entry point used by the window.
+  const os = require('node:os');
+  const vm = require('node:vm');
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ntapi-continuation-'));
+  try {
+    const file = path.join(folder, 'chat.jsonl');
+    const user = { role: 'user', content: 'finish the task' };
+    const branch = [{ type: 'message', id: 'user', message: user }];
+    const calls = [];
+    const timers = new Map();
+    let timerId = 0;
+    let listener;
+    const session = {
+      sessionFile: file,
+      messages: [user],
+      sessionManager: { getBranch: () => branch, getLeafId: () => branch.at(-1)?.id || null },
+      agent: { state: { messages: [user] } },
+      subscribe(fn) { listener = fn; },
+      async sendCustomMessage(message, options) { calls.push({ message, options }); },
+    };
+    const tabs = new Map();
+    const sandbox = vm.createContext({
+      fs, tabs, searchKey,
+      console,
+      messageTextOf: (message) => message.content,
+      setTimeout: (fn, delay) => {
+        timers.set(++timerId, { fn, delay });
+        return timerId;
+      },
+      clearTimeout: (id) => timers.delete(id),
+      reportTabError: () => {},
+      ensureAnswerRoom: async () => {},
+      sendTab: () => {},
+      announceIfUnreported: () => {},
+      scheduleTurnRecovery: () => {},
+      ...require('../src/model-fallback'),
+    });
+    const continuation = main.slice(main.indexOf('function continuationFile('), main.indexOf('/** Plain text of a stored message'));
+    const retry = main.slice(main.indexOf('async function retryTurn('), main.indexOf('/** Tokens/context for the meter'));
+    vm.runInContext([continuation, retry, body(main, 'subscribeTab'),
+      "const RETRY_TURN_CUSTOM_TYPE = 'ntapi.retry-turn';"
+    ].join('\n'), sandbox);
+    const saved = { version: 1, startedAt: Date.now() - 1000, anchor: null, prompts: [user.content], partial: 'some progress' };
+    sandbox.savePendingTurn({ handle: { session }, pendingContinuation: saved });
+    let tab = { handle: { session } };
+    tabs.set('tab', tab);
+    sandbox.restorePendingTurn('tab', tab);
+    check('reopening an interrupted chat schedules the saved turn', timers.size === 1);
+    const scheduled = timers.get(tab.continuationTimer);
+    scheduled.fn();
+    await new Promise(setImmediate);
+    const continuationMessage = calls[0]?.message;
+    check('automatic retry triggers a hidden continuation', continuationMessage?.display === false && calls[0].options.triggerTurn === true);
+    check('continuation contains unsaved progress and does not repeat a stored prompt',
+      continuationMessage?.content[0].text.includes('some progress') &&
+      !continuationMessage.content[0].text.includes(user.content));
+
+    sandbox.subscribeTab('tab');
+    const timerBeforeQuota = tab.continuationTimer;
+    session.agent.state.messages.push({
+      role: 'assistant', stopReason: 'error', errorMessage: 'insufficient quota: daily limit reached',
+    });
+    await listener({ type: 'agent_settled' });
+    check('a spent quota leaves the request saved without repeatedly calling the route',
+      tab.continuationTimer === timerBeforeQuota && fs.existsSync(sandbox.continuationFile(file)));
+
+    session.agent.state.messages.push({ role: 'assistant', stopReason: 'length' });
+    await listener({ type: 'agent_settled' });
+    check('output exhaustion schedules a single automatic retry', timers.get(tab.continuationTimer)?.delay <= 650);
+    await listener({ type: 'agent_settled' });
+    check('repeated exhaustion preserves the checkpoint with a bounded retry count', tab.pendingContinuation?.retries === 1);
+    const cancelled = timers.get(tab.continuationTimer);
+    sandbox.clearPendingTurn(tab);
+    cancelled.fn();
+    await new Promise(setImmediate);
+    check('Stop invalidates both disk state and an already scheduled callback',
+      !fs.existsSync(sandbox.continuationFile(file)) && calls.length === 1);
+
+    sandbox.savePendingTurn({ handle: { session }, pendingContinuation: saved });
+    branch.push({ type: 'message', id: 'done', timestamp: new Date().toISOString(),
+      message: { role: 'assistant', stopReason: 'stop', content: 'finished' } });
+    tab = { handle: { session } };
+    tabs.set('tab', tab);
+    sandbox.restorePendingTurn('tab', tab);
+    check('a reply saved just before exit prevents replay on reopening',
+      tab.pendingContinuation === null && !fs.existsSync(sandbox.continuationFile(file)));
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+
   if (failed) {
     console.error(`\n${failed} failure(s)`);
     process.exit(1);

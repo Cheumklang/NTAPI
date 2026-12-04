@@ -68,7 +68,17 @@ check('the window is usable before the history is finished', () => {
 
 check('inserting above the view does not move the text being read', () => {
   assert.match(render, /transcript\.scrollTop \+= Math\.max\(0, transcript\.scrollHeight - heightBefore\);/);
-  assert.match(render, /if \(wasAtBottom\) scrollToBottom\(\);/);
+  assert.match(render, /else if \(!pending\.length\) scrollToBottom\(\);/);
+});
+
+check('background history yields while the composer is receiving input', () => {
+  assert.ok(render.indexOf('setTimeout(paintNext, quietIn)') < render.indexOf('pending.shift()'));
+  assert.match(app, /lastComposerInputAt = performance\.now\(\);/);
+});
+
+check('replay refreshes each tool group after drawing its cards', () => {
+  assert.match(app, /replayToolSummaries\.add\(container\)/);
+  assert.match(render, /for \(const tools of summaries\) refreshToolsSummary\(tools\);/);
 });
 
 check('a gap is still reported, and only once the drawing is done', () => {

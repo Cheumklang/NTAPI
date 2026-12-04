@@ -1891,7 +1891,7 @@ function stashComposer(view) {
 function loadComposer(view) {
   input.value = (view && view.composerText) || '';
   pendingImages = ((view && view.composerImages) || []).slice();
-  autoGrow();
+  updateSendState();
   renderAttachments();
   updateSendState();
 }
@@ -2783,7 +2783,20 @@ function followThinkingScroll(box) {
  */
 let thinkingOpen = false;
 
-function addMessage(kind) {
+/**
+ * "14:32" for today, "3 ธ.ค. 14:32" for anything older: the clock answers
+ * "when" at a glance, and the date only appears when the answer is not today.
+ * The full timestamp sits in the element's title either way.
+ */
+function clockLabel(ts) {
+  const d = new Date(ts);
+  const opts = d.toDateString() === new Date().toDateString()
+    ? { hour: '2-digit', minute: '2-digit' }
+    : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+  return d.toLocaleString(lang === 'th' ? 'th-TH' : undefined, opts);
+}
+
+function addMessage(kind, ts) {
   emptyState.hidden = true;
   const wrap = document.createElement('div');
   // `fresh` gives the entrance animation to live messages only; a replayed
@@ -2794,6 +2807,16 @@ function addMessage(kind) {
   role.className = 'role';
   role.textContent =
     kind === 'user' ? t('you') : kind === 'system' ? t('system') : messageAuthor();
+  // When the message went out, or the answer came in. A replayed message keeps
+  // the time it was stored with; a live one is stamped as it is drawn, which is
+  // the moment it appeared on screen.
+  const at = Number(ts) > 0 ? Number(ts) : Date.now();
+  const time = document.createElement('time');
+  time.className = 'msg-time';
+  time.dateTime = new Date(at).toISOString();
+  time.textContent = clockLabel(at);
+  time.title = new Date(at).toLocaleString(lang === 'th' ? 'th-TH' : undefined);
+  role.appendChild(time);
   wrap.appendChild(role);
 
   if (kind === 'user') {
@@ -2917,7 +2940,7 @@ function fileChipsFor(paths) {
 }
 
 function renderUserMessage(text, attachments, extra = {}) {
-  const wrap = addMessage('user');
+  const wrap = addMessage('user', extra.ts);
   const bubble = wrap.querySelector('.bubble');
   const imgs = (attachments || []).filter((a) => a.kind !== 'file' && a.dataUri);
   const files = (attachments || []).filter((a) => a.kind === 'file');
@@ -3169,7 +3192,6 @@ function holdMessage(view, wrap, { text, images, send, what, rowInto, onCancel }
       input.value = text || '';
       pendingImages = (images || []).slice();
       renderAttachments();
-      autoGrow();
       updateSendState();
       input.focus();
     } else {
@@ -3236,7 +3258,6 @@ function cancelHold(view, { silent = false } = {}) {
   // Give the words back rather than swallowing them.
   if (!input.value.trim() && record.text) {
     input.value = record.text;
-    autoGrow();
     updateSendState();
   }
 }
@@ -3290,7 +3311,12 @@ function toolCard(container, { id, name, args }) {
     <div class="tool-body"></div>
     <button type="button" class="tool-copy" hidden>${escapeHtml(t('copyOutput'))}</button>
   `;
-  card.querySelector('.tool-head').addEventListener('click', () => card.classList.toggle('collapsed'));
+  card.querySelector('.tool-head').addEventListener('click', () => {
+    if (card.classList.toggle('collapsed')) return;
+    const loadPreviews = card.__fpLoadPreviews;
+    card.__fpLoadPreviews = null;
+    loadPreviews?.();
+  });
   card.querySelector('.tool-copy').addEventListener('click', (e) => {
     e.stopPropagation();
     const text = card.querySelector('.tool-body')?.textContent || '';
@@ -3313,6 +3339,10 @@ function toolCard(container, { id, name, args }) {
  */
 function refreshToolsSummary(container) {
   if (!container) return;
+  if (replayToolSummaries) {
+    replayToolSummaries.add(container);
+    return;
+  }
   const wrap = container.closest('.tools-wrap');
   if (!wrap) return;
   const toggle = wrap.querySelector('.tools-toggle');
@@ -4232,7 +4262,7 @@ function renderActiveTab() {
   const gaps = [];
   const draw = (m) => {
     if (m.kind === 'user') {
-      const userWrap = renderUserMessage(m.text, [...(m.images || []), ...fileChipsFor(m.filePaths)], { imagePaths: m.imagePaths, cwd: view.cwd });
+      const userWrap = renderUserMessage(m.text, [...(m.images || []), ...fileChipsFor(m.filePaths)], { imagePaths: m.imagePaths, cwd: view.cwd, ts: m.ts });
       currentAssistant = null;
     } else if (m.kind === 'assistant') {
       const text = m.text || '';
@@ -4245,7 +4275,7 @@ function renderActiveTab() {
       // "used tools 6 times" while streaming came back as four groups of two.
       // The bubble ends only where the turn does — at the next user message.
       const reuse = Boolean(currentAssistant);
-      const wrap = reuse ? currentAssistant : addMessage('assistant');
+      const wrap = reuse ? currentAssistant : addMessage('assistant', m.ts);
       currentAssistant = wrap;
       if (m.thinking) {
         const th = wrap.querySelector('.thinking');
@@ -4327,6 +4357,8 @@ function renderActiveTab() {
     // Grouping walks forward and needs a clean start: a chunk that began on a tool
     // step would paint a second bubble header for the same turn.
     currentAssistant = null;
+    const summaries = new Set();
+    replayToolSummaries = summaries;
     for (let i = from; i < to; i += 1) {
       const m = messages[i];
       try {
@@ -4340,6 +4372,8 @@ function renderActiveTab() {
         currentAssistant = null;
       }
     }
+    replayToolSummaries = null;
+    for (const tools of summaries) refreshToolsSummary(tools);
   };
 
   // A long conversation is a megabyte of markdown — code blocks, the highlighter,
@@ -4401,10 +4435,19 @@ function renderActiveTab() {
     return;
   }
 
+  // The transcript's scroll anchor follows the visible messages while older
+  // chunks are prepended. The initial tail is pinned above. Avoid fighting the
+  // browser with a forced synchronous layout for every history chunk.
+  releaseBottomHold();
   let topAnchor = null;
   const paintNext = () => {
     // Another repaint (a new message, a tab switch) owns the transcript now.
     if (generation !== renderGeneration) return;
+    const quietIn = 120 - (performance.now() - lastComposerInputAt);
+    if (quietIn > 0 && document.activeElement === input) {
+      setTimeout(paintNext, quietIn);
+      return;
+    }
     const [from, to] = pending.shift();
     const wasAtBottom = pinnedToBottom;
     // Only a reader who stayed put needs the old height to hold their place; the
@@ -4425,10 +4468,10 @@ function renderActiveTab() {
     for (const node of added) transcript.insertBefore(node, anchor);
     if (added.length) topAnchor = added[0];
 
-    // Inserting above the viewport pushes the visible text down. Put the reader
-    // back where they were, unless they were following the bottom of the chat.
-    if (wasAtBottom) scrollToBottom();
-    else transcript.scrollTop += Math.max(0, transcript.scrollHeight - heightBefore);
+    // Keep an older reading position exact. Readers following the bottom only
+    // need one explicit pin when the background fill finishes.
+    if (!wasAtBottom) transcript.scrollTop += Math.max(0, transcript.scrollHeight - heightBefore);
+    else if (!pending.length) scrollToBottom();
 
     if (pending.length) setTimeout(paintNext, 0);
     else if (gaps.length) reportTranscriptGaps(view, gaps, total, drawn);
@@ -4442,6 +4485,8 @@ const RENDER_TAIL_MESSAGES = 24;
 const RENDER_CHUNK_MESSAGES = 30;
 /** Bumped by every repaint so a half-finished fill stops when a newer one starts. */
 let renderGeneration = 0;
+let replayToolSummaries = null;
+let lastComposerInputAt = -Infinity;
 
 /**
  * Move a chunk edge back to a user message, so a chunk never starts mid-turn.
@@ -5704,7 +5749,6 @@ async function ntfyRunCommand(tabId, message) {
   ntfyPending.set(tabId, { at: Date.now() });
   if (tabId === activeTabId) {
     input.value = text;
-    autoGrow();
     updateSendState();
     try {
       await submit();
@@ -6455,7 +6499,7 @@ async function closeTab(tabId) {
     // words must not reappear in the chat that replaces it.
     pendingImages = [];
     input.value = '';
-    autoGrow();
+    updateSendState();
     renderAttachments();
     if (res.activeTabId && views.has(res.activeTabId)) {
       // activeTabId is left pointing at the closed tab on purpose, so applyTabState
@@ -7062,16 +7106,16 @@ async function clearSession(tabId) {
       // words would still be on screen.
       pendingImages = [];
       input.value = '';
-      autoGrow();
+      updateSendState();
       renderAttachments();
       activeTabId = [...views.keys()][0] || null;
       renderActiveTab();
       renderSessions(cwd);
     }
-    autoGrow();
+    updateSendState();
     renderAttachments();
     input.value = '';
-    autoGrow();
+    updateSendState();
     showNotice(
       res?.warningKey
         ? t(res.warningKey, res.warningParams || null)
@@ -9193,7 +9237,7 @@ el('confirmDelete').addEventListener('click', async () => {
         // at it so applyTabState restores the next chat's own composer.
         pendingImages = [];
         input.value = '';
-        autoGrow();
+        updateSendState();
         renderAttachments();
         const next = res.activeTabId || [...views.keys()][0] || null;
         if (next) await activateTabDirect(next);
@@ -10144,12 +10188,6 @@ function refreshMessageAuthors() {
   }
 }
 
-function autoGrow() {
-  input.style.height = 'auto';
-  input.style.height = `${Math.min(input.scrollHeight, 220)}px`;
-  updateSendState();
-}
-
 /**
  * Slash commands shown when the composer starts with "/".
  * Add an entry here and the palette, filtering and keyboard selection work
@@ -10215,7 +10253,7 @@ const SLASH_COMMANDS = [
     th: 'แสดงรายการคำสั่งนี้',
     run: () => {
       input.value = '/';
-      autoGrow();
+      updateSendState();
       updateSlashMenu();
       input.focus();
     },
@@ -10229,7 +10267,7 @@ const SLASH_COMMANDS = [
     th: 'ค้นหารายชื่อทักษะที่ติดตั้งไว้',
     run: () => {
       input.value = '/skill ';
-      autoGrow();
+      updateSendState();
       updateSlashMenu();
       input.focus();
     },
@@ -10372,9 +10410,8 @@ function insertSkillCommand(name) {
   const rest = text.slice((glued || spaced || /^\S*/.exec(text))[0].length).trim();
   input.value = rest ? `/skill:${name} ${rest}` : `/skill:${name} `;
   hideSlashMenu();
-  autoGrow();
-  input.focus();
   updateSendState();
+  input.focus();
 }
 
 /**
@@ -10719,7 +10756,7 @@ function runSlashCommand(cmd) {
   if (!cmd || typeof cmd.run !== 'function') return;
   hideSlashMenu();
   input.value = '';
-  autoGrow();
+  updateSendState();
   cmd.run();
   if (!el('confirmOverlay')?.hidden) return;
   if (!el('settingsOverlay')?.hidden) return;
@@ -10738,7 +10775,8 @@ function findSlashCommand(text) {
 }
 
 input.addEventListener('input', () => {
-  autoGrow();
+  lastComposerInputAt = performance.now();
+  updateSendState();
   updateSlashMenu();
 });
 input.addEventListener('keydown', (e) => {
@@ -10817,7 +10855,7 @@ input.addEventListener('keydown', (e) => {
     const queuedCmd = text.startsWith('/') ? findSlashCommand(text) : null;
     if (queuedCmd && queuedCmd.name === '/compact') {
       input.value = '';
-      autoGrow();
+      updateSendState();
       compactConversation();
       updateSendState();
       return;
@@ -11202,7 +11240,7 @@ async function queueMessage(text, attachments) {
   view.queue.push(item);
 
   input.value = '';
-  autoGrow();
+  updateSendState();
   renderQueue();
   updateSendState();
 
@@ -11232,7 +11270,6 @@ async function queueMessage(text, attachments) {
       input.value = resolved || '';
       pendingImages = (attachments || []).slice();
       renderAttachments();
-      autoGrow();
       updateSendState();
       input.focus();
     }
@@ -11334,6 +11371,9 @@ async function drainQueue(view) {
 }
 
 async function sendQueued(view, item) {
+  // One stamp for both the bubble and the stored entry, so a repaint shows the
+  // same minute as the message that was live on screen.
+  const at = item.ts || (item.ts = Date.now());
   if (view.messages.length === 0) {
     view.label = item.text ? item.text.slice(0, 42) : 'Attachment';
   }
@@ -11341,7 +11381,7 @@ async function sendQueued(view, item) {
   // message is stored and replayed when the user switches to it.
   if (payloadTabIsActive(view)) {
     emptyState.hidden = true;
-    renderUserMessage(item.text, item.images);
+    renderUserMessage(item.text, item.images, { ts: at });
     scrollToBottom(true);
   }
   // Where this message belongs in the conversation, kept as an index on the entry
@@ -11354,6 +11394,7 @@ async function sendQueued(view, item) {
     kind: 'user',
     text: item.text,
     images: item.images,
+    ts: at,
     pending: true,
     pendingAt: view.messages.length,
   });
@@ -11727,7 +11768,6 @@ function cancelQueueEdit(view, item) {
   input.value = String(removed.draft ?? removed.text ?? '');
   pendingImages = (removed.images || []).slice();
   renderAttachments();
-  autoGrow();
   updateSendState();
   input.focus();
   showNotice(t('holdDropped'), 1800);
@@ -11964,7 +12004,7 @@ async function submit() {
   const named = pendingImages.length === 0 ? findSlashCommand(text) : null;
   if (named) {
     input.value = '';
-    autoGrow();
+    updateSendState();
     named.run();
     updateSendState();
     return;
@@ -11986,7 +12026,8 @@ async function submit() {
       view.messages.push(...view.liveMessages);
       view.liveMessages = [];
     }
-    const steerWrap = renderUserMessage(outgoing, pendingImages);
+    const steerAt = Date.now();
+    const steerWrap = renderUserMessage(outgoing, pendingImages, { ts: steerAt });
     const steerImages = pendingImages.slice();
     const steerSend = async () => {
       // The reply to this steer will arrive on the next turn. Remember that a
@@ -12011,6 +12052,7 @@ async function submit() {
       kind: 'user',
       text: outgoing,
       images: steerImages.slice(),
+      ts: steerAt,
       pending: true,
       pendingAt: view.messages.length,
       holdId: hold.id,
@@ -12018,7 +12060,7 @@ async function submit() {
     pendingImages = [];
     renderAttachments();
     input.value = '';
-    autoGrow();
+    updateSendState();
     hideFileMenu();
     updateSendState();
     return;
@@ -12030,7 +12072,8 @@ async function submit() {
     view.label = outgoing ? outgoing.slice(0, 42) : 'Image';
   }
 
-  const bubble = renderUserMessage(outgoing, pendingImages);
+  const sentAt = Date.now();
+  const bubble = renderUserMessage(outgoing, pendingImages, { ts: sentAt });
   // Where this copy belongs, recorded before the push: the same slot the queue
   // path keeps. Without it a copy the session could not be matched to was spliced
   // in at the end, i.e. under the answer it had started.
@@ -12038,6 +12081,7 @@ async function submit() {
     kind: 'user',
     text: outgoing,
     images: pendingImages.slice(),
+    ts: sentAt,
     pending: true,
     pendingAt: view.messages.length,
   };
@@ -12048,7 +12092,7 @@ async function submit() {
   renderAttachments();
 
   input.value = '';
-  autoGrow();
+  updateSendState();
   hideSlashMenu();
   view.liveAssistant = null;
   view.liveTools = null;
@@ -12155,7 +12199,6 @@ function offerUndoSend(view, wrap, entry, { text, images }) {
       input.value = text || '';
       pendingImages = (images || []).slice();
       renderAttachments();
-      autoGrow();
       updateSendState();
       input.focus();
     } else {
@@ -13580,7 +13623,14 @@ function applyToolResult(card, res, cwd) {
   } else {
     card.querySelector('.tool-body').textContent = res.text;
   }
-  appendImagePreviews(card, res.text, cwd || activeView()?.cwd);
+  const imageWorkspace = cwd || activeView()?.cwd;
+  if (card.classList.contains('collapsed')) {
+    // A large history may mention many images in tool outputs the reader
+    // hasn't opened. Leave those files on disk until the card is expanded.
+    card.__fpLoadPreviews = () => appendImagePreviews(card, res.text, imageWorkspace);
+  } else {
+    appendImagePreviews(card, res.text, imageWorkspace);
+  }
 
   const copy = card.querySelector('.tool-copy');
   if (copy) copy.hidden = !(card.querySelector('.tool-body')?.textContent || '').trim();
@@ -15099,7 +15149,7 @@ async function runShellCommand(raw) {
   const view = activeView();
   if (!command || !view) return;
   input.value = '';
-  autoGrow();
+  updateSendState();
   hideFileMenu();
   hideSlashMenu();
   updateSendState();
@@ -15200,9 +15250,8 @@ function applyFileMention(entry) {
     input.value = `${input.value.slice(0, at)}@${entry} `;
   }
   hideFileMenu();
-  autoGrow();
-  input.focus();
   updateSendState();
+  input.focus();
 }
 
 function updateFileMenu() {
@@ -15317,7 +15366,7 @@ function paletteActions() {
       run: () => {
         closePalette();
         input.value = `${t('useSkill')} ${skill.name}: `;
-        autoGrow();
+        updateSendState();
         input.focus();
       },
     });
@@ -15505,7 +15554,6 @@ function finishUndo(view, entryId, text) {
     // so that copy is stale; drop it or the bubble never disappears.
     dropStalePending(view, restored);
     input.value = restored;
-    autoGrow();
     updateSendState();
     input.focus();
   }
@@ -16050,7 +16098,7 @@ SLASH_COMMANDS.push(
     th: 'แทรกพาธไฟล์จากโฟลเดอร์งาน',
     run: () => {
       input.value = '@';
-      autoGrow();
+      updateSendState();
       updateFileMenu();
       input.focus();
     },

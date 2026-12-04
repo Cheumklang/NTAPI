@@ -205,7 +205,7 @@ check('a failed read leaves no broken thumbnail', /if \(res\?\.ok\) strip\.appen
 
 check(
   'a replayed message hands its paths and cwd to the bubble',
-  /renderUserMessage\(m\.text, \[\.\.\.\(m\.images \|\| \[\]\), \.\.\.fileChipsFor\(m\.filePaths\)\], \{ imagePaths: m\.imagePaths, cwd: view\.cwd \}\)/.test(app)
+  /renderUserMessage\(m\.text, \[\.\.\.\(m\.images \|\| \[\]\), \.\.\.fileChipsFor\(m\.filePaths\)\], \{ imagePaths: m\.imagePaths, cwd: view\.cwd, ts: m\.ts \}\)/.test(app)
 );
 
 /* ---------- 2b. an attached file comes back as a chip, not as the note ---------- */

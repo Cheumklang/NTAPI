@@ -25,7 +25,7 @@ const {
   checkUploadFiles,
 } = require('../src/browser-bridge');
 const { createClaims } = require('../src/browser-claims');
-const { browserToolSpecs } = require('../src/freepi-bridge');
+const { browserToolSpecs, browserResultContent } = require('../src/freepi-bridge');
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -194,6 +194,18 @@ check(
   'both languages name the per-tab release',
   (renderer.match(/browserReleaseTab:/g) || []).length === 2
 );
+
+/* -------------------------------- what a found tab looks like to the model */
+
+const found = browserResultContent(findSpec, {
+  tabs: [{ id: 5, title: 'Inbox', url: 'https://mail.example', claimed: false, owned: false }],
+});
+check('a found tab reaches the model by id', typeof found === 'string' && found.includes('[5] Inbox'));
+check('a tab already handed over says so', /\[handed over\]/.test(browserResultContent(findSpec, {
+  tabs: [{ id: 6, title: 'Chat', url: 'https://chat.example', claimed: true }],
+})));
+const noMatch = browserResultContent(findSpec, { tabs: [] });
+check('a search that matches nothing says so', /No tab matched/.test(noMatch));
 
 fs.rmSync(dir, { recursive: true, force: true });
 

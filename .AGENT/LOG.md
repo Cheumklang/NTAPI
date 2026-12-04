@@ -4899,3 +4899,49 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - ต่อสาย: provider-plan, freepi-bridge, main.js (key store tokenrouter.json + IPC), preload, provider-apis, key-health, provider-ui, index.html, app.js (i18n 17 คีย์), ไอคอน svg
 - เทสต์ใหม่ selftest-tokenrouter (28 เช็ค) · npm test 134/134 · check:sara ok · check:grid ผ่าน (ปรับ 13→18 ไทล์)
 - ค้าง: ไม่ commit · ไม่ bump
+
+## 2026-12-01 — TokenRouter: เพดานบริบท/เอาต์พุตตามของจริง
+- วัดกับเกตเวย์: prompt 400k และ 820k โทเคน → 200 · max_tokens > 65536 แบบไม่สตรีม → `non_streaming_token_limit` · 65536 ผ่าน
+- `src/tokenrouter.js`: `DEFAULT_CONTEXT_WINDOW = 1048576`, `DEFAULT_MAX_TOKENS = 65536` แทน 128000/16384 (เดิมเดา) ใช้ทั้งแถวสำรอง + discoveredModel + fallback
+- เหตุผล: pi ตั้ง `max_tokens = contextWindow - estimate - 4096` → เพดานเดิมทำให้แชทถูกบีบที่ ~100k
+- npm test 134/134 · check:sara ok · ค้าง: ไม่ commit, ไม่ bump, ต้องรีสตาร์ตแอป
+
+- 2026-12-03 · Ubuntu · แก้กล่องพิมพ์หน่วงในแชทยาวด้วย CSS field-sizing แทนการอ่าน scrollHeight ทุกครั้งที่พิมพ์ · วัดใน Electron 320.3 → 4.1 มิลลิวินาทีสำหรับเหตุการณ์พิมพ์จำลอง 100 ครั้ง · ยังไม่คอมมิตและยังอยู่ที่ 0.9.16
+- 2026-12-03 · ชุดทดสอบเต็มผ่าน 134/134 หลังเพิ่มเวลาเป็น 240 วินาที รอบนี้แยกคำสั่งอ่านโค้ดมากเกินจำเป็น ครั้งต่อไปรวมการค้นหาตัวรับเหตุการณ์พิมพ์ สไตล์ และเทสต์ที่เกี่ยวข้องในรอบเดียว
+
+- 2026-12-03 · Ubuntu · เก็บเทิร์นค้างและทำต่อหลังเปิดใหม่ รองรับ Pause และเลือกโมเดลใหม่หลังโควตาหมด · ชุดทดสอบผ่าน 134/134 หลังปรับเทสต์ที่ตรวจรูปแบบโค้ดเดิม · ยังไม่คอมมิตและยังอยู่ที่ 0.9.16
+- 2026-12-03 · รอบนี้แยกอ่านจุดเปิดแท็บและจุดกู้เทิร์นหลายรอบ ครั้งต่อไปรวมการค้นหาจุดเริ่มเทิร์น บันทึกแชท กู้แท็บ และเทสต์เข้าชุดเดียว
+
+- 2026-12-03 · Ubuntu · วัดกล่องพิมพ์กับแชทจริง แก้การเติมประวัติและเลื่อนอ่านรูปผลเครื่องมือจนกว่าจะกดขยาย · เวลาพิมพ์ช้าที่สุดช่วงเปิดแชท 393 → 65 มิลลิวินาที · เทสต์เต็มผ่าน 134/134
+- 2026-12-03 · แยกคำสั่งสำรวจและสร้างตัวทดสอบเกินจำเป็น ให้ตรวจชื่อโมดูลจริงและเลือกวัดการพิมพ์ผ่านระบบรับคีย์ของ Electron ตั้งแต่รอบแรก
+
+## 2026-12-03 — ตรวจคำตอบ "ใช้ Chrome ไม่ได้" ของ Nemotron (session 01a23a8b)
+- ไม่จริงทั้งหมด: Chrome เชื่อมต่อได้ (`browser_tabs` เห็น 5 แท็บ) และอ่านหน้าที่ผู้ใช้มอบให้ได้จริง
+- ที่พลาดในเซสชันนั้น: `browser_eval` → `NOT_CLAIMED` · `browser_claim` → `NO_TAB` เพราะ `pickClaimTarget` (src/browser-claims.js:267) กรองแท็บของ agent เอง/แท็บว่างออก เหลือศูนย์แท็บให้มอบ
+- ทางที่ถูกและไม่ต้องรอผู้ใช้ = `browser_open` (เปิดแท็บของ agent เองในกลุ่ม NTAPI) — พิสูจน์แล้วว่าใช้ได้
+- โมเดลไปตั้ง headless Chrome CDP เองแทน แล้วสรุปว่าระบบใช้ Chrome ไม่ได้ → คำอธิบายที่ทำให้ผู้ใช้เข้าใจผิด
+
+## 2026-12-03 — สรุปจริง: Nemotron ไม่ได้โกหก แต่มีบั๊กจริง 2 ตัวในแอป
+- ตรวจซ้ำสด ๆ: `browser_claim` → `NO_TAB` ทั้งที่ Chrome ต่ออยู่และ `browser_tabs` เห็น 5 แท็บ (tabs-real ok:true ใน browser-audit.log) ⇒ ปัญหาอยู่ที่การหาแท็บที่จะมอบ ไม่ใช่ Chrome พัง
+- `pickClaimTarget()` (src/browser-claims.js:267) ตัดแท็บ `agent`/`blank` ออกหมดจนเหลือ 0 — เมื่อแท็บของผู้ใช้ไปอยู่ใน tab group ของ agent ก็ตอบ NO_TAB ตลอดกาล
+- `browser_find_tab` (cmd `tabs-real`) ไม่มี case ใน `browserResultContent()` (src/freepi-bridge.js:4094) → ตอบ "Done" เสมอ ไม่ว่ามีแท็บหรือไม่
+- ทางมอบแท็บที่ใช้ได้จริง = ปุ่มใน popup "ใช้แท็บที่เปิดอยู่" (browser-extension/popup.js:58 → `claim-here`) หรือ `browser_open` (ไม่ต้องรอผู้ใช้)
+- ยังไม่ได้แก้โค้ด — รอผู้ใช้สั่ง
+
+## 2026-12-03 — แก้บั๊ก pickClaimTarget (NO_TAB) + find_tab ตอบ "Done"
+- `src/browser-claims.js`: pickClaimTarget มีทางถอย — ถ้าไม่มีแท็บที่ไม่ใช่ agent/blank ให้เลือกแท็บ active ที่ไม่ blank (แท็บใหม่ของผู้ใช้เข้ากลุ่ม agent เองได้)
+- `src/freepi-bridge.js`: browserResultContent เพิ่ม case `tabs-real` → คืน `- [id] title - url [handed over]/[agent tab]` หรือ "No tab matched"
+- เทสต์: selftest-browser-claims เปลี่ยน 2 ข้อ + selftest-browser-multitab เพิ่ม 3 เช็ค · npm test 134/134 · check:sara ok
+- ค้าง: ไม่ commit, ไม่ bump, ต้องรีสตาร์ตแอป
+
+## 2026-12-03 — เวลาของข้อความในแชท
+- `renderer/app.js`: `clockLabel()` (วันนี้ HH:mm · เก่ากว่า d MMM HH:mm) + `addMessage(kind, ts)` ใส่ `<time class="msg-time">` ในบรรทัดชื่อ
+- ส่ง ts ทุกจุด: ประวัติ = `m.ts`, สด = `Date.now()` ตอนวาด (เก็บ ts ใน view.messages ให้ repaint ตรงกัน)
+- `renderer/styles.css`: `.msg .role` เป็น flex + `.msg.user .role` จัดขวา + `.msg-time`
+- เทสต์: selftest-message-tokens +7 เช็ค (โหลด clockLabel มาลันจริง, เปลี่ยนภาษา), แก้ regex ใน selftest-image-viewer ที่จับ call signature เดิม
+- npm test 134/134 · check:sara ok · ค้าง: ไม่ commit, ไม่ bump, ยังไม่เห็นผลบนจอ
+
+## 2026-12-03 — เวลาข้อความ: ซ่อม CSS ที่ซ่อนบรรทัดชื่อผู้ใช้
+- พบว่า `.msg.user .role { display: none; }` (ธีมใหม่, commit 510ce8a, styles.css:7644) ซ่อนทั้ง "คุณ" และเวลา → ท้ายไฟล์เพิ่ม `.msg.user .role { display: flex; }` + `.msg-time` (tabular-nums, nowrap)
+- ทดสอบด้วยหน้าจำลอง: สร้าง DOM เหมือน `addMessage()` + โหลด `styles.css` จริง เปิดใน Chrome → เห็นจุดสี + "คุณ" + "14:32" ทั้งสองฝั่ง ไม่มีตัด/ทับ
+- npm test 134/134 · check:sara ok · ค้าง: ผู้ใช้ต้องรีโหลด/รีสตาร์ตแอป (หน้าต่าง NTAPI ถูกบังและยกขึ้นเองไม่ได้บน Wayland)

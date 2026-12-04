@@ -2603,6 +2603,90 @@ function announceIfUnreported(tabId, tab, knownFailure) {
  */
 const RECOVERED_TURN_CUSTOM_TYPE = 'ntapi.interrupted-turn';
 
+function continuationFile(sessionFile) {
+  return sessionFile && `${sessionFile}.pending-turn.json`;
+}
+
+function savePendingTurn(tab) {
+  const file = continuationFile(tab.handle.session.sessionFile);
+  if (!file || !tab.pendingContinuation) return;
+  try {
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(tab.pendingContinuation), { mode: 0o600 });
+    fs.renameSync(`${file}.tmp`, file);
+  } catch (err) {
+    console.warn('[continuation] Could not save pending turn:', err.message);
+  }
+}
+
+function clearPendingTurn(tab) {
+  clearTimeout(tab.continuationTimer);
+  tab.pendingContinuation = null;
+  const file = continuationFile(tab.handle.session.sessionFile);
+  if (file) removePendingTurnFile(file);
+}
+
+function removePendingTurnFile(file) {
+  try {
+    fs.rmSync(file, { force: true });
+  } catch (err) {
+    console.warn('[continuation] Could not remove pending turn:', err.message);
+  }
+}
+
+function missingContinuationPrompts(pending, session) {
+  const branch = session.sessionManager.getBranch();
+  const anchor = pending?.anchor ? branch.findIndex((entry) => entry.id === pending.anchor) : -1;
+  const stored = branch.slice(anchor + 1)
+    .filter((entry) => entry.type === 'message' && entry.message.role === 'user')
+    .map((entry) => searchKey(messageTextOf(entry.message)));
+  return (pending?.prompts || []).filter((prompt) => {
+    const index = stored.indexOf(searchKey(prompt));
+    if (index < 0) return true;
+    stored.splice(index, 1);
+    return false;
+  });
+}
+
+function restorePendingTurn(tabId, tab) {
+  const session = tab.handle.session;
+  const file = continuationFile(session.sessionFile);
+  if (!file || !fs.existsSync(file)) return;
+  try {
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (saved.version !== 1 || !Array.isArray(saved.prompts) ||
+        !saved.prompts.every((prompt) => typeof prompt === 'string') ||
+        !Number.isFinite(saved.startedAt)) return;
+    tab.pendingContinuation = saved;
+    // The SDK may have saved its final answer just before the process exited.
+    const last = session.sessionManager.getBranch().findLast((entry) => entry.type === 'message');
+    if (last?.message?.role === 'assistant' && last.message.stopReason === 'stop' &&
+        Date.parse(last.timestamp) >= saved.startedAt && last.id !== saved.anchor) {
+      if (!missingContinuationPrompts(saved, session).length) {
+        clearPendingTurn(tab);
+        return;
+      }
+    }
+    const model = session.model;
+    if (saved.model && (saved.model.provider !== model?.provider || saved.model.id !== model?.id)) return;
+    scheduleContinuation(tabId, tab);
+  } catch (err) {
+    console.warn('[continuation] Could not restore pending turn:', err.message);
+  }
+}
+
+function scheduleContinuation(tabId, tab) {
+  const pending = tab.pendingContinuation;
+  if (!pending) return;
+  const delay = Math.min(2_147_000_000, Math.max(500, (Number(pending.retryAt) || 0) - Date.now()));
+  const seq = tab.promptSeq;
+  clearTimeout(tab.continuationTimer);
+  tab.continuationTimer = setTimeout(() => {
+    if (tabs.get(tabId) !== tab || tab.pendingContinuation !== pending || tab.promptSeq !== seq ||
+        tab.busy || tab.paused || tab.handle.session.isStreaming) return;
+    void retryTurn(tabId, tab, true).catch((err) => reportTabError(tabId, err.message));
+  }, delay);
+}
+
 /** Plain text of a stored message, whatever shape its content has. */
 function messageTextOf(m) {
   const content = m?.content;
@@ -2652,6 +2736,7 @@ function scheduleTurnRecovery(tabId, tab, event) {
   // message is meant to be gone.
   if (event?.aborted && tab.userAbort && tab.userAbort.seq === (tab.promptSeq || 0)) return;
   setTimeout(() => {
+    if (tabs.get(tabId) !== tab || tab.turnDraft !== draft) return;
     recoverInterruptedTurn(tabId, tab).catch(() => {});
   }, 400);
 }
@@ -3217,9 +3302,31 @@ function subscribeTab(tabId) {
         if (!event.aborted || ownAbort) {
           announceIfUnreported(tabId, tab, failure);
         }
+        const lastMessage = settledMessages[settledMessages.length - 1];
+        const truncated = lastMessage?.role === 'assistant' && lastMessage.stopReason === 'length';
+        const completed = lastMessage?.role === 'assistant' && lastMessage.stopReason === 'stop';
+        const unfinished = Boolean(event.aborted || failure || !completed);
+        const pending = tab.pendingContinuation;
+        if (pending && !unfinished) clearPendingTurn(tab);
+        if (pending && unfinished && !tab.pendingLoopNudge && !tab.loopAborting) {
+          const text = failure?.text || '';
+          const throttle = isTransientThrottle({ text });
+          const overflow = /context.length|context.window|context.limit|input.{0,40}too (?:long|large)/i.test(text);
+          const transient = /network|fetch failed|connection|timed? ?out|socket hang up|temporar|overloaded|\b50[234]\b/i.test(text);
+          if ((pending.retries || 0) < 1 && (event.aborted && !ownAbort || truncated || throttle || transient || overflow)) {
+            pending.compactBeforeRetry = overflow;
+            pending.retries = (pending.retries || 0) + 1;
+            const wait = text.match(/(?:retry|try again) in\s+([\d.]+)\s*(ms|s|m)/i);
+            const unitMs = { ms: 1, s: 1000, m: 60_000 };
+            const delay = throttle ? Math.max(30_000, (Number(wait?.[1]) || 0) * (unitMs[wait?.[2].toLowerCase()] || 0) + 1000) : 650;
+            pending.retryAt = Date.now() + Math.min(delay, 2_147_000_000);
+            savePendingTurn(tab);
+            scheduleContinuation(tabId, tab);
+          }
+        }
         sendTab(tabId, 'agent:settled', {
           aborted: Boolean(event.aborted),
-          failed: Boolean(failure && failure.text),
+          failed: Boolean(failure?.text || truncated || (pending && unfinished && !event.aborted)),
         });
         scheduleTurnRecovery(tabId, tab, event);
         // The loop guard stopped this run and asked to carry on: the turn is
@@ -3250,6 +3357,12 @@ function subscribeTab(tabId) {
               tab.turnDraft.segmentDone = false;
             }
             tab.turnDraft.assistant += e.delta;
+            const now = Date.now();
+            if (tab.pendingContinuation && now - (tab.lastContinuationSave || 0) >= 1000) {
+              tab.lastContinuationSave = now;
+              tab.pendingContinuation.partial = tab.turnDraft.assistant.slice(-8000);
+              savePendingTurn(tab);
+            }
           }
           sendTab(tabId, 'agent:delta', { channel: 'text', delta: e.delta });
           // The answer loops too, not only the reasoning: the same sentence over
@@ -3266,6 +3379,10 @@ function subscribeTab(tabId) {
           if (!tab.loopAborting && tab.loopGuard.push(e.delta)) handleThinkingLoop(tabId, tab);
         } else if (e.type === 'text_end') {
           if (tab.turnDraft && !tab.turnDraft.done) tab.turnDraft.segmentDone = true;
+          if (tab.pendingContinuation && e.content) {
+            tab.pendingContinuation.partial = e.content.slice(-8000);
+            savePendingTurn(tab);
+          }
           sendTab(tabId, 'agent:textEnd', { text: e.content });
         }
         break;
@@ -3365,6 +3482,14 @@ function subscribeTab(tabId) {
 
       case 'message_end': {
         const m = event.message;
+        if (m?.role === 'user' && tab.pendingContinuation && !tab.continuationTabPersisted) {
+          // The SDK writes the user message after this event, creating the session file.
+          queueMicrotask(() => {
+            if (tabs.get(tabId) !== tab || !fs.existsSync(tab.handle.session.sessionFile)) return;
+            tab.continuationTabPersisted = true;
+            persistTabs();
+          });
+        }
         if (m?.role === 'assistant' && m.stopReason === 'error') {
           // A spent allowance is worth remembering even when the sentence pi ends
           // up reporting is not the one it started with: the abort below rewrites
@@ -3660,6 +3785,7 @@ async function attachTab(tabId, manager, cwd) {
     changes: [],
   });
   subscribeTab(tabId);
+  restorePendingTurn(tabId, tabs.get(tabId));
 
   // A resumed tab whose session has no name yet gets a readable one.
   if (!handle.session.sessionName) {
@@ -6489,6 +6615,7 @@ ipcMain.handle('session:delete', async (_e, { cwd, sessionPath } = {}) => {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
   }
+  removePendingTurnFile(continuationFile(target));
   sessionListCache.clear();
 
   persistTabs();
@@ -6583,6 +6710,7 @@ ipcMain.handle('session:clear', async (_e, tabId) => {
   const cwd = tab.cwd;
   const file = tab.handle.session.sessionFile;
   const attachments = file ? attachmentPathsForSession(file, cwd) : [];
+  clearPendingTurn(tab);
 
   // Read what the old chat was before the handle goes away. `sessionName` is
   // only set when the user named it; a derived name would come back anyway from
@@ -6757,7 +6885,21 @@ ipcMain.handle('prompt:send', async (_e, { tabId, text, images, mode: passedMode
   // A second prompt while the agent is running must say how to queue itself:
   // 'steer' joins this turn, 'followUp' waits for the run to finish. Idle
   // prompts carry no option at all.
-  const options = promptOptionsFor(Boolean(tab.handle.session.isStreaming), passedMode);
+  const streaming = Boolean(tab.handle.session.isStreaming);
+  const options = promptOptionsFor(streaming, passedMode);
+  if (!streaming || !tab.pendingContinuation) {
+    tab.pendingContinuation = {
+      version: 1,
+      startedAt: Date.now(),
+      anchor: tab.handle.session.sessionManager.getLeafId(),
+      prompts: [],
+      model: tab.handle.session.model
+        ? { provider: tab.handle.session.model.provider, id: tab.handle.session.model.id }
+        : null,
+    };
+  }
+  tab.pendingContinuation.prompts.push(promptText);
+  savePendingTurn(tab);
   // Mark busy the moment the prompt is accepted, not when the agent's
   // `agent_start` event lands. Between those two there is a window where the
   // renderer already says "working" but this process still reports idle; the
@@ -6780,14 +6922,22 @@ ipcMain.handle('prompt:send', async (_e, { tabId, text, images, mode: passedMode
   // A context with no room left answers nothing (see ensureAnswerRoom). A steer
   // joins a turn that is already running, so it never compacts: that would abort
   // the run it is joining.
-  if (!tab.handle.session.isStreaming) await ensureAnswerRoom(tabFor(tabId).tabId, tab);
+  const seq = tab.promptSeq;
+  const id = tabIdForTab(tab);
+  if (!tab.handle.session.isStreaming) await ensureAnswerRoom(id, tab);
+  if (tabs.get(id) !== tab || !tab.pendingContinuation || tab.promptSeq !== seq) {
+    return { ok: false, reason: 'cancelled' };
+  }
 
   const run = tab.handle.session.prompt(promptText, options);
 
   run.catch((err) => {
-    reportTabError(tabFor(tabId).tabId, err instanceof Error ? err.message : String(err));
+    if (tab.promptSeq !== seq || !tab.pendingContinuation) return;
+    if (tabs.get(id) !== tab) return;
+    reportTabError(id, err instanceof Error ? err.message : String(err));
     tab.busy = false;
-    sendTab(tabFor(tabId).tabId, 'agent:busy', { busy: false });
+    sendTab(id, 'agent:busy', { busy: false });
+    sendTab(id, 'agent:settled', { aborted: false, failed: true });
   });
 
   return { ok: true, mode: options?.streamingBehavior || null };
@@ -6799,6 +6949,10 @@ ipcMain.handle('prompt:send', async (_e, { tabId, text, images, mode: passedMode
 ipcMain.handle('prompt:pause', async (_e, tabId) => {
   const { tabId: id, tab } = tabFor(tabId);
   tab.paused = true;
+  if (tab.pendingContinuation && tab.turnDraft?.assistant) {
+    tab.pendingContinuation.partial = tab.turnDraft.assistant.slice(-8000);
+    savePendingTurn(tab);
+  }
   tab.handle.pause();
   sendTab(id, 'agent:paused', { paused: true });
   return { ok: true, paused: true };
@@ -6808,6 +6962,7 @@ ipcMain.handle('prompt:resume', async (_e, tabId) => {
   const { tabId: id, tab } = tabFor(tabId);
   tab.paused = false;
   tab.handle.resume();
+  scheduleContinuation(id, tab);
   sendTab(id, 'agent:paused', { paused: false });
   return { ok: true, paused: false };
 });
@@ -6839,6 +6994,8 @@ async function abortTabTurn(tabId) {
   // the turn to another model behind their back.
   tab.limitFailure = null;
   // Nothing is put back either: a stop is meant to end the turn where it is.
+  clearPendingTurn(tab);
+  tab.pendingLoopNudge = false;
   tab.turnDraft = null;
   // Remembered so the abort-shaped failure this stop produces is not reported as
   // "the provider went quiet". Keyed by prompt number: a later turn's failure is
@@ -6862,6 +7019,13 @@ ipcMain.handle('model:set', async (_e, { tabId, provider, id }) => {
   const { tabId: tid, tab } = tabFor(tabId);
   const m = await tab.handle.setModel(provider, id);
   sendTab(tid, 'model:changed', { model: m });
+  if (tab.pendingContinuation && !tab.busy && !tab.handle.session.isStreaming) {
+    tab.pendingContinuation.model = { provider: m.provider, id: m.id };
+    tab.pendingContinuation.retryAt = null;
+    tab.pendingContinuation.retries = 0;
+    savePendingTurn(tab);
+    scheduleContinuation(tid, tab);
+  }
 
   // Switching providers swaps the chrome: ads only exist under FreePi.
   const freePi = tabIsFreePi(tab);
@@ -6903,6 +7067,10 @@ ipcMain.handle('prompt:takeBack', async (_e, tabId) => {
   tab.limitFailure = null;
   // And the message must not come back as a recovered turn: the point of
   // take-back is that the words are the user's again.
+  clearPendingTurn(tab);
+  tab.pendingLoopNudge = false;
+  tab.paused = false;
+  tab.handle.resume();
   tab.turnDraft = null;
   tab.userAbort = { seq: tab.promptSeq || 0, at: Date.now() };
   sendTab(id, 'agent:busy', { busy: false });
@@ -6951,10 +7119,28 @@ const RETRY_TURN_CUSTOM_TYPE = 'ntapi.retry-turn';
 
 ipcMain.handle('prompt:retry', async (_e, tabId) => {
   const { tabId: id, tab } = tabFor(tabId);
+  return retryTurn(id, tab);
+});
+
+async function retryTurn(id, tab, automatic = false) {
   const session = tab?.handle?.session;
   if (!session) return { ok: false, reason: 'no-session' };
-  if (session.isStreaming) return { ok: false, reason: 'busy' };
+  if (session.isStreaming || tab.busy || tab.paused) return { ok: false, reason: 'busy' };
   if (typeof session.sendCustomMessage !== 'function') return { ok: false, reason: 'unsupported' };
+
+  const pending = tab.pendingContinuation;
+  if (automatic && !pending) return { ok: false, reason: 'no-pending-turn' };
+  if (!pending) {
+    tab.pendingContinuation = {
+      version: 1,
+      startedAt: Date.now(),
+      anchor: session.sessionManager.getLeafId(),
+      prompts: [],
+      model: session.model ? { provider: session.model.provider, id: session.model.id } : null,
+    };
+    savePendingTurn(tab);
+  }
+  const checkpoint = tab.pendingContinuation;
 
   // A retry is a new attempt at this turn, so the limit written down for the
   // failed one is forgotten: it must not be reported again as this attempt's
@@ -6979,12 +7165,30 @@ ipcMain.handle('prompt:retry', async (_e, tabId) => {
 
   // Retrying a turn that spent its whole budget thinking must not re-send the
   // same doomed request: make room first, so the retry has an answer to give.
-  await ensureAnswerRoom(id, tab);
+  if (pending?.compactBeforeRetry) {
+    pending.compactBeforeRetry = false;
+    savePendingTurn(tab);
+    await session.compact().catch(() => {});
+  } else {
+    await ensureAnswerRoom(id, tab);
+  }
 
-  const text =
-    'The previous turn stopped before it finished. ' +
-    'Retry that request now from the beginning, using the conversation above as the task. ' +
-    'Do not ask the user to repeat anything, and do not start a different task.';
+  if (tabs.get(id) !== tab || tab.pendingContinuation !== checkpoint || !tab.busy) {
+    return { ok: false, reason: 'cancelled' };
+  }
+  if (tab.paused) {
+    tab.busy = false;
+    sendTab(id, 'agent:busy', { busy: false });
+    return { ok: false, reason: 'paused' };
+  }
+  const missing = missingContinuationPrompts(pending, session);
+  const text = [
+    'The previous turn was interrupted. Continue the same task from the last confirmed progress in this conversation.',
+    'Check existing tool results and workspace state before acting. If an action was in flight, verify its outcome before repeating it. Do not repeat completed actions or ask the user to restate the task.',
+    missing.length ? `The saved user request was:\n${missing.join('\n\n')}` : '',
+    pending?.partial && !session.messages.some((m) => m.role === 'assistant' && messageTextOf(m).includes(pending.partial))
+      ? `The last saved partial reply was:\n${pending.partial}` : '',
+  ].filter(Boolean).join('\n\n');
 
   try {
     await session.sendCustomMessage(
@@ -6996,12 +7200,16 @@ ipcMain.handle('prompt:retry', async (_e, tabId) => {
       { triggerTurn: true }
     );
   } catch (err) {
-    tab.busy = false;
-    sendTab(id, 'agent:busy', { busy: false });
+    if (tabs.get(id) === tab && tab.pendingContinuation) {
+      tab.busy = false;
+      sendTab(id, 'agent:busy', { busy: false });
+      sendTab(id, 'agent:settled', { aborted: false, failed: true });
+      if (automatic) reportTabError(id, err instanceof Error ? err.message : String(err));
+    }
     return { ok: false, reason: err instanceof Error ? err.message : String(err) };
   }
   return { ok: true };
-});
+}
 
 /** Tokens/context for the meter. Cheap: no network, reads the session in memory. */
 ipcMain.handle('session:stats', async (_e, tabId) => {
@@ -7032,7 +7240,10 @@ ipcMain.handle('session:compact', async (_e, { tabId, instructions } = {}) => {
     ok: false,
     reason: err instanceof Error ? err.message : String(err),
   }));
-  if (res.ok) afterHistoryChange(tid);
+  if (res.ok) {
+    afterHistoryChange(tid, { keepContinuation: true });
+    scheduleContinuation(tid, tab);
+  }
   return res;
 });
 
@@ -7114,11 +7325,12 @@ function ownWindowHandle() {
 }
 
 /** The message list changed underneath the renderer (undo/redo/compact). */
-function afterHistoryChange(tabId) {
+function afterHistoryChange(tabId, { keepContinuation = false } = {}) {
   const tab = tabs.get(tabId);
   if (!tab) return;
+  if (!keepContinuation) clearPendingTurn(tab);
   sendTab(tabId, 'agent:history', { state: tabState(tabId) });
-  sendTab(tabId, 'agent:settled', { aborted: false });
+  sendTab(tabId, 'agent:settled', { aborted: false, failed: Boolean(tab.pendingContinuation) });
 }
 
 /** `!command` — runs in the workspace and joins the session, like the CLI. */
@@ -8085,7 +8297,7 @@ setInterval(() => {
     sendTab(tabId, 'agent:busy', { busy: false });
     // `healed` keeps the window from announcing a finish that has already been
     // shown; what it must do is release the queue.
-    sendTab(tabId, 'agent:settled', { aborted: false, healed: true });
+    sendTab(tabId, 'agent:settled', { aborted: false, healed: true, failed: Boolean(tab.pendingContinuation) });
   }
 }, 4000).unref?.();
 

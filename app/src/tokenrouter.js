@@ -21,6 +21,16 @@ const REQUEST_TIMEOUT_MS = 8000;
 const MAX_ROWS = 60;
 
 /**
+ * Both ceilings come from the gateway, not from a model card: `/models`
+ * publishes no context size. Probed 2026-12-01 — an 820k-token prompt answers
+ * 200, and output above 65536 is refused unless the request streams
+ * (`non_streaming_token_limit`), so 65536 is the size every call shape can use.
+ * The old 128k/16k made pi compact a long job about eight times too early.
+ */
+const DEFAULT_CONTEXT_WINDOW = 1048576;
+const DEFAULT_MAX_TOKENS = 65536;
+
+/**
  * The free routes TokenRouter documents, so an offline start still shows the
  * provider. Anything else the key can call is discovered at runtime.
  */
@@ -28,8 +38,8 @@ const TOKENROUTER_MODEL_CANDIDATES = [
   {
     id: 'deepseek/deepseek-v4.1-flash-1017-free',
     name: 'DeepSeek V4.1 Flash 1017 (Free)',
-    contextWindow: 128000,
-    maxTokens: 16384,
+    contextWindow: DEFAULT_CONTEXT_WINDOW,
+    maxTokens: DEFAULT_MAX_TOKENS,
     vision: false,
     plan: 'free',
     planNote: '',
@@ -37,8 +47,8 @@ const TOKENROUTER_MODEL_CANDIDATES = [
   {
     id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
     name: 'Nemotron 3 Nano Omni 30B (Free)',
-    contextWindow: 128000,
-    maxTokens: 16384,
+    contextWindow: DEFAULT_CONTEXT_WINDOW,
+    maxTokens: DEFAULT_MAX_TOKENS,
     vision: false,
     plan: 'free',
     planNote: '',
@@ -58,8 +68,8 @@ function discoveredModel(listed) {
   return {
     id,
     name: id,
-    contextWindow: 128000,
-    maxTokens: 16384,
+    contextWindow: DEFAULT_CONTEXT_WINDOW,
+    maxTokens: DEFAULT_MAX_TOKENS,
     // `tags: "Text"` on every route seen so far; a picture is only sent when
     // the catalog says the route reads one.
     vision: /image|vision|multimodal/i.test(tags),
@@ -84,8 +94,8 @@ function tokenrouterProviderConfig({ apiKey, models }) {
       compat: { supportsDeveloperRole: false },
       input: m.vision ? ['text', 'image'] : ['text'],
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: m.contextWindow || 128000,
-      maxTokens: m.maxTokens || 16384,
+      contextWindow: m.contextWindow || DEFAULT_CONTEXT_WINDOW,
+      maxTokens: m.maxTokens || DEFAULT_MAX_TOKENS,
     })),
   };
 }
@@ -184,6 +194,8 @@ module.exports = {
   TOKENROUTER_BASE_URL,
   TOKENROUTER_MODEL_CANDIDATES,
   MAX_ROWS,
+  DEFAULT_CONTEXT_WINDOW,
+  DEFAULT_MAX_TOKENS,
   isFreeId,
   tokenrouterProviderConfig,
   tokenrouterModelEntries,

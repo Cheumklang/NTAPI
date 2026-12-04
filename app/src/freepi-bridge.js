@@ -4105,6 +4105,17 @@ function browserResultContent(spec, result, imagesDir, canSeeImages) {
     const list = (result.tabs || []).map((t) => `- [${t.id}] ${t.title} - ${t.url}`).join('\n');
     return list || 'No tabs are open in the NTAPI browser window.';
   }
+  if (spec.cmd === 'tabs-real') {
+    // Without this branch the rows fell through to the "title - url" default,
+    // both empty on a tab list, so browser_find_tab answered "Done" whether it
+    // had found the tab or not (2026-12-03).
+    const rows = (result.tabs || []).map(
+      (t) =>
+        `- [${t.id}] ${t.title || '(untitled)'} - ${t.url || ''}` +
+        `${t.claimed ? ' [handed over]' : ''}${t.owned ? ' [agent tab]' : ''}`
+    );
+    return rows.length ? rows.join('\n') : 'No tab matched. Try browser_tabs to see what is open.';
+  }
   if (spec.cmd === 'read') {
     return `${result.title || ''}\n${result.url || ''}
 

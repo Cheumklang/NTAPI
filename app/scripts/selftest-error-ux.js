@@ -257,7 +257,7 @@ check(
 );
 check(
   'an idle session is required, so two turns never overlap',
-  /if \(session\.isStreaming\) return \{ ok: false, reason: 'busy' \}/.test(retryHandler)
+  /if \(session\.isStreaming \|\| tab\.busy \|\| tab\.paused\) return \{ ok: false, reason: 'busy' \}/.test(retryHandler)
 );
 check(
   'the window can reach it',

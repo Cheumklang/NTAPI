@@ -92,5 +92,48 @@ check('the settle path calls it', /paintSettledTokens\(view\);\n\s*\}\n\s*if \(s
 check('only the turn that just settled is read', /paintTokens\(bots\[bots\.length - 1\], turn\)/.test(app));
 check('the row has its own style', /\.msg-tokens \{/.test(css));
 
+/* ---------- when it was said ---------- */
+
+// The clock beside the name. Both bubbles carry it: the question shows when it
+// went out, the answer when it came in (2026-12-03).
+const clockBody = (() => {
+  const start = app.indexOf('function clockLabel(');
+  if (start === -1) return '';
+  let depth = 0;
+  const open = app.indexOf('{', start);
+  for (let i = open; i < app.length; i += 1) {
+    if (app[i] === '{') depth += 1;
+    else if (app[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return app.slice(open, i + 1);
+    }
+  }
+  return '';
+})();
+
+// The language is a module-level `let` in the renderer, so it goes in as the
+// argument the real function reads.
+const clockFn = clockBody
+  ? (ts, lang = 'en') =>
+      // eslint-disable-next-line no-new-func
+      new Function('lang', `return (function clockLabel(ts) ${clockBody})`)(lang)(ts)
+  : null;
+
+check('the clock exists', typeof clockFn === 'function');
+if (typeof clockFn === 'function') {
+  const today = clockFn(Date.now(), 'en');
+  check('today shows a time and no date', /\d/.test(today) && today.includes(':') && !/[A-Za-z]{3}/.test(today), today);
+  const older = clockFn(new Date(2025, 4, 9, 8, 5).getTime(), 'en');
+  check('an older message carries its date', /May|9/.test(older) && older.includes(':'), older);
+  const thai = clockFn(new Date(2025, 4, 9, 8, 5).getTime(), 'th');
+  check('the date follows the window language', /[ก-๙]/.test(thai), thai);
+}
+
+check('the stamp is an element of its own', /time\.className = 'msg-time'/.test(app));
+check('a replayed question keeps its stored time', /renderUserMessage\(m\.text, .*ts: m\.ts/.test(app));
+check('a replayed answer keeps its stored time', /addMessage\('assistant', m\.ts\)/.test(app));
+check('the stamp sits beside the name, not inside the text', /role\.appendChild\(time\)/.test(app));
+check('the stamp has its own style', /\.msg-time \{/.test(css));
+
 console.log(failures === 0 ? '\nAll message-token checks passed.' : `\n${failures} message-token check(s) failed.`);
 process.exitCode = failures === 0 ? 0 : 1;
