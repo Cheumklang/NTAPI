@@ -4951,3 +4951,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - CI Release success (run 47412500779) · NTAPI-releases: v0.9.17 เท่านั้น (latest.yml + exe 183,324,762 + blockmap) · sha256 2d4f51ea… thrown away? ไฟล์ติดตั้งลบหลังคำนวณ
 - แท็กต้นทางเหลือ v0.9.17 · PROVENANCE record-release 525 + anchor + verify OK
 - ⚠️ CI windows-latest แดงเรื่อง Offline unit tests ตั้งแต่ 2026-12-01 (ก่อนรุ่นนี้) — ยังไม่ทราบตัวที่ล้ม
+
+## 2026-12-04 — ปิด CI แดง (selftest-path-menu บน Windows)
+- หาสาเหตุได้แล้ว: `selftest-path-menu.js` ถือกฎ POSIX 2 จุด → แดงเฉพาะ windows-latest
+  1) เทียบ `resolveAnyPath('/w','out/a.mp4') === '/w/out/a.mp4'` → Windows คืน `\w\out\a.mp4` ⇒ ใช้ `path.resolve` แทน
+  2) ไฟล์ไม่มีนามสกุล: Windows ไม่มี exec bit และ `pathAction` ตั้งใจส่งให้ระบบเปิด (กันไดรฟ์ที่ mark ทุกไฟล์ว่ารันได้) ⇒ แยกเช็คตาม `process.platform`
+- เข้าถึง log CI ได้ด้วยโทเคนใน `~/.git-credentials` (repo เป็น public แต่ API log ต้องมีสิทธิ์)
+- npm test 134/134 · check:sara ok

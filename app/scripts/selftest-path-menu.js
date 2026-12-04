@@ -80,7 +80,9 @@ const pathAction = new Function(
 )(resolveAnyPath, fs, path, shell, openWithSystem, RUNNABLE_EXT, process);
 
 check('~ is the home folder', resolveAnyPath('/w', '~/Videos') === path.join(os.homedir(), 'Videos'));
-check('a relative path is read from the chat folder', resolveAnyPath('/w', 'out/a.mp4') === '/w/out/a.mp4');
+// Resolved with the platform's own joiner: on Windows the answer is `\w\out\a.mp4`,
+// and asserting a POSIX string made this check red on the CI runner (2026-12-04).
+check('a relative path is read from the chat folder', resolveAnyPath('/w', 'out/a.mp4') === path.resolve('/w', 'out/a.mp4'));
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'path-menu-'));
@@ -104,7 +106,14 @@ check('a relative path is read from the chat folder', resolveAnyPath('/w', 'out/
   r = await pathAction('/w', script, 'open');
   check('a script is shown, not run', r.revealed === true && calls.at(-1)[0] === 'reveal');
   r = await pathAction('/w', bare, 'open');
-  check('a bare runnable file is shown, not run', r.revealed === true && calls.at(-1)[0] === 'reveal');
+  // Windows has no exec bit — it marks every file runnable — so `pathAction`
+  // hands a bare file to the system there instead of revealing it (see the
+  // RUNNABLE_EXT note in main.js). The platform rule, not a regression.
+  if (process.platform === 'win32') {
+    check('a bare file on Windows is handed to the system', calls.at(-1)[0] === 'open' && !r.revealed);
+  } else {
+    check('a bare runnable file is shown, not run', r.revealed === true && calls.at(-1)[0] === 'reveal');
+  }
   r = await pathAction('/w', path.join(tmp, 'gone.mp4'), 'open');
   check('a path that is gone says so', !r.ok && r.error === 'missing');
   r = await pathAction(tmp, 'Videos/สายที่ไม่มีชื่อ/final.mp4', 'stat');
