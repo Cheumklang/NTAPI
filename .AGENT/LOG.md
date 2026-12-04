@@ -4945,3 +4945,9 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - พบว่า `.msg.user .role { display: none; }` (ธีมใหม่, commit 510ce8a, styles.css:7644) ซ่อนทั้ง "คุณ" และเวลา → ท้ายไฟล์เพิ่ม `.msg.user .role { display: flex; }` + `.msg-time` (tabular-nums, nowrap)
 - ทดสอบด้วยหน้าจำลอง: สร้าง DOM เหมือน `addMessage()` + โหลด `styles.css` จริง เปิดใน Chrome → เห็นจุดสี + "คุณ" + "14:32" ทั้งสองฝั่ง ไม่มีตัด/ทับ
 - npm test 134/134 · check:sara ok · ค้าง: ผู้ใช้ต้องรีโหลด/รีสตาร์ตแอป (หน้าต่าง NTAPI ถูกบังและยกขึ้นเองไม่ได้บน Wayland)
+
+## 2026-12-04 — ปล่อย 0.9.17
+- bump 0.9.16 → 0.9.17 (app/package.json + lock) · commit 7025b0c · tag v0.9.17 · push HEAD + tag
+- CI Release success (run 47412500779) · NTAPI-releases: v0.9.17 เท่านั้น (latest.yml + exe 183,324,762 + blockmap) · sha256 2d4f51ea… thrown away? ไฟล์ติดตั้งลบหลังคำนวณ
+- แท็กต้นทางเหลือ v0.9.17 · PROVENANCE record-release 525 + anchor + verify OK
+- ⚠️ CI windows-latest แดงเรื่อง Offline unit tests ตั้งแต่ 2026-12-01 (ก่อนรุ่นนี้) — ยังไม่ทราบตัวที่ล้ม

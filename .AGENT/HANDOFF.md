@@ -1,6 +1,12 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
-> **2026-12-03 (Ubuntu) — เวลาของทุกข้อความในแชท (ยังไม่คอมมิต)**
+> **2026-12-04 (Ubuntu) — ปล่อยรุ่น 0.9.17 ขึ้นเว็บแล้ว**
+> tag `v0.9.17` · commit `7025b0c` (+`1f19cdc` PROVENANCE) · CI Release **success** · `latest.yml` บน NTAPI-releases ชี้ 0.9.17 (ขนาด 183,324,762 bytes)
+> เนื้อรุ่น: เวลาส่ง/ตอบของทุกข้อความ + ชื่อ "คุณ" กลับมาแสดง · มอบแท็บให้ agent ได้จริง (แก้ NO_TAB + find_tab ตอบว่าง) · พิมพ์ในช่องข้อความลื่นขึ้น + กล่องสูงตามเนื้อหา · TokenRouter บริบท 1M / ตอบได้ 64k
+> เหลือรุ่นเดียว: NTAPI-releases มีรีลีส `v0.9.17` ตัวเดียว + แท็กในรีโปต้นทางเหลือ `v0.9.17` ตัวเดียว · PROVENANCE: release record 525 + anchor แล้ว (`verify` OK)
+> ⚠️ **CI (windows-latest) แดงตั้งแต่ 2026-12-01 — ไม่ใช่เพราะรุ่นนี้:** `Offline unit tests` failure ทั้ง `bb15a88, 7cd169f, dda08de, 83ebc34` และ `1f19cdc` · เทสต์ผ่าน 134/134 บน Ubuntu ⇒ น่าจะเป็นเทสต์ที่ไวต่อ Windows/เวลา · ยังหาตัวที่ล้มไม่ได้ (อ่าน log ไม่ได้: repo ส่วนตัว, ไม่มี gh CLI/token) · วิธีหา: รัน `cd app && node scripts/run-unit-tests.js` บนเครื่อง Windows (Z:\home\nt\NT-ALL\NTAPI)
+
+> **2026-12-03 (Ubuntu) — เวลาของทุกข้อความในแชท (คอมมิตแล้วใน v0.9.17)**
 > ผู้ใช้ขอ: ข้อความที่ผู้ใช้ส่งขึ้น “กี่โมง วันไหน” และคำตอบ AI ก็ขึ้นเวลา · เรื่องโทเคนที่ใช้ไป “เอาไว้ก่อน” (มีบรรทัดโทเคนอยู่แล้ว ไม่แตะ)
 > ทำ: `app/src/renderer/app.js` เพิ่ม `clockLabel()` (วันนี้ = `14:32` · เก่ากว่า = `3 ธ.ค. 14:32`) และ `addMessage(kind, ts)` สร้าง `<time class="msg-time">` ต่อท้ายบรรทัดชื่อผู้ส่ง · ทุกจุดที่วาดข้อความส่ง `ts` จริง: ประวัติใช้ `m.ts` จากเซสชัน, ข้อความสดใช้ `Date.now()` ตอนวาด (เก็บ `ts` ลง `view.messages` ด้วย)
 > รอบ 2 (ผู้ใช้บอก "ไม่มี แล้วก็คำว่าคุณ หายไป"): ต้นเหตุคือ `.msg.user .role { display: none; }` ของธีมใหม่ (styles.css:7644, commit 510ce8a) ซ่อนทั้ง "คุณ" และเวลา → ท้าย `styles.css` เพิ่ม `.msg.user .role { display: flex; }` + `.msg-time { tabular-nums, nowrap }` ให้ชนะ
