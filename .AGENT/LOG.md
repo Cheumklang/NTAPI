@@ -4968,3 +4968,12 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - ผู้ใช้ย้ำ: GAME2 ไม่เกี่ยวกับ NTAPI — เขียนลง HANDOFF ห้ามไปแตะ `/home/nt/Desktop/GAME2` แล้วลบบรรทัดงาน GAME2 ออกจากรายการค้าง
 - ตรวจบนหน้าต่าง NTAPI ที่รันอยู่ (screenshot ทั้งจอ + ครอปซูม): ผู้ใช้ขึ้น `● คุณ 03:55` / `03:56` · AI ขึ้น `● TokenRouter | โมเดล: DeepSeek V4.1 Flash 1017 (Free) 03:55` ⇒ เวลาทำงานจริงทั้งสองฝั่ง
 - ไม่ต้องแก้โค้ดเพิ่ม — งานนี้คือการยืนยันผลของ 0.9.17
+
+## 2026-12-05 — free-pi ขึ้น HTTP 503 misconfigured (วินิจฉัย)
+- อาการ: แอปขึ้น "กำลังลองใหม่ (2/3): service temporarily unavailable; try again (HTTP 503 · misconfigured)" ตอนใช้โมเดล free-pi
+- ตรวจสด: `GET /health` → 200 ok · `GET /client-version` (ไม่ใช้ token) → 200 (min 0.6.28) ⇒ บริการยังอยู่
+- แต่ **ทุก endpoint ที่ต้องยืนยันตัวตน** คืน 503 `{"code":"misconfigured","type":"free_pi_error"}` — `/me`, `/me/stats`, `/v1/chat/completions` (ทดสอบด้วย JWT ใน `~/.free-pi/agent/credentials.json`)
+- JWT ยังไม่หมดอายุ (exp 2027-02-23, sub d0295684…) ⇒ ฝั่ง free-pi ปฏิเสธ/จัดการบัญชีผิด ไม่ใช่โค้ด NTAPI และไม่ใช่ "โมเดลเสีย"
+- ทางฟื้นตัวเองที่โค้ดมี (`resolveAuth` → guest) ใช้ไม่ได้แล้ว: `POST /auth/guest` → 403 `guest_unavailable` ("Sign in with GitHub") ⇒ แอปวนลองเฉย ๆ แล้วรายงาน 503
+- ทางแก้ของผู้ใช้: ตั้งค่า → เข้าสู่ระบบ… (login GitHub ใหม่) หรือเปลี่ยนไปผู้ให้บริการอื่น (TokenRouter free / NVIDIA)
+- ยังไม่แก้โค้ด — รอผู้ใช้เลือกว่าจะให้ปรับข้อความ error หรือไม่ (ข้อความ "misconfigured" หลอกว่าเป็นปัญหาการตั้งค่าเรา)
