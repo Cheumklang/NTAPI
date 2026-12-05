@@ -1,5 +1,13 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **🔍 2026-12-05 (Ubuntu · pi) — ทำไมรายการ model ของ free-pi ไม่อัปเดต (ยังไม่ปล่อยรุ่น)**
+> **ไม่ใช่บั๊ก cache ของ NTAPI:** free-pi เลิกเผยแพร่รายการโมเดลแล้ว — `GET https://api.freepi.ai/client-version` (คีย์จริงของผู้ใช้) ตอนนี้คืน `model: "DeepSeek V4 Flash"` และ `models: []` (0 รายการ) · `/models`, `/v1/models`, `/catalog` = 404 · ส่ง header `x-freepi-features` ก็ไม่ช่วย · `/me` ตอนนี้ 503 `misconfigured` (ปัญหาฝั่งบริการ)
+> **สิ่งที่แก้จริง 2 ข้อ (แก้ที่ `src/freepi-bridge.js`):**
+> 1. `catalogModelsFor(models, catalogName)`: เดิมใช้ `catalog.model` เป็น **id** ⇒ จะลงทะเบียน id เป็น `"DeepSeek V4 Flash"` (ชื่อ ไม่ใช่ id) ตอนนี้คง id เดิม `deepseek/deepseek-v4-flash` ไว้ แล้วใช้สตริงนั้นเป็น **ชื่อที่โชว์** เท่านั้น
+> 2. `refreshCatalogs()`: ล้าง `catalogByJwt` ด้วย — เดิมปุ่มรีเฟรชไม่ล้าง cache รายโทเคนของ free-pi (10 นาที) กดรีเฟรชแล้วจึงเห็นรายการเก่า
+> **เทสต์:** `selftest-model-filter` +5 เช็ค (โหลดฟังก์ชันจริงมาเรียก) · `npm test` 134/134 · `check:sara` ok
+> **ค้าง:** ยังไม่ commit · ยังไม่ bump/ปล่อย · **ต้องปิด-เปิดแอป** ถึงเห็นผล · ถ้าผู้ใช้คาดหวัง model อื่นจาก free-pi ต้องรอ provider เปิดรายการกลับมาก่อน
+
 > **📦 สถานะล่าสุด 2026-12-04 (Ubuntu · pi) — คอมมิตครบ, รุ่น 0.9.17 ปล่อยแล้ว, CI เขียว**
 > `git status` สะอาด · head `3617e4d` · แท็ก `v0.9.17` · CI `success` (run `47415711838`) · npm test 134/134 · check:sara ok · provenance verify OK 528
 >

@@ -4977,3 +4977,9 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - ทางฟื้นตัวเองที่โค้ดมี (`resolveAuth` → guest) ใช้ไม่ได้แล้ว: `POST /auth/guest` → 403 `guest_unavailable` ("Sign in with GitHub") ⇒ แอปวนลองเฉย ๆ แล้วรายงาน 503
 - ทางแก้ของผู้ใช้: ตั้งค่า → เข้าสู่ระบบ… (login GitHub ใหม่) หรือเปลี่ยนไปผู้ให้บริการอื่น (TokenRouter free / NVIDIA)
 - ยังไม่แก้โค้ด — รอผู้ใช้เลือกว่าจะให้ปรับข้อความ error หรือไม่ (ข้อความ "misconfigured" หลอกว่าเป็นปัญหาการตั้งค่าเรา)
+
+## 2026-12-05 — free-pi ไม่มีรายการโมเดลให้อัปเดตแล้ว + แก้ id/ชื่อ และ cache รีเฟรช
+- ตรวจกับคีย์จริง: `/client-version` คืน `model: "DeepSeek V4 Flash"`, `models: []` (0) · `/models`, `/v1/models`, `/catalog` 404 · header `x-freepi-features` ไม่ช่วย · `/me` 503 misconfigured
+- `src/freepi-bridge.js`: `catalogModelsFor()` คง id `deepseek/deepseek-v4-flash` และใช้สตริงจาก catalog เป็นชื่อโชว์ (เดิมใช้เป็น id → จะส่งชื่อไปเป็น model id)
+- `refreshCatalogs()` ล้าง `catalogByJwt` (cache รายโทเคน 10 นาทีของ free-pi) — ปุ่มรีเฟรชจึงมีผลจริง
+- selftest-model-filter +5 เช็ค · npm test 134/134 · check:sara ok · ค้าง: ไม่ commit, ไม่ bump, ต้องรีสตาร์ตแอป

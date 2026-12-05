@@ -238,11 +238,20 @@ function splitCatalogModels(models) {
     defense: list.filter((m) => m.section === 'defense'),
   };
 }
-function catalogModelsFor(models, fallbackId) {
+/**
+ * The picker's rows for free-pi.
+ *
+ * When the catalog publishes no `models` array there is exactly one route to
+ * offer. Its id is ours (`MODEL_ID`, the one this app has been talking to), and
+ * the catalog's `model` string is a display name — `"DeepSeek V4 Flash"` — so it
+ * may name the row but it must never be sent as the id (free-pi dropped the
+ * multi-model catalog in 2026-12: `/client-version` returns 0 models).
+ */
+function catalogModelsFor(models, catalogName) {
   const main = splitCatalogModels(models || []).main;
   if (main.length > 0) return main;
-  const id = fallbackId || MODEL_ID;
-  return [{ id, name: id }];
+  const name = typeof catalogName === 'string' && catalogName.trim() ? catalogName.trim() : MODEL_ID;
+  return [{ id: MODEL_ID, name }];
 }
 function defenseModelsFor(models) {
   return splitCatalogModels(models || []).defense;
@@ -3160,6 +3169,9 @@ const providerApiExtension = providerApiAccess.length
    */
   async function refreshCatalogs() {
     catalogCache.clear();
+    // free-pi keeps its own per-token memory of the catalog, so a manual refresh
+    // used to leave it holding the list from ten minutes ago (2026-12-05).
+    catalogByJwt.clear();
     const steps = [
       ['coarena', activeCoarenaKey, () => applyCoarenaKey(activeCoarenaKey)],
       ['nvidia', activeNvidiaKey, () => applyNvidiaKey(activeNvidiaKey)],

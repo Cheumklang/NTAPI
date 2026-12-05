@@ -99,6 +99,56 @@ check(
 const bridge = fs.readFileSync(path.join(__dirname, '..', 'src', 'freepi-bridge.js'), 'utf8');
 check('the FreePi catalog is tagged', /tagPlans\(catalogModelsFor\(/.test(bridge));
 check('the defense catalog is tagged', /tagPlans\(defenseModelsFor\(/.test(bridge));
+
+// free-pi stopped publishing a model list (2026-12: `/client-version` returns 0
+// models and only a display name), so the one row it offers must keep a real id
+// and take the catalog's name — never send "DeepSeek V4 Flash" as a model id.
+const freePiRow = (() => {
+  const grab = (name) => {
+    const start = bridge.indexOf(`function ${name}(`);
+    if (start === -1) return '';
+    let depth = 0;
+    const open = bridge.indexOf('{', start);
+    for (let i = open; i < bridge.length; i += 1) {
+      if (bridge[i] === '{') depth += 1;
+      else if (bridge[i] === '}') {
+        depth -= 1;
+        if (depth === 0) return { sig: bridge.slice(start, open), body: bridge.slice(open, i + 1) };
+      }
+    }
+    return '';
+  };
+  const split = grab('splitCatalogModels');
+  const pick = grab('catalogModelsFor');
+  const id = (bridge.match(/const MODEL_ID = '([^']+)'/) || [])[1];
+  if (!split || !pick || !id) return null;
+  // eslint-disable-next-line no-new-func
+  const splitModels = new Function(`${split.sig}${split.body}; return splitCatalogModels;`)();
+  // eslint-disable-next-line no-new-func
+  const pickModels = new Function(
+    'MODEL_ID',
+    'splitCatalogModels',
+    `${pick.sig}${pick.body}; return catalogModelsFor;`
+  )(id, splitModels);
+  return { id, withName: pickModels(undefined, 'DeepSeek V4 Flash'), without: pickModels(undefined, undefined) };
+})();
+check('free-pi offers one row when the catalog has no list', Boolean(freePiRow));
+check(
+  'that row keeps the id this app talks to',
+  freePiRow && freePiRow.withName[0].id === 'deepseek/deepseek-v4-flash',
+  JSON.stringify(freePiRow && freePiRow.withName)
+);
+check(
+  'and shows the name the catalog publishes',
+  freePiRow && freePiRow.withName[0].name === 'DeepSeek V4 Flash',
+  JSON.stringify(freePiRow && freePiRow.withName)
+);
+check(
+  'with no name at all the row falls back to the id',
+  freePiRow && freePiRow.without[0].name === 'deepseek/deepseek-v4-flash',
+  JSON.stringify(freePiRow && freePiRow.without)
+);
+check('a manual refresh also drops the free-pi catalog memory', /catalogByJwt\.clear\(\);/.test(bridge));
 // Coarena's catalog prices every route at zero, so `retagModels` re-applies the
 // free-tier list a 402 taught us before the rows are labelled.
 check(
