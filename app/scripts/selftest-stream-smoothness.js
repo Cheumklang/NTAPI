@@ -64,7 +64,7 @@ const msgEnd = main.slice(main.indexOf("case 'message_end'"), main.indexOf("case
 check('message_end no longer reports the error straight away', !/reportTabError\(/.test(msgEnd));
 const settle = main.slice(main.indexOf("case 'agent_settled'"), main.indexOf("case 'message_update'"));
 check('the settle reports the failure before it says settled',
-  settle.indexOf('announceIfUnreported(') > 0 && settle.indexOf('announceIfUnreported(') < settle.indexOf("'agent:settled'"));
+  settle.indexOf('announceIfUnreported(') > 0 && settle.indexOf('announceIfUnreported(') < settle.indexOf('settleTab('));
 
 // 3. no full repaint at the end of a turn for the tab on screen
 check('applyTabState has a soft path', /options\.soft && state\.tabId === activeTabId/.test(app));

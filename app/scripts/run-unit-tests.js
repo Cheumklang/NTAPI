@@ -153,6 +153,7 @@ const TESTS = [
   'selftest-system-info.js',
   'selftest-data-root.js',
   'selftest-update-channel.js',
+  'selftest-unread-badge.js',
 ];
 
 const scriptsDir = __dirname;

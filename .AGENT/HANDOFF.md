@@ -1,5 +1,14 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **🔔 2026-12-05 (Ubuntu · pi) — ตัวเลขแจ้งเตือน session ที่ทำงานเสร็จ (ยังไม่ปล่อยรุ่น)**
+> ผู้ใช้ขอ: งานเสร็จแต่ละ session ให้ขึ้นตัวเลขที่ Taskbar/Dock · 3 session เสร็จ 2 → ขึ้น 2 · เปิดอ่าน 1 → เหลือ 1
+> **นับต่อ session ไม่ใช่ต่อเทิร์น:** `const unreadTabs = new Set()` ใน `src/main.js` อยู่ใต้ `let activeTabId` · `settleTab(tabId, info)` เป็นประตูเดียวของการจบเทิร์น (เดิม `sendTab('<id>', 'agent:settled', …)` 5 จุด — รวมเป็นฟังก์ชันเดียวแล้ว) แล้วเรียก `markUnread()`
+> **ไม่นับ:** `info.healed` (แอปซ่อม busy เอง), `info.silent` (repaint หลัง undo/compact/compact) และ session ที่เปิดอยู่หน้าจอขณะหน้าต่าง focused
+> **อ่านแล้วลด 1:** `markRead(tabId)` ที่ `tab:open` / `tab:resumeRecent` / `tab:activate` / ปิดแท็บ 3 ทาง / `win.on('focus')`
+> **วาดเลข:** `paintUnread()` → `app.setBadgeCount(n)` + `win.setTitle('(n) NTAPI')` · **บน GNOME ไม่มี API badge บน dock** — เลขจะเห็นที่ชื่อหน้าต่าง (taskbar/Alt-Tab/top bar) · ส่วน macOS dock กับ Unity ได้เลขจริง · ยังไม่ทำ overlay icon ของ Windows (ต้องสร้าง PNG ตัวเลข)
+> **เทสต์ใหม่:** `scripts/selftest-unread-badge.js` (22 เช็ค — โหลดฟังก์ชันจริงจาก main.js มาขับด้วย win/app ปลอม) + ลงทะเบียนใน `run-unit-tests.js` · แก้เทสต์เดิม 3 ไฟล์ที่จับ `sendTab('agent:settled')` แบบเก่า (`stream-smoothness`, `busy-state`, `recovered-turn`) · `npm test` **135/135** · `check:sara` ok
+> **ค้าง:** ยังไม่ commit · ไม่ bump/ปล่อย · **ต้องปิด-เปิดแอป** ถึงเห็นผล · ยังไม่เห็นเลขจริงบนจอ (ต้องมี session เบื้องหลังทำงานเสร็จหลังรีสตาร์ต)
+
 > **🔍 2026-12-05 (Ubuntu · pi) — ทำไมรายการ model ของ free-pi ไม่อัปเดต (ยังไม่ปล่อยรุ่น)**
 > **ไม่ใช่บั๊ก cache ของ NTAPI:** free-pi เลิกเผยแพร่รายการโมเดลแล้ว — `GET https://api.freepi.ai/client-version` (คีย์จริงของผู้ใช้) ตอนนี้คืน `model: "DeepSeek V4 Flash"` และ `models: []` (0 รายการ) · `/models`, `/v1/models`, `/catalog` = 404 · ส่ง header `x-freepi-features` ก็ไม่ช่วย · `/me` ตอนนี้ 503 `misconfigured` (ปัญหาฝั่งบริการ)
 > **สิ่งที่แก้จริง 2 ข้อ (แก้ที่ `src/freepi-bridge.js`):**

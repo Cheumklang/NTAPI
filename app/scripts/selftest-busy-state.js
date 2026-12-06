@@ -104,7 +104,7 @@ check('a stuck pill is reconciled with the main process', () => {
 
 check('main heals a busy flag on an idle session', () => {
   assert.ok(/session\.isIdle/.test(main), 'the session is never asked whether it is idle');
-  assert.ok(/agent:settled', \{ aborted: false, healed: true, failed: Boolean\(tab\.pendingContinuation\) \}/.test(main), 'a healed tab never settles');
+  assert.ok(/settleTab\(tabId, \{ aborted: false, healed: true, failed: Boolean\(tab\.pendingContinuation\) \}\)/.test(main), 'a healed tab never settles');
 });
 
 check('the heal needs two readings before it acts', () => {

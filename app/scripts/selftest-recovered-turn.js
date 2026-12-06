@@ -477,6 +477,8 @@ async function recoveryTurn(draft) {
       reportTabError: () => {},
       ensureAnswerRoom: async () => {},
       sendTab: () => {},
+      // ทุก การจบเทิร์นตอนนี้เข้าทาง settleTab (main เปิดป้ายประกาศ unread) ดังนั้นต้องมีให้ sandbox.
+      settleTab: () => {},
       announceIfUnreported: () => {},
       scheduleTurnRecovery: () => {},
       ...require('../src/model-fallback'),

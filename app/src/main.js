@@ -1688,6 +1688,49 @@ const tabs = new Map();
 let tabSeq = 0;
 let activeTabId = null;
 
+/* ---------------------------- unread sessions ----------------------------
+ * How many sessions finished a turn while the user was not looking at them.
+ *
+ * A dock badge is the only place that can say "three answers arrived and you
+ * have read none" without a notification per turn. The number counts sessions,
+ * not turns: one that finished four times still counts once, and opening it
+ * takes that one away. The macOS dock and the Unity launcher read it through
+ * `app.setBadgeCount`; every other desktop ignores that call, so the window
+ * title carries the number as well (2026-12-05).
+ */
+const unreadTabs = new Set();
+
+function paintUnread() {
+  const count = unreadTabs.size;
+  try {
+    app.setBadgeCount(count);
+  } catch {}
+  if (win && !win.isDestroyed()) win.setTitle(count ? `(${count}) NTAPI` : 'NTAPI');
+}
+
+/** A turn finished: count it unless the user is watching that very session. */
+function markUnread(tabId, info = {}) {
+  // `healed` is the app repairing its own busy flag, `silent` is a repaint after
+  // undo/redo/compact: neither is work that arrived. A finish for the session on
+  // screen, with the window in front, is already being read.
+  if (!tabId || info.healed || info.silent) return;
+  if (tabId === activeTabId && win && !win.isDestroyed() && win.isFocused()) return;
+  const before = unreadTabs.size;
+  unreadTabs.add(tabId);
+  if (unreadTabs.size !== before) paintUnread();
+}
+
+/** The user opened that session, or it went away: one digit less. */
+function markRead(tabId) {
+  if (tabId && unreadTabs.delete(tabId)) paintUnread();
+}
+
+/** Every "turn is over" goes through here, so no finish forgets the badge. */
+function settleTab(tabId, info) {
+  sendTab(tabId, 'agent:settled', info);
+  markUnread(tabId, info);
+}
+
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
@@ -3324,7 +3367,7 @@ function subscribeTab(tabId) {
             scheduleContinuation(tabId, tab);
           }
         }
-        sendTab(tabId, 'agent:settled', {
+        settleTab(tabId, {
           aborted: Boolean(event.aborted),
           failed: Boolean(failure?.text || truncated || (pending && unfinished && !event.aborted)),
         });
@@ -4391,6 +4434,9 @@ function createWindow() {
   const pushWinState = () => win?.webContents.send('win:state', winState());
   win.on('maximize', pushWinState);
   win.on('unmaximize', pushWinState);
+  // Looking at the window means looking at the session it shows, which is the
+  // moment that one stops counting as unread.
+  win.on('focus', () => markRead(activeTabId));
   win.on('enter-full-screen', pushWinState);
   win.on('leave-full-screen', pushWinState);
 
@@ -6400,6 +6446,7 @@ ipcMain.handle('tab:open', async (_e, opts = {}) => {
   const state = await attachTab(tabId, manager, cwd);
   bootTrace(`tab:open attachTab done in ${Date.now() - openStarted}ms`);
   activeTabId = tabId;
+  markRead(tabId);
   persistTabs();
   ntfyFollowActive();
   return { tabId, state };
@@ -6414,6 +6461,7 @@ ipcMain.handle('tab:resumeRecent', async (_e, cwd) => {
     : sdk.SessionManager.create(target, sessionDirFor(target));
   const state = await attachTab(tabId, manager, target);
   activeTabId = tabId;
+  markRead(tabId);
   persistTabs();
   ntfyFollowActive();
   return { tabId, state };
@@ -6423,6 +6471,7 @@ ipcMain.handle('tab:activate', async (_e, tabId) => {
   const tab = tabs.get(tabId);
   if (!tab) throw new Error('unknown tab');
   activeTabId = tabId;
+  markRead(tabId);
   ntfyFollowActive();
   if (!tabIsFreePi(tab)) {
     // Coarena has no ads; clearing the slot also clears whatever the previous
@@ -6459,6 +6508,7 @@ ipcMain.handle('tab:close', async (_e, tabId) => {
     tabs.delete(tabId);
   }
   if (activeTabId === tabId) activeTabId = tabs.keys().next().value || null;
+  markRead(tabId);
   persistTabs();
   ntfyFollowActive();
   return { activeTabId };
@@ -6605,6 +6655,7 @@ ipcMain.handle('session:delete', async (_e, { cwd, sessionPath } = {}) => {
       try { tab.handle.dispose(); } catch {}
       tabs.delete(tabId);
       if (activeTabId === tabId) activeTabId = tabs.keys().next().value || null;
+      markRead(tabId);
     }
   }
 
@@ -6728,6 +6779,7 @@ ipcMain.handle('session:clear', async (_e, tabId) => {
   } catch {}
   tabs.delete(tabId);
   if (activeTabId === tabId) activeTabId = tabs.keys().next().value || null;
+  markRead(tabId);
 
   let warning = null;
   let warningKey = null;
@@ -6937,7 +6989,7 @@ ipcMain.handle('prompt:send', async (_e, { tabId, text, images, mode: passedMode
     reportTabError(id, err instanceof Error ? err.message : String(err));
     tab.busy = false;
     sendTab(id, 'agent:busy', { busy: false });
-    sendTab(id, 'agent:settled', { aborted: false, failed: true });
+    settleTab(id, { aborted: false, failed: true });
   });
 
   return { ok: true, mode: options?.streamingBehavior || null };
@@ -7203,7 +7255,7 @@ async function retryTurn(id, tab, automatic = false) {
     if (tabs.get(id) === tab && tab.pendingContinuation) {
       tab.busy = false;
       sendTab(id, 'agent:busy', { busy: false });
-      sendTab(id, 'agent:settled', { aborted: false, failed: true });
+      settleTab(id, { aborted: false, failed: true });
       if (automatic) reportTabError(id, err instanceof Error ? err.message : String(err));
     }
     return { ok: false, reason: err instanceof Error ? err.message : String(err) };
@@ -7330,7 +7382,7 @@ function afterHistoryChange(tabId, { keepContinuation = false } = {}) {
   if (!tab) return;
   if (!keepContinuation) clearPendingTurn(tab);
   sendTab(tabId, 'agent:history', { state: tabState(tabId) });
-  sendTab(tabId, 'agent:settled', { aborted: false, failed: Boolean(tab.pendingContinuation) });
+  settleTab(tabId, { aborted: false, silent: true, failed: Boolean(tab.pendingContinuation) });
 }
 
 /** `!command` — runs in the workspace and joins the session, like the CLI. */
@@ -8297,7 +8349,7 @@ setInterval(() => {
     sendTab(tabId, 'agent:busy', { busy: false });
     // `healed` keeps the window from announcing a finish that has already been
     // shown; what it must do is release the queue.
-    sendTab(tabId, 'agent:settled', { aborted: false, healed: true, failed: Boolean(tab.pendingContinuation) });
+    settleTab(tabId, { aborted: false, healed: true, failed: Boolean(tab.pendingContinuation) });
   }
 }, 4000).unref?.();
 

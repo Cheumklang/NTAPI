@@ -4983,3 +4983,11 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - `src/freepi-bridge.js`: `catalogModelsFor()` คง id `deepseek/deepseek-v4-flash` และใช้สตริงจาก catalog เป็นชื่อโชว์ (เดิมใช้เป็น id → จะส่งชื่อไปเป็น model id)
 - `refreshCatalogs()` ล้าง `catalogByJwt` (cache รายโทเคน 10 นาทีของ free-pi) — ปุ่มรีเฟรชจึงมีผลจริง
 - selftest-model-filter +5 เช็ค · npm test 134/134 · check:sara ok · ค้าง: ไม่ commit, ไม่ bump, ต้องรีสตาร์ตแอป
+
+## 2026-12-05 — ตัวเลขแจ้งเตือน session ที่ทำงานเสร็จ (taskbar/title)
+- `src/main.js`: `unreadTabs` (Set) + `paintUnread()` (`app.setBadgeCount` + `win.setTitle('(n) NTAPI')`) + `markUnread()` / `markRead()` + `settleTab()` เป็นประตูเดียวของการจบเทิร์น
+- นับต่อ session: เทิร์นซ้ำใน session เดิมไม่เพิ่มเลข · ไม่นับ `healed` / `silent` (undo-redo repaint) / session ที่กำลังเปิดดูอยู่
+- อ่านแล้วลด 1: tab:open, tab:resumeRecent, tab:activate, ปิดแท็บ 3 ทาง, win.on('focus')
+- GNOME ไม่มี badge บน dock → เลขเห็นที่ชื่อหน้าต่าง · macOS/Unity ได้เลขบน dock
+- เทสต์ใหม่ selftest-unread-badge (22 เช็ค) + แก้ assertion เดิม 3 ไฟล์ · npm test 135/135 · check:sara ok
+- ค้าง: ไม่ commit, ไม่ bump, ต้องรีสตาร์ตแอป
