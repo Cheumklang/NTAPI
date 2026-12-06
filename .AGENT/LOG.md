@@ -4991,3 +4991,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - GNOME ไม่มี badge บน dock → เลขเห็นที่ชื่อหน้าต่าง · macOS/Unity ได้เลขบน dock
 - เทสต์ใหม่ selftest-unread-badge (22 เช็ค) + แก้ assertion เดิม 3 ไฟล์ · npm test 135/135 · check:sara ok
 - ค้าง: ไม่ commit, ไม่ bump, ต้องรีสตาร์ตแอป
+
+## 2026-12-06 — auto-compaction เปิดค่าเริ่มต้น + สวิตช์ + เส้น 20% + draft ข้ามการปิดโปรแกรม
+- `src/main.js`: `readCompactionPrefs()` เปิดเป็นค่าเริ่มต้น (ปิดเฉพาะ `enabled:false`) · `prefs:set` รับ `compaction.enabled` boolean · `ANSWER_ROOM_SHARE=0.2` + `answerRoomFloor()` แทน 2048 ตายตัว · `sessionUsage()` แยกออกมา
+- draft: `draftsByFile` (คีย์ = path ของ session file) + IPC `tab:draft` + `tabState().draft` + `prompt:send` → `dropDraft()` + คีย์ `\u0000new-chat` สำหรับแชทที่ยังไม่มีไฟล์
+- renderer: `#autoCompact` ใน Settings → Advanced + i18n 2 ภาษา + `saveDraftSoon()` (debounce 600ms) + `loadComposer()` ใช้ `view.draft`
+- เทสต์: selftest-compaction เขียนใหม่, selftest-composer-draft ใหม่ · npm test 136/136 · check:sara ok · check:grid ok
+- ตรวจสวิตช์ด้วยฮาร์เนสจริงใน Chrome (34×18px) · ยังไม่ได้เห็นบนแอปจริง (รีสตาร์ตจะตัด session นี้) · vision 403

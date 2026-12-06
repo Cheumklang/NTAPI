@@ -64,11 +64,13 @@ if (readPrefsBody) {
       prefs
     )();
   const untouched = withPrefs({});
-  check('an untouched install is off, not on', untouched.enabled === false, JSON.stringify(untouched));
+  // The policy flipped on 2026-12-06 at the user's request: a long job should
+  // pause, summarise and carry on rather than die at the ceiling.
+  check('an untouched install is on', untouched.enabled === true, JSON.stringify(untouched));
   check('and carries no token numbers of its own', !('reserveTokens' in untouched) && !('keepRecentTokens' in untouched));
-  check('a garbage marker is not a switch', withPrefs({ compaction: 'on' }).enabled === false);
-  check('only a real boolean true switches it on', withPrefs({ compaction: { enabled: true } }).enabled === true);
-  check('a truthy string does not', withPrefs({ compaction: { enabled: 'yes' } }).enabled === false);
+  check('a garbage marker is not a switch', withPrefs({ compaction: 'off' }).enabled === true);
+  check('only a real boolean false switches it off', withPrefs({ compaction: { enabled: false } }).enabled === false);
+  check('a falsy string does not', withPrefs({ compaction: { enabled: 'no' } }).enabled === true);
   const kept = withPrefs({ compaction: { enabled: true, reserveTokens: 8000, keepRecentTokens: -5, junk: 1 } });
   check('valid token numbers survive', kept.reserveTokens === 8000 && kept.enabled === true);
   check('a negative count is refused', !('keepRecentTokens' in kept));
@@ -88,7 +90,7 @@ check(
   )
 );
 
-/* 3. Nothing in the window can turn it back on. */
+/* 3. The window may switch it, and only through the validated prefs path. */
 check('there is no Settings channel for it', !main.includes('settings:compaction'));
 check(
   'the window cannot call it',
@@ -98,19 +100,25 @@ check(
   'the session exposes no live switch either',
   !/setCompaction\(enabled\)/.test(bridge) && !/compactionSettings\(\)/.test(bridge)
 );
-check('Settings:get no longer reports it', !/compaction: \{\s*prefs: readCompactionPrefs/.test(main));
-
-/* 4. The controls are gone, with their strings. */
-for (const id of ['setCompactEnabled', 'setCompactKeep', 'setCompactReserve', 'compactHint']) {
-  check(`the panel has no #${id}`, !html.includes(`id="${id}"`));
-}
-for (const key of ['compactTitle', 'compactEnabled', 'compactKeepLabel', 'compactReserveLabel', 'compactNewTabs']) {
-  check(`no leftover ${key}`, !html.includes(`data-i18n="${key}"`) && !renderer.includes(`${key}:`));
-}
 check(
-  'no paint or save code is left behind',
-  !renderer.includes('paintCompaction') && !renderer.includes('compactionData') && !renderer.includes('refreshCompaction')
+  'the switch writes through prefs:set, as a boolean',
+  /if \(typeof patch\.compaction\.enabled === 'boolean'\)/.test(main)
 );
+check(
+  'and the window asks for exactly that',
+  /api\.setPrefs\(\{ compaction: \{ enabled: autoCompactOn \} \}\)/.test(renderer)
+);
+
+/* 4. One switch, in Settings → Advanced, with words in both languages. */
+check('the panel has the switch', html.includes('id="autoCompact"') && html.includes('data-i18n="autoCompactLabel"'));
+check('its hint says what it does', html.includes('data-i18n="autoCompactHint"'));
+check(
+  'both languages name it',
+  (renderer.match(/autoCompactLabel:/g) || []).length === 2 && (renderer.match(/autoCompactHint:/g) || []).length === 2
+);
+check('the window paints it from prefs', /autoCompactOn = !\(boot\.prefs\?\.compaction\?\.enabled === false\)/.test(renderer));
+check('and ticking it saves through prefs', /el\('autoCompact'\)\?\.addEventListener\('change'/.test(renderer));
+check('no half-built second switch is left behind', !renderer.includes('paintCompaction') || !html.includes('id="setCompactEnabled"'));
 
 /* 5. Compacting by hand is untouched — that is the way anybody gets one now. */
 check('the /compact command is still there', /name: '\/compact'/.test(renderer));
@@ -129,10 +137,19 @@ check('both budgets are named, so a reader sees whose numbers they are', Boolean
 
 if (roomBody && safetyFromSource) {
   const CONTEXT_SAFETY_TOKENS = Number(safetyFromSource[1]);
+  // The reader of pi's own numbers is shared by both budgets, so it goes in too.
+  const sessionUsageImpl = (tab) => {
+    try {
+      return tab?.handle?.session?.getContextUsage?.() ?? null;
+    } catch {
+      return null;
+    }
+  };
   const roomFor = new Function(
     'CONTEXT_SAFETY_TOKENS',
+    'sessionUsage',
     `return (${roomBody.replace('function answerRoomTokens', 'function')});`
-  )(CONTEXT_SAFETY_TOKENS);
+  )(CONTEXT_SAFETY_TOKENS, sessionUsageImpl);
   const tabWith = (usage) => ({ handle: { session: { getContextUsage: () => usage } } });
 
   check(
@@ -157,18 +174,36 @@ if (roomBody && safetyFromSource) {
 if (ensureBody && minFromSource) {
   const MIN_ANSWER_ROOM_TOKENS = Number(minFromSource[1]);
   check('the floor leaves a thinking pass room to answer', MIN_ANSWER_ROOM_TOKENS >= 1024);
+
+  /* The line moved on 2026-12-06: a fifth of the window, not the last 2k. */
+  const floorBody = bodyOf(main, 'answerRoomFloor');
+  const shareFromSource = /const ANSWER_ROOM_SHARE = ([\d.]+);/.exec(main);
+  check('the threshold is a share of the window', Boolean(floorBody) && Boolean(shareFromSource));
+  if (floorBody && shareFromSource) {
+    const floorFor = new Function(
+      'MIN_ANSWER_ROOM_TOKENS',
+      'ANSWER_ROOM_SHARE',
+      'sessionUsage',
+      `return (${floorBody.replace('function answerRoomFloor', 'function')});`
+    )(MIN_ANSWER_ROOM_TOKENS, Number(shareFromSource[1]), (tab) => tab?.usage || null);
+    check('a fifth of a 200k window', floorFor({ usage: { contextWindow: 200000 } }) === 40000);
+    check('a tiny window keeps the hard floor', floorFor({ usage: { contextWindow: 6000 } }) === MIN_ANSWER_ROOM_TOKENS);
+    check('no window at all keeps the hard floor', floorFor({}) === MIN_ANSWER_ROOM_TOKENS);
+  }
+
   const makeEnsure = (room, opts = {}) => {
     const notices = [];
     let compactions = 0;
+    const floor = opts.floor === undefined ? MIN_ANSWER_ROOM_TOKENS : opts.floor;
     const fn = new Function(
       'answerRoomTokens',
       'sendTab',
-      'MIN_ANSWER_ROOM_TOKENS',
+      'answerRoomFloor',
       `return (${ensureBody.replace('function ensureAnswerRoom', 'async function')});`
     )(
       () => room,
       (_id, _channel, payload) => notices.push(payload),
-      MIN_ANSWER_ROOM_TOKENS
+      () => floor
     );
     const tab = {
       handle: {
@@ -179,8 +214,11 @@ if (ensureBody && minFromSource) {
   };
 
   (async () => {
-    const plenty = makeEnsure(32768);
+    const plenty = makeEnsure(32768, { floor: 20000 });
     check('room to spare sends the turn as it is', (await plenty.run()) === false && plenty.compactions() === 0 && plenty.notices.length === 0);
+
+    const belowShare = makeEnsure(20000, { floor: 40000 });
+    check('a fifth of the window left still compacts first', (await belowShare.run()) === true && belowShare.compactions() === 1);
 
     const tight = makeEnsure(MIN_ANSWER_ROOM_TOKENS - 1);
     check('no room compacts first', (await tight.run()) === true && tight.compactions() === 1);
@@ -208,7 +246,7 @@ if (ensureBody && minFromSource) {
       console.log(`\n${failures} failure(s)`);
       process.exit(1);
     }
-    console.log('\nPASS: auto-compaction is off by default, has no switch, /compact still works, and a full context compacts before it sends');
+    console.log('\nPASS: auto-compaction is on by default and switchable, and a context a fifth from full compacts before it sends');
   })();
   return;
 }
@@ -217,4 +255,4 @@ if (failures) {
   console.log(`\n${failures} failure(s)`);
   process.exit(1);
 }
-console.log('\nPASS: auto-compaction is off by default, has no switch, and /compact still works');
+console.log('\nPASS: auto-compaction is on by default and switchable');

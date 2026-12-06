@@ -980,14 +980,20 @@ function writePrefs(patch) {
 }
 
 /**
- * Auto-compaction is off unless prefs.json says otherwise. A conversation that
- * rewrites itself behind the reader's back costs more context than it saves, so
- * no install gets it for free: `/compact` is there for whoever asks for it, and
- * `"compaction": { "enabled": true }` in prefs.json is the only way back on.
+ * Auto-compaction is on unless prefs.json says otherwise.
+ *
+ * pi checks the projected context after every tool batch, before the next
+ * assistant response, and compacts when it passes `contextWindow - reserveTokens`:
+ * a long job pauses, summarises, and carries on instead of dying at the ceiling.
+ * That is what the window is for, so it ships switched on (2026-12-06); the
+ * Settings switch writes `{enabled:false}` for anyone who would rather be asked.
+ * `reserveTokens` / `keepRecentTokens` still travel only when prefs.json names
+ * them — the SDK's own defaults (16384 / 20000) are the numbers otherwise.
  */
 function readCompactionPrefs() {
   const raw = readPrefs().compaction;
-  const out = { enabled: Boolean(raw && typeof raw === 'object' && raw.enabled === true) };
+  const off = Boolean(raw && typeof raw === 'object' && raw.enabled === false);
+  const out = { enabled: !off };
   if (raw && typeof raw === 'object') {
     for (const key of ['reserveTokens', 'keepRecentTokens']) {
       const value = raw[key];
@@ -2418,15 +2424,29 @@ function reportTabError(tabId, raw) {
 const CONTEXT_SAFETY_TOKENS = 4096;
 const MIN_ANSWER_ROOM_TOKENS = 2048;
 
-/** Tokens left for the answer, or null when pi has no trusted estimate yet. */
-function answerRoomTokens(tab) {
+/**
+ * How full a window may get before a turn is worth compacting first.
+ *
+ * A fifth (2026-12-06, the user's ask): compacting at the last 2,048 tokens meant
+ * the summary was written from a conversation already at the ceiling, and a
+ * tool-heavy turn could spend that whole reserve thinking and answer nothing.
+ * The floor still applies, so a tiny window is not compacted on every turn.
+ */
+const ANSWER_ROOM_SHARE = 0.2;
+
+/** pi's own view of this session's context, or null when it has none yet. */
+function sessionUsage(tab) {
   const session = tab?.handle?.session;
-  let usage = null;
   try {
-    usage = typeof session?.getContextUsage === 'function' ? session.getContextUsage() : null;
+    return typeof session?.getContextUsage === 'function' ? session.getContextUsage() : null;
   } catch {
     return null;
   }
+}
+
+/** Tokens left for the answer, or null when pi has no trusted estimate yet. */
+function answerRoomTokens(tab) {
+  const usage = sessionUsage(tab);
   if (!usage) return null;
   const window = Number(usage.contextWindow);
   // `tokens: null` is pi saying "unknown since the last compaction"; guessing
@@ -2437,6 +2457,13 @@ function answerRoomTokens(tab) {
   return window - used - CONTEXT_SAFETY_TOKENS;
 }
 
+/** Room a turn needs before it is worth sending, in tokens. */
+function answerRoomFloor(tab) {
+  const window = Number(sessionUsage(tab)?.contextWindow);
+  if (!Number.isFinite(window) || window <= 0) return MIN_ANSWER_ROOM_TOKENS;
+  return Math.max(MIN_ANSWER_ROOM_TOKENS, Math.round(window * ANSWER_ROOM_SHARE));
+}
+
 /**
  * Compact before a turn that would otherwise have no room to answer.
  *
@@ -2445,7 +2472,7 @@ function answerRoomTokens(tab) {
  */
 async function ensureAnswerRoom(tabId, tab) {
   const room = answerRoomTokens(tab);
-  if (room === null || room >= MIN_ANSWER_ROOM_TOKENS) return false;
+  if (room === null || room >= answerRoomFloor(tab)) return false;
   const session = tab?.handle?.session;
   if (!session || typeof session.compact !== 'function') return false;
   sendTab(tabId, 'agent:notice', { key: 'noticeCompactingForRoom' });
@@ -3266,6 +3293,9 @@ function tabState(tabId) {
     usage: safeCall(() => usageTotals(tab.handle.session.messages, { free: tabIsFreePi(tab) }), null),
     // A resumed chat can point at a model this account no longer has.
     modelFallback: safeCall(() => tab.handle.modelFallback, null),
+    // What was typed and never sent, so switching chats and restarting the app
+    // both bring the half-written message back with its own conversation.
+    draft: draftsByFile.get(draftKey(tab)) || '',
   };
 }
 
@@ -4647,6 +4677,8 @@ ipcMain.handle('app:relaunch', async () => {
 ipcMain.handle('app:boot', async () => {
   const startedAt = Date.now();
   migrateLegacyPrefs();
+  // Before any tab is built: the composer it restores lives in this map.
+  loadDrafts();
   const prefs = readPrefs();
   const lastCwd = prefs.lastCwd && fs.existsSync(prefs.lastCwd) ? prefs.lastCwd : null;
   /*
@@ -4710,6 +4742,14 @@ ipcMain.handle('prefs:set', async (_e, patch = {}) => {
   // authors, so there is deliberately no way to change it through prefs.
   if (typeof patch.sidebarWidth === 'number' && Number.isFinite(patch.sidebarWidth)) {
     allowed.sidebarWidth = Math.round(Math.min(520, Math.max(200, patch.sidebarWidth)));
+  }
+  // Auto-compaction: the switch only. Validated as a boolean so prefs stays a
+  // settings file and the SDK cannot be handed a half-typed object.
+  if (patch.compaction && typeof patch.compaction === 'object') {
+    const current = readPrefs().compaction || {};
+    if (typeof patch.compaction.enabled === 'boolean') {
+      allowed.compaction = { ...current, enabled: patch.compaction.enabled };
+    }
   }
   if (patch.folders && typeof patch.folders === 'object') {
     const next = { ...(readPrefs().folders || {}) };
@@ -6518,6 +6558,70 @@ ipcMain.handle('tab:list', async () => [...tabs.keys()].map(tabSummary).filter(B
 
 ipcMain.handle('tab:state', async (_e, tabId) => tabState(tabId || activeTabId));
 
+/* --------------------------- unsent composer text ---------------------------
+ * A draft belongs to the conversation, not to the tab: tab ids are made fresh on
+ * every launch, session files are not. The renderer sends the composer on a
+ * debounce, so a window closed mid-sentence still has the words when it opens
+ * again (2026-12-06, the user's ask).
+ */
+const MAX_DRAFT_CHARS = 20000;
+const draftsByFile = new Map();
+let draftSaveTimer = null;
+
+/**
+ * A window that has not sent anything yet has no session file to hang a draft on,
+ * and such a tab is not restored either way. The one shared slot keeps "I typed
+ * a paragraph and closed the app" from losing it, at the cost of only the newest
+ * empty chat keeping its text (shortcut: one shared key, give each empty tab its
+ * own id if that ever matters).
+ */
+const NEW_DRAFT_KEY = '\u0000new-chat';
+
+function draftKey(tab) {
+  if (!tab) return null;
+  const file = tab.handle?.session?.sessionFile;
+  return file ? path.resolve(file) : NEW_DRAFT_KEY;
+}
+
+/** Load what the last run kept, dropping anything that is only whitespace. */
+function loadDrafts() {
+  const stored = readPrefs().drafts;
+  if (!stored || typeof stored !== 'object') return;
+  for (const [file, text] of Object.entries(stored)) {
+    if (typeof text === 'string' && text.trim()) draftsByFile.set(file, text.slice(0, MAX_DRAFT_CHARS));
+  }
+}
+
+/** One write per burst of typing, not one per keystroke. */
+function saveDraftsSoon() {
+  if (draftSaveTimer) return;
+  draftSaveTimer = setTimeout(() => {
+    draftSaveTimer = null;
+    const out = {};
+    for (const [file, text] of draftsByFile) {
+      if (text.trim()) out[file] = text.slice(0, MAX_DRAFT_CHARS);
+    }
+    writePrefs({ drafts: out });
+  }, 700);
+  draftSaveTimer.unref?.();
+}
+
+function dropDraft(tab) {
+  const key = draftKey(tab);
+  if (!key || !draftsByFile.delete(key)) return;
+  saveDraftsSoon();
+}
+
+ipcMain.handle('tab:draft', async (_e, { tabId, text } = {}) => {
+  const key = draftKey(tabs.get(tabId));
+  if (!key) return { ok: false, error: 'noFile' };
+  const value = typeof text === 'string' ? text.slice(0, MAX_DRAFT_CHARS) : '';
+  if (value.trim()) draftsByFile.set(key, value);
+  else draftsByFile.delete(key);
+  saveDraftsSoon();
+  return { ok: true };
+});
+
 // The busy watchdog asks this every few seconds while a turn runs. The full
 // tabState rebuilds the whole transcript, usage and stats — far too heavy to run
 // on a timer in the process that is also streaming the answer.
@@ -6860,6 +6964,9 @@ ipcMain.handle('session:clear', async (_e, tabId) => {
 
 ipcMain.handle('prompt:send', async (_e, { tabId, text, images, mode: passedMode } = {}) => {
   const { tab } = tabFor(tabId);
+  // The words are on their way to the session now, so the draft it kept is no
+  // longer "unsent": a restart must not bring back a message already asked.
+  dropDraft(tab);
 
   // A message from the person starts a fresh turn: the loop guard's window and
   // the automatic continuations it already spent are handed back.

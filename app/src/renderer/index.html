@@ -1762,6 +1762,18 @@
 
             <section class="settings-panel" data-section="advanced" id="settingsPanelAdvanced" role="tabpanel" aria-labelledby="settingsTabAdvanced">
               <div class="settings-group">
+                <div class="settings-head" data-i18n="autoCompactHead">Context</div>
+                <label class="slide-switch">
+                  <input id="autoCompact" type="checkbox" />
+                  <span data-i18n="autoCompactLabel">Compact automatically when a chat gets full</span>
+                </label>
+                <p class="settings-hint" data-i18n="autoCompactHint">
+                  When a conversation comes close to what the model can hold, the app pauses,
+                  summarises the older part, and carries on with the same task instead of stopping.
+                </p>
+              </div>
+
+              <div class="settings-group">
                 <div class="settings-head" data-i18n="dataLocations">Data Locations</div>
                 <div id="settingsSystem" class="settings-list"></div>
               </div>

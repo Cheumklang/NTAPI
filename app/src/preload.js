@@ -173,6 +173,8 @@ contextBridge.exposeInMainWorld('freepi', {
   listTabs: () => ipcRenderer.invoke('tab:list'),
   getTabState: (tabId) => ipcRenderer.invoke('tab:state', tabId),
   getTabBusy: (tabId) => ipcRenderer.invoke('tab:busy', tabId),
+  // Unsent composer text, kept against the session file so it survives a restart.
+  tabDraft: (tabId, text) => ipcRenderer.invoke('tab:draft', { tabId, text }),
 
   listSessions: (cwd) => ipcRenderer.invoke('session:list', cwd),
   listOtherSessions: (cwd) => ipcRenderer.invoke('session:listOther', cwd),

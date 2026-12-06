@@ -154,6 +154,7 @@ const TESTS = [
   'selftest-data-root.js',
   'selftest-update-channel.js',
   'selftest-unread-badge.js',
+  'selftest-composer-draft.js',
 ];
 
 const scriptsDir = __dirname;

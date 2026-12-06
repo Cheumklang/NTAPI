@@ -1,5 +1,14 @@
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **⚙️ 2026-12-06 (Ubuntu · pi) — auto-compaction เปิดเป็นค่าเริ่มต้น + สวิตช์ + เก็บข้อความที่ยังไม่ส่ง**
+> **สั่งโดยผู้ใช้:** ระหว่าง agent ทำงานถ้าบริบทเต็มให้หยุดพัก → `/compact` เอง → ทำงานต่อ · เลือกทำ **B+C**, ค่าเริ่มต้น **เปิด** · และให้ข้อความที่พิมพ์ค้างในแต่ละ session อยู่ต่อหลังปิดโปรแกรม
+> **B — สวิตช์:** `readCompactionPrefs()` ใน `src/main.js` กลับด้านแล้ว: เปิดเสมอ เว้นแต่ `prefs.compaction.enabled === false` · `prefs:set` รับ `compaction.enabled` แบบ boolean เท่านั้น · UI: `#autoCompact` ใน Settings → Advanced (`renderer/index.html`) + i18n `autoCompactHead/Label/Hint` ไทย/อังกฤษ + `paintAutoCompact()` อ่านจาก `boot.prefs`
+> **C — เส้นใหม่:** `ANSWER_ROOM_SHARE = 0.2` + `answerRoomFloor(tab)` = `max(2048, 20% ของ contextWindow)` · `ensureAnswerRoom()` ใช้ค่านี้แทน 2048 ตายตัว · แยก `sessionUsage(tab)` ให้ทั้งสองฟังก์ชันอ่านเลข pi จากที่เดียว
+> **Draft ข้ามการปิดโปรแกรม:** `draftsByFile` ใน main คีย์ด้วย **path ของ session file** (tab id เปลี่ยนทุกครั้งที่เปิดโปรแกรม) · IPC ใหม่ `tab:draft` (preload: `tabDraft`) · renderer ส่งข้อความในช่องทุก 600 ms ที่พิมพ์ (debounce) · `tabState()` คืน `draft` · `loadComposer()` ใช้ `view.composerText || view.draft` · `prompt:send` เรียก `dropDraft()` ทันที · แชทใหม่ที่ยังไม่มีไฟล์ใช้คีย์ร่วม `\u0000new-chat` (shortcut: คีย์เดียวร่วมกัน)
+> **เทสต์:** `selftest-compaction` เขียนใหม่ตามนโยบายใหม่ (default on, สวิตช์มีจริง, เส้น 20%) · ใหม่ `selftest-composer-draft` (23 เช็ค โหลดฟังก์ชันจริงมาขับ) · `npm test` **136/136** · `check:sara` ok · `check:grid` ok
+> **ตรวจแล้ว:** markup+CSS ของสวิตช์เรนเดอร์จริง (34×18 px, label + hint ครบ) ด้วยหน้าฮาร์เนสที่โหลด `styles.css` ตัวจริงใน Chrome
+> **ยังไม่ได้ตรวจ:** ผลบนแอปจริง — **ห้ามรีสตาร์ตแอประหว่างคุยกับผู้ใช้ เพราะ session นี้รันอยู่ในแอปนั้น** (จะตัดเทิร์นตัวเอง) · vision `look_at_image` คืน **403** ช่วงนี้ และ `provider_call` media.analyze ไม่ได้รับอนุญาต ⇒ ฝาก session ถัดไปหรือผู้ใช้กด F5/รีสตาร์ตแล้วดู: สวิตช์ใน Settings → Advanced, พิมพ์ค้างแล้วปิด-เปิดโปรแกรม
+
 > **🔔 2026-12-05 (Ubuntu · pi) — ตัวเลขแจ้งเตือน session ที่ทำงานเสร็จ (ยังไม่ปล่อยรุ่น)**
 > ผู้ใช้ขอ: งานเสร็จแต่ละ session ให้ขึ้นตัวเลขที่ Taskbar/Dock · 3 session เสร็จ 2 → ขึ้น 2 · เปิดอ่าน 1 → เหลือ 1
 > **นับต่อ session ไม่ใช่ต่อเทิร์น:** `const unreadTabs = new Set()` ใน `src/main.js` อยู่ใต้ `let activeTabId` · `settleTab(tabId, info)` เป็นประตูเดียวของการจบเทิร์น (เดิม `sendTab('<id>', 'agent:settled', …)` 5 จุด — รวมเป็นฟังก์ชันเดียวแล้ว) แล้วเรียก `markUnread()`

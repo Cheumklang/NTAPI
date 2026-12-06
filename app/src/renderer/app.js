@@ -174,6 +174,10 @@ const STRINGS = {
     settingsSub: 'Where this app keeps its files. Everything lives in one folder you can copy or back up.',
     appearanceTab: 'Appearance',
     chatBackground: 'Chat background',
+    autoCompactHead: 'Context',
+    autoCompactLabel: 'Compact automatically when a chat gets full',
+    autoCompactHint:
+      'When a conversation comes close to what the model can hold, the app pauses, summarises the older part, and carries on with the same task instead of stopping. Turning this off means a long job can end at the limit.',
     chatBackgroundHint:
       'Pick a picture and it is copied into this app\u2019s own folder, then drawn behind the chat. Nothing is uploaded anywhere.',
     chooseImage: 'Choose image…',
@@ -949,6 +953,10 @@ const STRINGS = {
     settingsSub: 'ที่เก็บไฟล์ของแอปนี้ — ทุกอย่างอยู่ในโฟลเดอร์เดียว ก๊อปหรือแบ็กอัปได้ทั้งก้อน',
     appearanceTab: 'หน้าตาแอป',
     chatBackground: 'พื้นหลังแชท',
+    autoCompactHead: 'บริบท',
+    autoCompactLabel: 'ย่อบทสนทนาอัตโนมัติเมื่อใกล้เต็ม',
+    autoCompactHint:
+      'เมื่อแชทใกล้เต็มความจำของโมเดล แอปจะหยุดพัก สรุปส่วนเก่าให้สั้นลง แล้วทำงานที่ค้างไว้ต่อให้เอง — ปิดสวิตช์นี้ งานยาว ๆ อาจหยุดกลางทางเพราะไม่มีที่เหลือ',
     chatBackgroundHint:
       'เลือกรูปแล้วโปรแกรมจะก๊อปเก็บไว้ในโฟลเดอร์ของตัวเอง แล้ววาดเป็นพื้นหลังหลังแชท — ไม่มีการอัปโหลดไปที่ไหน',
     chooseImage: 'เลือกรูป…',
@@ -1601,6 +1609,9 @@ const STRINGS = {
 };
 
 let lang = 'en';
+
+/** Auto-compaction ships on; the Settings switch is the only thing that turns it off. */
+let autoCompactOn = true;
 // Mirrors the prefs blob returned by api.boot(); sidebar width lives here too.
 let appPrefs = {};
 // Title-bar identity (brand / owner / subtitle), loaded from prefs.
@@ -1889,7 +1900,9 @@ function stashComposer(view) {
 }
 
 function loadComposer(view) {
-  input.value = (view && view.composerText) || '';
+  // The unsent words can come from two places: this window (composerText, kept
+  // while switching chats) or the session file's draft (kept across a restart).
+  input.value = (view && (view.composerText || view.draft)) || '';
   pendingImages = ((view && view.composerImages) || []).slice();
   updateSendState();
   renderAttachments();
@@ -5366,6 +5379,17 @@ el('llamacppEnabled')?.addEventListener('change', () =>
   llamaCppCall(() => api.llamacppSetEnabled(el('llamacppEnabled').checked))
 );
 
+/** The switch shows what prefs.json holds; nothing there means on. */
+function paintAutoCompact() {
+  const box = el('autoCompact');
+  if (box) box.checked = autoCompactOn;
+}
+
+el('autoCompact')?.addEventListener('change', () => {
+  autoCompactOn = Boolean(el('autoCompact').checked);
+  api.setPrefs({ compaction: { enabled: autoCompactOn } }).catch(() => {});
+});
+
 // Download progress comes from main while setup runs; repaint both the card and
 // the picture control (installed flips the "this machine" choice on).
 api.onLlamaCppProgress?.((status) => {
@@ -6441,6 +6465,9 @@ function applyTabState(state, options = {}) {  if (!state) return;
     liveTools: null,
     // Token accounting, computed in the main process from the same messages.
     usage: state.usage || null,
+    // What was typed here and never sent. Kept by main against this session's
+    // file, so it comes back after the window was closed mid-sentence.
+    draft: typeof state.draft === 'string' ? state.draft : view.draft || '',
   });
   // A turn that just ended is the session's business now: the real history is
   // about to arrive (or has), so the live overlay is no longer the truth.
@@ -7211,6 +7238,9 @@ async function loadProfile() {
   const boot = await api.boot();
   const prof = boot.profile || {};
   profile = prof;
+  // Auto-compaction ships on; only an explicit `false` in prefs turns it off.
+  autoCompactOn = !(boot.prefs?.compaction?.enabled === false);
+  paintAutoCompact();
   const brandEl = document.querySelector('.tb-brand');
   if (brandEl) brandEl.textContent = prof.brand || 'NTAPI';
   document.title = prof.brand || 'NTAPI';
@@ -10774,8 +10804,28 @@ function findSlashCommand(text) {
   return SLASH_COMMANDS.find((cmd) => cmd.name === first) || null;
 }
 
+/**
+ * Hand the unsent composer to main, so it survives closing the app.
+ *
+ * Debounced: one write per burst of typing, not one per keystroke, and nothing
+ * at all when the text has not changed since the last hand-over.
+ */
+let draftTimer = null;
+let draftSent = '';
+function saveDraftSoon() {
+  if (draftTimer) return;
+  draftTimer = setTimeout(() => {
+    draftTimer = null;
+    const text = input.value;
+    if (text === draftSent || !activeTabId) return;
+    draftSent = text;
+    api.tabDraft?.(activeTabId, text).catch(() => {});
+  }, 600);
+}
+
 input.addEventListener('input', () => {
   lastComposerInputAt = performance.now();
+  saveDraftSoon();
   updateSendState();
   updateSlashMenu();
 });
