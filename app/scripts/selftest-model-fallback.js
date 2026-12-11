@@ -194,7 +194,8 @@ check(
 check(
   'a dropped failure stays visible after a repaint',
   (() => {
-    const at = main.indexOf('function tabState(tabId)');
+    // tabState() draws what tabMessages() hands it; the two sit together.
+    const at = main.indexOf('function tabMessages(tab)');
     const end = main.indexOf('/** Ads and the usage meter belong to FreePi models only. */', at);
     const window = at === -1 ? '' : main.slice(at, end === -1 ? at + 2600 : end);
     return window.includes('turnFailure(') && window.includes("kind: 'error'");

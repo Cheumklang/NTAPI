@@ -190,6 +190,7 @@ const sortSessionsByMark = (marks, sessions) => sortByMark(marks, sessions);
 
 const { friendlyProviderError } = require('./provider-errors');
 const { isUpgradeRequired: isUpgradeRequiredText, resolveClientVersionFloor, shouldAttemptUpgradeRetry } = require('./client-version');
+let clientVersionReady = Promise.resolve();
 const { normalize: normalizeSponsor } = require('./sponsor');
 const sponsorFeed = require('./sponsor-feed');
 // Sidebar rows from the chat files, read incrementally: see session-index.js.
@@ -3762,6 +3763,10 @@ async function attachTab(tabId, manager, cwd) {
     tabs.delete(tabId);
   }
 
+  // The provider keeps the version header it was registered with, so the
+  // backend's current minimum has to be in before the session is built.
+  // Bounded by the fetch's own 4 s timeout.
+  await clientVersionReady;
   const bridgeStarted = Date.now();
   const handle = await bridge.createFreePiSession({
     cwd,
@@ -9424,7 +9429,9 @@ app.whenReady().then(async () => {
   // Adopt whatever client version the backend currently accepts, so a build cut
   // months ago never pins a machine without free-pi-cli to a number the backend
   // will reject. Failure is silent: the hardcoded floor stays in force.
-  resolveClientVersionFloor({ baseUrl: process.env.FREEPI_BASE_URL || 'https://api.freepi.ai' }).catch(() => {});
+  clientVersionReady = resolveClientVersionFloor({
+    baseUrl: process.env.FREEPI_BASE_URL || 'https://api.freepi.ai',
+  }).catch(() => {});
 
   /*
    * The window comes before the SDK, and before anything that can be slow.

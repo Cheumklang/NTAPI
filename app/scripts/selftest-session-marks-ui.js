@@ -295,8 +295,14 @@ check('the user colour wins over the active row border', () => {
   if (colorAt < activeAt) throw new Error('colour rules come before .active; the stripe would be hidden');
 });
 
+/* A later rule repeats the selector to line up the text; the stripe itself is
+   declared by the first one after `.active`. */
+function stripeRule() {
+  return css.indexOf('.session-item[data-color],', css.lastIndexOf('.session-item.active {'));
+}
+
 check('a colour is drawn as a border, not a background tint', () => {
-  const start = css.lastIndexOf('.session-item[data-color],');
+  const start = stripeRule();
   const body = css.slice(start, start + 900);
   must(body, 'border-left: 4px solid var(--swatch)');
 });
@@ -304,7 +310,7 @@ check('a colour is drawn as a border, not a background tint', () => {
 check('a coloured row does not also keep the purple active frame', () => {
   // Two frames sharing an edge read as a doubled border: `.active` paints purple
   // all the way round while the colour paints the left edge.
-  const start = css.lastIndexOf('.session-item[data-color],');
+  const start = stripeRule();
   const body = css.slice(start, start + 900);
   for (const side of ['top', 'right', 'bottom']) {
     must(body, `border-${side}-color: transparent`);

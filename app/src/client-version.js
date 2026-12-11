@@ -15,7 +15,7 @@
  * So detection now happens per call, reads every place a CLI can live, and
  * never reports something older than the floor below. The floor is a promise
  * about the *protocol* this build speaks, not about the CLI's release number:
- * `0.6.21` is the version whose `/v1/chat/completions` contract this code
+ * `0.6.28` is the version whose `/v1/chat/completions` contract this code
  * targets. Bumping it is the one manual step when the backend raises `min`.
  */
 
@@ -24,7 +24,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 /** Oldest CLI protocol this build speaks. Keep in step with the backend. */
-const CLIENT_VERSION_FLOOR = '0.6.21';
+const CLIENT_VERSION_FLOOR = '0.6.28';
 
 /**
  * The floor actually in force.
@@ -87,22 +87,28 @@ function readPackageVersion(pkgJsonPath) {
 function installedClientVersions({ home = os.homedir() } = {}) {
   const found = [];
 
-  const npxRoot = path.join(home, 'AppData', 'Local', 'npm-cache', '_npx');
-  try {
-    for (const dir of fs.readdirSync(npxRoot)) {
-      const version = readPackageVersion(
-        path.join(npxRoot, dir, 'node_modules', 'free-pi-cli', 'package.json')
-      );
-      if (version) found.push(version);
+  // The npx cache: Windows first, then Linux and macOS.
+  for (const npxRoot of [
+    path.join(home, 'AppData', 'Local', 'npm-cache', '_npx'),
+    path.join(home, '.npm', '_npx'),
+  ]) {
+    try {
+      for (const dir of fs.readdirSync(npxRoot)) {
+        const version = readPackageVersion(
+          path.join(npxRoot, dir, 'node_modules', 'free-pi-cli', 'package.json')
+        );
+        if (version) found.push(version);
+      }
+    } catch {
+      // No npx cache there.
     }
-  } catch {
-    // No npx cache on this machine.
   }
 
   // A global `npm i -g free-pi-cli` lands here.
   for (const candidate of [
     path.join(home, 'AppData', 'Roaming', 'npm', 'node_modules', 'free-pi-cli', 'package.json'),
     path.join(home, 'AppData', 'Local', 'Roaming', 'npm', 'node_modules', 'free-pi-cli', 'package.json'),
+    path.join(home, '.npm-global', 'lib', 'node_modules', 'free-pi-cli', 'package.json'),
   ]) {
     const version = readPackageVersion(candidate);
     if (version) found.push(version);

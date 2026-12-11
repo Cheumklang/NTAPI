@@ -52,6 +52,16 @@ function fakeHome({ npx = [], roaming = [] } = {}) {
   return home;
 }
 
+/* ------------------------------ Linux / macOS ---------------------------- */
+
+{
+  const home = fakeHome();
+  const pkg = path.join(home, '.npm', '_npx', 'slot', 'node_modules', 'free-pi-cli', 'package.json');
+  fs.mkdirSync(path.dirname(pkg), { recursive: true });
+  fs.writeFileSync(pkg, JSON.stringify({ name: 'free-pi-cli', version: '9.9.9' }));
+  check('finds the CLI in the ~/.npm npx cache', installedClientVersions({ home })[0] === '9.9.9');
+}
+
 /* ---------------------------- version compare ---------------------------- */
 
 check('compare: 0.6.20 is below 0.6.21', compareVersions('0.6.20', '0.6.21') < 0);
@@ -70,8 +80,8 @@ check('compare: a prerelease strip still compares by core', compareVersions('0.6
 }
 
 {
-  const home = fakeHome({ npx: ['0.6.19'], roaming: ['0.6.21'] });
-  check('the highest installed CLI wins', detectClientVersion({ home, env: {} }) === '0.6.21');
+  const home = fakeHome({ npx: ['0.6.19'], roaming: ['0.6.28'] });
+  check('the highest installed CLI wins', detectClientVersion({ home, env: {} }) === '0.6.28');
 }
 
 {
@@ -86,9 +96,9 @@ check('compare: a prerelease strip still compares by core', compareVersions('0.6
 }
 
 {
-  const home = fakeHome({ npx: ['0.6.21'] });
+  const home = fakeHome({ npx: ['0.6.28'] });
   check('an explicit env override wins', detectClientVersion({ home, env: { FREEPI_CLIENT_VERSION: '0.9.9' } }) === '0.9.9');
-  check('a junk env override is ignored', detectClientVersion({ home, env: { FREEPI_CLIENT_VERSION: 'latest' } }) === '0.6.21');
+  check('a junk env override is ignored', detectClientVersion({ home, env: { FREEPI_CLIENT_VERSION: 'latest' } }) === '0.6.28');
 }
 
 {
@@ -131,23 +141,23 @@ function fakeFetch(body, { status = 200 } = {}) {
   });
   check('an unreachable backend yields null, not a throw', dead === null);
 
-  // The backend wants 0.6.22 but nothing local has it: trust the server.
+  // The backend wants 0.6.29 but nothing local has it: trust the server.
   const serverSays = await upgradedClientVersion({
     baseUrl: 'https://api.example',
-    sent: '0.6.21',
+    sent: '0.6.28',
     home,
     env: {},
-    fetchImpl: fakeFetch({ min: '0.6.22', latest: '0.6.22' }),
+    fetchImpl: fakeFetch({ min: '0.6.29', latest: '0.6.29' }),
   });
-  check('after 426 the backend min is adopted', serverSays === '0.6.22', serverSays);
+  check('after 426 the backend min is adopted', serverSays === '0.6.29', serverSays);
 
   // Already sending the newest the server names: no pointless retry.
   const same = await upgradedClientVersion({
     baseUrl: 'https://api.example',
-    sent: '0.6.21',
+    sent: '0.6.28',
     home,
     env: {},
-    fetchImpl: fakeFetch({ min: '0.6.20', latest: '0.6.21' }),
+    fetchImpl: fakeFetch({ min: '0.6.27', latest: '0.6.28' }),
   });
   check('no retry when nothing newer exists', same === null, same);
 

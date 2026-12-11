@@ -92,6 +92,7 @@ function homepageOf(pkg) {
 }
 
 function licenceText(dir) {
+  if (!dir) return null;
   for (const file of fs.readdirSync(dir)) {
     if (/^(licen[cs]e|copying|copyright|notice)(\..*)?$/i.test(file)) {
       const full = path.join(dir, file);
@@ -130,7 +131,10 @@ function runtimePackages() {
     if (entry.dev) continue;
     const name = entry.name || key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length);
     out.push({
-      dir: path.join(APP, key),
+      // A per-platform binary is installed on one machine only, so reading its
+      // folder would give a different file on every OS (and none at all here).
+      // Its licence text travels with the parent package listed beside it.
+      dir: entry.os || entry.cpu ? null : path.join(APP, key),
       pkg: {
         name,
         version: entry.version || '',
