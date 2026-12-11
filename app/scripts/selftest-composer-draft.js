@@ -130,11 +130,13 @@ writing.saveDraftsSoon();
 check('a burst of typing becomes one write', writing.writes.length === 1);
 check('the write carries the draft by file', writing.prefsNow().drafts[path.resolve('/sessions/a.jsonl')] === 'hello');
 
-const emptied = world({ '/sessions/a.jsonl': 'gone' });
+// Stored keys are resolved paths, so on Windows they carry a drive letter.
+const fileA = path.resolve('/sessions/a.jsonl');
+const emptied = world({ [fileA]: 'gone' });
 emptied.loadDrafts();
 emptied.dropDraft(emptied.tab('/sessions/a.jsonl'));
 check('sending the message drops its draft', emptied.draftsByFile.size === 0);
-check('and the empty state is written out', emptied.prefsNow().drafts && !('/sessions/a.jsonl' in emptied.prefsNow().drafts));
+check('and the empty state is written out', emptied.prefsNow().drafts && !(fileA in emptied.prefsNow().drafts));
 
 const overlong = world();
 overlong.draftsByFile.set(path.resolve('/sessions/a.jsonl'), 'x'.repeat(50_000));
