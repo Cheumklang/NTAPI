@@ -237,6 +237,12 @@ if (failed.length) {
   for (const item of failed) {
     const tail = item.out.trim().split('\n').slice(-20).join('\n');
     console.error(`\n--- ${item.name} (exit ${item.status ?? item.signal}) ---\n${tail}`);
+    // The full log needs a GitHub sign-in; an annotation does not.
+    if (process.env.GITHUB_ACTIONS) {
+      const why = item.out.split('\n').filter((line) => /FAIL|Error|missing|expected/i.test(line));
+      const text = why.slice(0, 8).join(' | ').replace(/%/g, '%25').replace(/\r/g, '');
+      console.log(`::error title=${item.name}::${text.slice(0, 900)}`);
+    }
   }
   process.exit(1);
 }
