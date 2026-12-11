@@ -138,6 +138,12 @@ const STRINGS = {
     placeholderBusy: 'Agent is working — Enter sends into the turn, Ctrl+Enter queues',
     placeholderCompacting: 'Compacting this conversation — hold on, it cannot be sent to yet',
     compactingWait: 'Compacting the conversation — a message can be sent when it finishes',
+    compactingEst: 'Compacting ~{pct}% · {secs}s (estimate)',
+    workingBadge: 'Working',
+    doneHint: '✓ Finished',
+    stoppedHint: '■ Stopped',
+    failedHint: '⚠ Ended with an error',
+    doneRowHint: 'Finished — not opened yet',
     steerSent: 'Sent into the running turn.',
     holdCountdown: 'Sending in {n}s · {what}',
     holdWhatSteer: 'into the running turn',
@@ -178,6 +184,9 @@ const STRINGS = {
     autoCompactLabel: 'Compact automatically when a chat gets full',
     autoCompactHint:
       'When a conversation comes close to what the model can hold, the app pauses, summarises the older part, and carries on with the same task instead of stopping. Turning this off means a long job can end at the limit.',
+    askModelHead: 'Ask other models',
+    askModelHint:
+      'Pick the providers the chat’s model may ask through the ask_model tool. Only providers with a saved key are ever called.',
     chatBackgroundHint:
       'Pick a picture and it is copied into this app\u2019s own folder, then drawn behind the chat. Nothing is uploaded anywhere.',
     chooseImage: 'Choose image…',
@@ -479,11 +488,17 @@ const STRINGS = {
     pollinationsRemoved: 'Pollinations key removed.',
     providerTileHasKey: 'key saved',
     llamacppSection: 'llama.cpp',
-    llamacppLocalNote: 'Runs on your own computer; pictures stay on this machine.',
+    llamacppLocalNote:
+      'Runs on your own computer: pictures stay here, and it is also chat model “This machine” in the picker.',
     modelCollapseAll: 'Collapse all',
     llamacppInstall: 'Install',
+    llamacppRemove: 'Remove model',
+    llamacppRemoveTitle: 'Remove the local model?',
+    llamacppRemoveSub:
+      'The model weights and the llama.cpp binaries are deleted from this computer. Looking at pictures on this machine stops working until you install them again.',
+    llamacppRemoveAction: 'Remove',
     llamacppCancel: 'Cancel',
-    llamacppEnabledLabel: 'Use the model on this machine',
+    llamacppEnabledLabel: 'Use the model on this machine (chat + pictures)',
     llamacppOff: 'Off — nothing runs on this machine until you switch it back on',
     llamacppNotInstalled: 'Not installed · 5.8 GB on first use',
     llamacppDownloading: 'Downloading {what} — {pct}%',
@@ -917,6 +932,12 @@ const STRINGS = {
     placeholderBusy: 'AI กำลังทำงาน — Enter ส่งเข้าเทิร์น, Ctrl+Enter เข้าคิว',
     placeholderCompacting: 'กำลังย่อบทสนทนา — รอสักครู่ ยังส่งข้อความไม่ได้',
     compactingWait: 'กำลังย่อบทสนทนาอยู่ — ส่งข้อความได้เมื่อย่อเสร็จแล้ว',
+    compactingEst: 'กำลังย่อบทสนทนา ~{pct}% · {secs} วินาที (ประมาณการ)',
+    workingBadge: 'กำลังทำงาน',
+    doneHint: '✓ เสร็จแล้ว',
+    stoppedHint: '■ หยุดแล้ว',
+    failedHint: '⚠ จบด้วยข้อผิดพลาด',
+    doneRowHint: 'เสร็จแล้ว — ยังไม่ได้เปิดดู',
     steerSent: 'ส่งเข้าเทิร์นที่กำลังทำงานแล้ว',
     holdCountdown: 'จะส่งในอีก {n} วิ · {what}',
     holdWhatSteer: 'ส่งเข้าเทิร์นที่กำลังทำ',
@@ -957,6 +978,9 @@ const STRINGS = {
     autoCompactLabel: 'ย่อบทสนทนาอัตโนมัติเมื่อใกล้เต็ม',
     autoCompactHint:
       'เมื่อแชทใกล้เต็มความจำของโมเดล แอปจะหยุดพัก สรุปส่วนเก่าให้สั้นลง แล้วทำงานที่ค้างไว้ต่อให้เอง — ปิดสวิตช์นี้ งานยาว ๆ อาจหยุดกลางทางเพราะไม่มีที่เหลือ',
+    askModelHead: 'ถามโมเดลเจ้าอื่น',
+    askModelHint:
+      'เลือกเจ้าที่โมเดลในแชทถามได้ผ่านเครื่องมือ ask_model — เรียกเฉพาะเจ้าที่บันทึกคีย์ไว้เท่านั้น',
     chatBackgroundHint:
       'เลือกรูปแล้วโปรแกรมจะก๊อปเก็บไว้ในโฟลเดอร์ของตัวเอง แล้ววาดเป็นพื้นหลังหลังแชท — ไม่มีการอัปโหลดไปที่ไหน',
     chooseImage: 'เลือกรูป…',
@@ -1252,11 +1276,16 @@ const STRINGS = {
     pollinationsRemoved: 'ลบคีย์ Pollinations แล้ว',
     providerTileHasKey: 'มีคีย์แล้ว',
     llamacppSection: 'llama.cpp',
-    llamacppLocalNote: 'ทำงานบนคอมพิวเตอร์ของคุณเอง และภาพอยู่ในเครื่องนี้',
+    llamacppLocalNote: 'ทำงานบนเครื่องคุณเอง ภาพไม่ต้องส่งออก และใช้แชทได้ด้วย (โมเดล “This machine” ในรายการ)',
     modelCollapseAll: 'ย่อทั้งหมด',
     llamacppInstall: 'ติดตั้ง',
+    llamacppRemove: 'ลบโมเดล',
+    llamacppRemoveTitle: 'ลบโมเดลบนเครื่องนี้?',
+    llamacppRemoveSub:
+      'ไฟล์น้ำหนักโมเดลและไบนารี llama.cpp จะถูกลบออกจากเครื่องนี้ — ดูรูปด้วยโมเดลบนเครื่องจะใช้ไม่ได้จนกว่าจะติดตั้งใหม่',
+    llamacppRemoveAction: 'ลบ',
     llamacppCancel: 'ยกเลิก',
-    llamacppEnabledLabel: 'ใช้โมเดลบนเครื่องนี้',
+    llamacppEnabledLabel: 'ใช้โมเดลบนเครื่องนี้ (แชท + อ่านภาพ)',
     llamacppOff: 'ปิดอยู่ — ยังไม่ทำงานบนเครื่องนี้ จนกว่าจะเปิดสวิตช์กลับ',
     visionHintLocalOff: 'สวิตช์โมเดลในเครื่องปิดอยู่ — ตั้งค่า → ผู้ให้บริการ → llama.cpp',
     llamacppNotInstalled: 'ยังไม่ได้ติดตั้ง · 5.8 GB ครั้งแรก',
@@ -1853,11 +1882,30 @@ function refreshSessionBusy() {
     const busy = Boolean(view.busy);
     row.classList.toggle('busy', busy);
     const slot = row.querySelector('.s-pin-slot');
-    if (!slot) continue;
-    if (busy && view.tabId !== activeTabId) slot.innerHTML = '<span class="s-spin"></span>';
-    else slot.textContent = row.classList.contains('pinned') ? '\u{1F4CC}' : '';
+    if (slot) slot.innerHTML = rowSlotHtml(view, row.classList.contains('pinned'));
+    // The row on screen names its state in the badge, so the words match the composer.
+    const badge = row.querySelector('.s-current');
+    if (badge) {
+      badge.textContent = t(busy ? 'workingBadge' : 'currentBadge');
+      badge.classList.toggle('is-busy', busy);
+    }
   }
 }
+
+/**
+ * The left slot of a chat row. A background chat that is working shows a spinner;
+ * one that finished while nobody was looking keeps a dot until the chat is opened
+ * (green done, amber error, grey stopped). Otherwise the pin, if any.
+ */
+function rowSlotHtml(view, pinned) {
+  if (view?.busy && view.tabId !== activeTabId) return '<span class="s-spin"></span>';
+  // The chat on screen keeps its dot too: a finish is shown wherever the reader is.
+  if (view && !view.busy && view.doneUnseen) {
+    return `<span class="s-done s-done-${view.doneUnseen}" title="${escapeHtml(t('doneRowHint'))}"></span>`;
+  }
+  return pinned ? '\u{1F4CC}' : '';
+}
+
 
 function createView(tabId) {
   const view = {
@@ -2154,9 +2202,57 @@ function setTurnPhase(view, phase, detail = '') {
   paintWorkingHint();
 }
 
+const LAST_COMPACT_KEY = 'ntapi.lastCompactMs';
+const DONE_HINT_MS = 8000;
+
+// Used until this machine has finished one compaction. Without a baseline the
+// percent would not show at all on the first run, which is the run people look at.
+const DEFAULT_COMPACT_MS = 60000;
+
+/** How long the last compaction took on this machine, or the default before the first one. */
+function lastCompactMs() {
+  const n = Number(localStorage.getItem(LAST_COMPACT_KEY));
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_COMPACT_MS;
+}
+
+function rememberCompactMs(ms) {
+  if (!(ms > 0)) return;
+  try {
+    localStorage.setItem(LAST_COMPACT_KEY, String(Math.round(ms)));
+  } catch {
+    // Storage full or blocked: the estimate just stays on the elapsed-time line.
+  }
+}
+
+/**
+ * The SDK gives no progress for a compaction: it is one summary call with no
+ * stream to count. So the % is an estimate against the last compaction's length
+ * (or the default one), capped at 95 so it never claims to be done before it is.
+ */
+function paintCompactingHint(view) {
+  const elapsedMs = Math.max(0, Date.now() - (view.compactStartedAt || Date.now()));
+  const secs = Math.floor(elapsedMs / 1000);
+  const pct = Math.min(95, Math.floor((elapsedMs / lastCompactMs()) * 100));
+  statusHint.textContent = t('compactingEst', { pct, secs });
+}
+
 function paintWorkingHint() {
   const view = activeView();
+  statusHint.classList.remove('is-done', 'is-failed');
+  if (view?.compacting) {
+    paintCompactingHint(view);
+    return;
+  }
   if (!view?.busy) {
+    // A turn that just ended says so for a few seconds, then the composer goes back to idle.
+    const done = view?.doneHint;
+    if (done && Date.now() - done.at < DONE_HINT_MS) {
+      if (done.kind === 'failed') statusHint.classList.add('is-failed');
+      else if (done.kind === 'done') statusHint.classList.add('is-done');
+      const key = done.kind === 'failed' ? 'failedHint' : done.kind === 'stopped' ? 'stoppedHint' : 'doneHint';
+      statusHint.textContent = t(key);
+      return;
+    }
     statusHint.textContent = t('idle');
     return;
   }
@@ -2196,7 +2292,8 @@ function setBusy(value) {
     paintWorkingHint();
   } else {
     turnClock = { phase: '', detail: '', since: 0 };
-    statusHint.textContent = t('idle');
+    // Not straight to "idle": a turn that just finished keeps its result line for a moment.
+    paintWorkingHint();
   }
   input.placeholder = value ? t('placeholderBusy') : t('placeholderIdle');
 }
@@ -2683,16 +2780,18 @@ function clearViewActivity(view) {
 /* ------------------------------ messages ------------------------------ */
 
 /**
- * The name shown above an assistant reply.
+ * The name shown above an assistant reply, for the model that wrote that reply.
  *
- * It names who actually answered — the provider and the model — rather than
- * this app, because a conversation can move between providers mid-thread and
- * "NTAPI" said nothing about what produced the words. The provider part is
- * upper-cased by CSS (`.msg .role`), so this returns "FreePi | Model: …" and
- * displays as "FREEPI | MODEL: …".
+ * Each reply carries the model that actually answered it (`message.model`, set
+ * when the turn started or read back from the session). A conversation can move
+ * between models mid-thread, so the label must come from the reply itself, never
+ * from the model picked right now. A reply with no recorded model gets the plain
+ * role label rather than a guess.
+ *
+ * The provider part is upper-cased by CSS (`.msg .role`), so this returns
+ * "FreePi | Model: …" and displays as "FREEPI | MODEL: …".
  */
-function messageAuthor(view = activeView()) {
-  const model = view?.model || null;
+function messageAuthorFor(model) {
   const provider = model?.provider ? FPProvider.providerLabel(model.provider) : '';
   const name = model?.name || model?.id || '';
   // With no model chosen yet the room to name one is unknown; fall back to the
@@ -2701,6 +2800,21 @@ function messageAuthor(view = activeView()) {
   if (!name) return provider;
   if (!provider) return `Model: ${name}`;
   return `${provider} | ${t('model')}: ${name}`;
+}
+
+/**
+ * The model stamp kept on one assistant reply: provider, id, and a display name
+ * when the model list knows it (a session only records provider and id).
+ */
+function modelStamp(model, models) {
+  if (!model || !(model.provider || model.id || model.name)) return null;
+  const list = Array.isArray(models) ? models : [];
+  const known = list.find((m) => m && m.provider === model.provider && m.id === model.id);
+  return {
+    provider: model.provider || null,
+    id: model.id || model.name || null,
+    name: model.name || (known && known.name) || null,
+  };
 }
 
 /**
@@ -2809,7 +2923,7 @@ function clockLabel(ts) {
   return d.toLocaleString(lang === 'th' ? 'th-TH' : undefined, opts);
 }
 
-function addMessage(kind, ts) {
+function addMessage(kind, ts, model = null) {
   emptyState.hidden = true;
   const wrap = document.createElement('div');
   // `fresh` gives the entrance animation to live messages only; a replayed
@@ -2819,7 +2933,7 @@ function addMessage(kind, ts) {
   const role = document.createElement('div');
   role.className = 'role';
   role.textContent =
-    kind === 'user' ? t('you') : kind === 'system' ? t('system') : messageAuthor();
+    kind === 'user' ? t('you') : kind === 'system' ? t('system') : messageAuthorFor(model);
   // When the message went out, or the answer came in. A replayed message keeps
   // the time it was stored with; a live one is stamped as it is drawn, which is
   // the moment it appeared on screen.
@@ -3197,7 +3311,7 @@ function holdMessage(view, wrap, { text, images, send, what, rowInto, onCancel }
       return;
     }
     // Transcript path: remove the entry and the bubble it drew.
-    const at = (view.messages || []).findIndex((m) => m.pending && m.holdId === record.id);
+    const at = (view.messages || []).findIndex((m) => m && m.pending && m.holdId === record.id);
     if (at !== -1) view.messages.splice(at, 1);
     if (wrap) wrap.remove();
     emptyState.hidden = (view.messages || []).length > 0;
@@ -3264,7 +3378,7 @@ function cancelHold(view, { silent = false } = {}) {
     record.onCancel(true);
     return;
   }
-  const at = (view.messages || []).findIndex((m) => m.pending && m.holdId === record.id);
+  const at = (view.messages || []).findIndex((m) => m && m.pending && m.holdId === record.id);
   if (at !== -1) view.messages.splice(at, 1);
   if (record.wrap) record.wrap.remove();
   emptyState.hidden = (view.messages || []).length > 0;
@@ -4273,9 +4387,11 @@ function renderActiveTab() {
   // messages were never lost (a restart proved it); only the drawing stopped.
   let drawn = 0;
   const gaps = [];
-  const draw = (m) => {
+  const draw = (m, index) => {
     if (m.kind === 'user') {
       const userWrap = renderUserMessage(m.text, [...(m.images || []), ...fileChipsFor(m.filePaths)], { imagePaths: m.imagePaths, cwd: view.cwd, ts: m.ts });
+      // Its place in the stored chat, so "My messages" can find the bubble again.
+      userWrap.dataset.msgIndex = String(index);
       currentAssistant = null;
     } else if (m.kind === 'assistant') {
       const text = m.text || '';
@@ -4288,7 +4404,8 @@ function renderActiveTab() {
       // "used tools 6 times" while streaming came back as four groups of two.
       // The bubble ends only where the turn does — at the next user message.
       const reuse = Boolean(currentAssistant);
-      const wrap = reuse ? currentAssistant : addMessage('assistant', m.ts);
+      // The label is this reply's own model, not the one picked now.
+      const wrap = reuse ? currentAssistant : addMessage('assistant', m.ts, modelStamp(m.model, view.models));
       currentAssistant = wrap;
       if (m.thinking) {
         const th = wrap.querySelector('.thinking');
@@ -4366,16 +4483,16 @@ function renderActiveTab() {
     }
   };
   const total = messages.length;
-  const drawRange = (from, to) => {
+  const drawRange = (from, to, list = messages) => {
     // Grouping walks forward and needs a clean start: a chunk that began on a tool
     // step would paint a second bubble header for the same turn.
     currentAssistant = null;
     const summaries = new Set();
     replayToolSummaries = summaries;
     for (let i = from; i < to; i += 1) {
-      const m = messages[i];
+      const m = list[i];
       try {
-        draw(m);
+        draw(m, i);
         drawn += 1;
         if (liveFrom !== null && i >= liveFrom && m && m.kind === 'assistant' && currentAssistant) {
           liveBubble = currentAssistant;
@@ -4435,69 +4552,145 @@ function renderActiveTab() {
     appendErrorBanner(t('turnUnfinished'), false, { onRetry: () => retryTurn(view) });
   }
 
-  // Ranges still to draw, nearest to the tail first: reading upward, the history
-  // arrives in the order it is being looked at.
-  const pending = [];
-  for (let at = tailFrom; at > 0; ) {
-    const from = at > RENDER_CHUNK_MESSAGES ? alignChunk(messages, at - RENDER_CHUNK_MESSAGES) : 0;
-    pending.push([from, at]);
-    at = from;
-  }
-  if (!pending.length) {
+  // Older history is drawn in chunks as the reader scrolls up (maybeLoadOlder),
+  // nearest to the tail first. Opening a long chat therefore costs only the tail:
+  // the rest is fetched from main one chunk at a time, when it is needed.
+  if (tailFrom <= 0) {
+    olderHistory = null;
     if (gaps.length) reportTranscriptGaps(view, gaps, total, drawn);
     return;
   }
 
   // The transcript's scroll anchor follows the visible messages while older
-  // chunks are prepended. The initial tail is pinned above. Avoid fighting the
-  // browser with a forced synchronous layout for every history chunk.
+  // chunks are prepended. Avoid fighting the browser with a forced synchronous
+  // layout for every history chunk.
   releaseBottomHold();
-  let topAnchor = null;
-  const paintNext = () => {
-    // Another repaint (a new message, a tab switch) owns the transcript now.
-    if (generation !== renderGeneration) return;
-    const quietIn = 120 - (performance.now() - lastComposerInputAt);
-    if (quietIn > 0 && document.activeElement === input) {
-      setTimeout(paintNext, quietIn);
-      return;
-    }
-    const [from, to] = pending.shift();
-    const wasAtBottom = pinnedToBottom;
-    // Only a reader who stayed put needs the old height to hold their place; the
-    // other branch jumps to the bottom anyway, so asking for it there is a whole
-    // page layout spent on a number nobody reads.
-    const heightBefore = wasAtBottom ? 0 : transcript.scrollHeight;
-    const before = new Set(transcript.childNodes);
+  const loader = {
+    generation,
+    tabId: view.tabId,
+    // Lowest stored index drawn so far; everything below it is still undrawn.
+    loadedFrom: tailFrom,
+    topAnchor: null,
+    inflight: null,
+    async loadOne() {
+      // Another repaint (a new message, a tab switch) owns the transcript now.
+      if (generation !== renderGeneration || loader.loadedFrom <= 0) return false;
+      const end = loader.loadedFrom;
+      // Main decides where the chunk starts (on a user message), so the renderer
+      // draws exactly what it sent.
+      const chunk = await fetchOlderChunk(view, end);
+      if (generation !== renderGeneration || !chunk) return false;
+      const wasAtBottom = pinnedToBottom;
+      // Only a reader who stayed put needs the old height to hold their place.
+      const heightBefore = wasAtBottom ? 0 : transcript.scrollHeight;
+      const beforeNodes = new Set(transcript.childNodes);
 
-    replayingTranscript = true;
-    try {
-      drawRange(from, to);
-    } finally {
-      replayingTranscript = false;
-    }
+      replayingTranscript = true;
+      try {
+        drawRange(chunk.from, end, view.messages);
+      } finally {
+        replayingTranscript = false;
+      }
 
-    const added = [...transcript.childNodes].filter((node) => !before.has(node));
-    const anchor = topAnchor || emptyState.nextSibling;
-    for (const node of added) transcript.insertBefore(node, anchor);
-    if (added.length) topAnchor = added[0];
+      const added = [...transcript.childNodes].filter((node) => !beforeNodes.has(node));
+      const anchor = loader.topAnchor || emptyState.nextSibling;
+      for (const node of added) transcript.insertBefore(node, anchor);
+      if (added.length) loader.topAnchor = added[0];
+      loader.loadedFrom = chunk.from;
 
-    // Keep an older reading position exact. Readers following the bottom only
-    // need one explicit pin when the background fill finishes.
-    if (!wasAtBottom) transcript.scrollTop += Math.max(0, transcript.scrollHeight - heightBefore);
-    else if (!pending.length) scrollToBottom();
+      // A reader who stayed put keeps their place; one at the bottom stays there.
+      if (!wasAtBottom) transcript.scrollTop += Math.max(0, transcript.scrollHeight - heightBefore);
+      else scrollToBottom();
 
-    if (pending.length) setTimeout(paintNext, 0);
-    else if (gaps.length) reportTranscriptGaps(view, gaps, total, drawn);
+      if (chunk.from <= 0 && gaps.length) reportTranscriptGaps(view, gaps, total, drawn);
+      return true;
+    },
   };
-  setTimeout(paintNext, 0);
+  olderHistory = loader;
+  // A short tail does not fill the window; pull in older chunks until it does.
+  maybeLoadOlder();
 }
 
 /** How much of a conversation has to be on screen before the window is usable. */
 const RENDER_TAIL_MESSAGES = 24;
-/** How much history each follow-up pass draws; roughly a long scroll of text. */
-const RENDER_CHUNK_MESSAGES = 30;
-/** Bumped by every repaint so a half-finished fill stops when a newer one starts. */
+/** Bumped by every repaint so a half-drawn history stops when a newer one starts. */
 let renderGeneration = 0;
+/** The chat on screen and the older part of it that is not drawn yet. */
+let olderHistory = null;
+
+/**
+ * Fetch the chunk of the chat that ends just before `before` and store it at its
+ * own positions. Null when it could not be had, or when the chat changed while it
+ * was on its way (a compaction or undo moves every index).
+ */
+async function fetchOlderChunk(view, before) {
+  const epoch = view.historyEpoch;
+  let res = null;
+  try {
+    res = await api.sessionHistoryRange(view.tabId, before);
+  } catch {
+    return null;
+  }
+  if (!res || view.historyEpoch !== epoch || !Array.isArray(res.messages)) return null;
+  if (!(res.from >= 0 && res.from < before)) return null;
+  res.messages.forEach((m, k) => {
+    view.messages[res.from + k] = m;
+  });
+  return { from: res.from };
+}
+
+/**
+ * One older chunk at a time. A second request waits for the first and shares its
+ * result, so a fast scroll cannot draw the same stretch twice.
+ */
+function loadOlderChunk(h) {
+  if (!h.inflight) h.inflight = h.loadOne().finally(() => { h.inflight = null; });
+  return h.inflight;
+}
+
+/**
+ * Draw older chunks while the reader is within one screen of the top. Each chunk
+ * moves the view down by its own height, so the text being read stays put and
+ * the next scroll-up finds more history already there.
+ */
+async function maybeLoadOlder() {
+  const h = olderHistory;
+  if (!h || h.generation !== renderGeneration) return;
+  while (h.generation === renderGeneration && h.loadedFrom > 0 && transcript.scrollTop <= transcript.clientHeight) {
+    if (!(await loadOlderChunk(h))) break;
+  }
+}
+
+/** Draw older chunks until the stored message at `index` is on screen. */
+async function loadOlderUntil(index) {
+  const h = olderHistory;
+  while (h && h.generation === renderGeneration && h.loadedFrom > 0 && h.loadedFrom > index) {
+    if (!(await loadOlderChunk(h))) break;
+  }
+}
+
+/** Draw the whole chat. Used when a search has to see every message. */
+async function loadAllOlder() {
+  const h = olderHistory;
+  while (h && h.generation === renderGeneration && h.loadedFrom > 0) {
+    if (!(await loadOlderChunk(h))) break;
+  }
+}
+
+/**
+ * User messages above the drawn part of the chat, in order, as stored. Main holds
+ * the whole chat, so the list comes from there; only the part above what is drawn
+ * is returned.
+ */
+async function undrawnUserEntries() {
+  const h = olderHistory;
+  if (!h || h.generation !== renderGeneration || h.loadedFrom <= 0) return [];
+  const all = await api.sessionUserIndex(h.tabId);
+  if (h.generation !== renderGeneration || !Array.isArray(all)) return [];
+  return all.filter((e) => e && e.index < h.loadedFrom);
+}
+
+transcript.addEventListener('scroll', maybeLoadOlder, { passive: true });
 let replayToolSummaries = null;
 let lastComposerInputAt = -Infinity;
 
@@ -5243,6 +5436,10 @@ function paintLlamaCppSettings() {
   }
   const cancel = el('llamacppCancel');
   if (cancel) cancel.hidden = phase !== 'downloading';
+  // Removing is the only way to get the disk back, so it is offered whenever
+  // there are files here — and never while a download is running.
+  const remove = el('llamacppRemove');
+  if (remove) remove.hidden = !s?.installed || busy;
   const toggle = el('llamacppEnabled');
   if (toggle) {
     // A model that is not installed has nothing to switch on yet.
@@ -5375,6 +5572,15 @@ async function llamaCppCall(fn) {
 
 el('llamacppInstall')?.addEventListener('click', () => llamaCppCall(() => api.llamacppSetup()));
 el('llamacppCancel')?.addEventListener('click', () => llamaCppCall(() => api.llamacppCancel()));
+el('llamacppRemove')?.addEventListener('click', () => {
+  showConfirmDialog({
+    kind: 'llamacppRemove',
+    title: t('llamacppRemoveTitle'),
+    sub: t('llamacppRemoveSub'),
+    target: llamacppStatus?.model || '',
+    action: t('llamacppRemoveAction'),
+  });
+});
 el('llamacppEnabled')?.addEventListener('change', () =>
   llamaCppCall(() => api.llamacppSetEnabled(el('llamacppEnabled').checked))
 );
@@ -5388,6 +5594,53 @@ function paintAutoCompact() {
 el('autoCompact')?.addEventListener('change', () => {
   autoCompactOn = Boolean(el('autoCompact').checked);
   api.setPrefs({ compaction: { enabled: autoCompactOn } }).catch(() => {});
+});
+
+/** Providers the ask_model tool can be pointed at. Names are brand names, not translated. */
+const ASK_MODEL_PROVIDERS = [
+  ['grok', 'Grok'],
+  ['google', 'Gemini'],
+  ['mistral', 'Mistral'],
+  ['openrouter', 'OpenRouter'],
+  ['deepseek', 'DeepSeek'],
+  ['zai', 'Z.ai'],
+  ['kilo', 'Kilo'],
+  ['coarena', 'Coarena'],
+  ['zro', 'ZRO'],
+  ['tokenharbor', 'Token Harbor'],
+  ['tokenrouter', 'TokenRouter'],
+  ['llm7', 'LLM7'],
+  ['nvidia', 'NVIDIA'],
+  ['openai', 'OpenAI'],
+];
+/** The ticked providers from prefs.json; `null` means nothing saved, so every provider. */
+let askModelChosen = null;
+
+/** Draws one tick box per provider. A box does nothing unless that provider has a key. */
+function paintAskModel() {
+  const box = el('askModelList');
+  if (!box) return;
+  box.textContent = '';
+  for (const [id, label] of ASK_MODEL_PROVIDERS) {
+    const row = document.createElement('label');
+    row.className = 'slide-switch';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.dataset.provider = id;
+    input.checked = askModelChosen === null || askModelChosen.includes(id);
+    const text = document.createElement('span');
+    text.textContent = label;
+    row.append(input, text);
+    box.append(row);
+  }
+}
+
+el('askModelList')?.addEventListener('change', () => {
+  const picked = [...document.querySelectorAll('#askModelList input[data-provider]')]
+    .filter((input) => input.checked)
+    .map((input) => input.dataset.provider);
+  askModelChosen = picked;
+  api.setPrefs({ askModelProviders: picked }).catch(() => {});
 });
 
 // Download progress comes from main while setup runs; repaint both the card and
@@ -6193,7 +6446,9 @@ async function warnUnreadableKeys() {
  * history change (undo, compact) still removes everything it should: those
  * messages were never pending.
  */
-function mergeIncomingMessages(view, incoming) {
+function mergeIncomingMessages(view, incoming, base = 0) {
+  // `incoming` is the newest window of the chat, which starts at `base` in the
+  // whole chat. Pending slots are whole-chat positions, so they are made relative.
   const next = Array.isArray(incoming) ? incoming.slice() : [];
   const local = (view && Array.isArray(view.messages) ? view.messages : []).filter((m) => m && m.pending);
   if (!local.length) return next;
@@ -6241,7 +6496,7 @@ function mergeIncomingMessages(view, incoming) {
     // that gains a saved-path note), and when it missed, the leftover copy fell
     // through to the tail — a second copy of the question, printed under the
     // answer it had already caused.
-    const slot = Number.isInteger(m.pendingAt) ? m.pendingAt : -1;
+    const slot = Number.isInteger(m.pendingAt) ? m.pendingAt - base : -1;
     if (slot >= 0 && !claimed.has(slot) && next[slot] && next[slot].kind === 'user') {
       claimed.add(slot);
       continue;
@@ -6262,10 +6517,50 @@ function mergeIncomingMessages(view, incoming) {
    */
   const out = next.slice();
   for (const m of kept) {
-    const wanted = Number.isInteger(m.pendingAt) ? m.pendingAt : out.length;
+    const wanted = Number.isInteger(m.pendingAt) ? m.pendingAt - base : out.length;
     out.splice(Math.max(0, Math.min(wanted, out.length)), 0, m);
   }
   return out;
+}
+
+/**
+ * The renderer's copy of a chat, at its whole-chat positions.
+ *
+ * Entries live at the index they have in the stored chat, so `pendingAt`, the
+ * drawn index and "My messages" all agree. Positions before the newest window stay
+ * empty until the reader scrolls up and that chunk is fetched. `keepOlder` keeps
+ * the chunks already fetched; it is only safe while the chat is the same one that
+ * they came from (a compaction or a switch moves every index).
+ */
+function historyFromState(view, state, keepOlder) {
+  const base = Number.isInteger(state.messagesFrom) && state.messagesFrom > 0 ? state.messagesFrom : 0;
+  const keep = Boolean(keepOlder) && view && Array.isArray(view.messages);
+  if (view && !keep) view.historyEpoch = (view.historyEpoch || 0) + 1;
+  const merged = mergeIncomingMessages(view, state.messages, base);
+  const out = keep ? view.messages.slice(0, base) : [];
+  out.length = base;
+  for (let k = 0; k < merged.length; k += 1) out[base + k] = merged[k];
+  return out;
+}
+
+/**
+ * How many questions the chat has. Main counts the whole chat; the view may hold
+ * only its newest window, so the count comes from main plus any message still
+ * being sent (it exists only in the view until main stores it).
+ */
+function userMessageCount(view) {
+  const users = (view.messages || []).filter((m) => m && m.kind === 'user');
+  if (!Number.isInteger(view.userCount)) return users.length;
+  return view.userCount + users.filter((m) => m.pending).length;
+}
+
+/** Whether the chat a state describes is the one the view already holds. */
+function sameHistory(view, state) {
+  return (
+    Boolean(view) &&
+    view.sessionId === state.sessionId &&
+    (view.archivedCount || 0) === (state.archivedCount || 0)
+  );
 }
 
 /**
@@ -6380,7 +6675,10 @@ function applyTabState(state, options = {}) {  if (!state) return;
       models: state.models || view.models || [],
       guest: state.guest,
       busy: Boolean(state.busy),
-      messages: mergeIncomingMessages(view, state.messages),
+      // Same chat: the chunks already fetched stay where they are.
+      messages: historyFromState(view, state, sameHistory(view, state)),
+      archivedCount: state.archivedCount || 0,
+      userCount: state.userCount,
       liveTurnStart: Number.isInteger(state.liveTurnStart) ? state.liveTurnStart : null,
       modelFallback: state.modelFallback || null,
       usage: state.usage || null,
@@ -6426,7 +6724,9 @@ function applyTabState(state, options = {}) {  if (!state) return;
       models: state.models || view.models || [],
       guest: state.guest,
       busy: Boolean(state.busy),
-      messages: mergeIncomingMessages(view, state.messages),
+      messages: historyFromState(view, state, false),
+      archivedCount: state.archivedCount || 0,
+      userCount: state.userCount,
       liveTurnStart: Number.isInteger(state.liveTurnStart) ? state.liveTurnStart : null,
       modelFallback: state.modelFallback || null,
       usage: state.usage || null,
@@ -6456,7 +6756,9 @@ function applyTabState(state, options = {}) {  if (!state) return;
     models: state.models || view.models || [],
     guest: state.guest,
     busy: Boolean(state.busy),
-    messages: mergeIncomingMessages(view, state.messages),
+    messages: historyFromState(view, state, false),
+    archivedCount: state.archivedCount || 0,
+    userCount: state.userCount,
     modelFallback: state.modelFallback || null,
     // Which entry the running turn starts at, as main computed it. Null means
     // "not running", and null is also what an older state carries.
@@ -6474,7 +6776,12 @@ function applyTabState(state, options = {}) {  if (!state) return;
   if (!state.busy) view.liveMessages = [];
   if (state.cwd) lastWorkspace = state.cwd;
   if (!view.label) view.label = state.name || deriveLabel(state);
+  // The chat being left was read while it was on screen, so its finish mark goes with it.
+  const leaving = views.get(activeTabId);
+  if (leaving && leaving !== view) leaving.doneUnseen = null;
   activeTabId = state.tabId;
+  // Opening a chat is how its "finished" dot is seen, so the dot goes with it.
+  view.doneUnseen = null;
   if (tabChanged) {
     loadComposer(view);
     restoreTabNotice(view);
@@ -6507,8 +6814,11 @@ function applyTabState(state, options = {}) {  if (!state) return;
   if (statusPopoverOpen()) paintTokenUsage(view);
 }
 
-function deriveLabel(state) {  const firstUser = (state.messages || []).find((m) => m.kind === 'user' && m.text);
-  if (firstUser) return MD.toPlainText(firstUser.text).slice(0, 42) || firstUser.text.slice(0, 42);
+function deriveLabel(state) {
+  // The first question of the whole chat comes from main; the window may not hold it.
+  const firstUser = (state.messages || []).find((m) => m && m.kind === 'user' && m.text);
+  const firstText = state.firstUserText || (firstUser && firstUser.text) || '';
+  if (firstText) return MD.toPlainText(firstText).slice(0, 42) || firstText.slice(0, 42);
   return state.cwd ? state.cwd.split(/[\\/]/).pop() : 'New session';
 }
 
@@ -6650,7 +6960,7 @@ async function renderSessionsNow(cwd) {
       created: new Date().toISOString(),
       modified: new Date().toISOString(),
       firstMessage: v.name || v.label || t('untitled'),
-      messageCount: (v.messages || []).filter((m) => m.kind === 'user').length,
+      messageCount: userMessageCount(v),
       pinned: known.pinned,
       color: known.color,
     });
@@ -6746,6 +7056,9 @@ async function renderSessionsNow(cwd) {
     const open = [...views.entries()].find(([, v]) => v.sessionId === s.id);
     const isActive = open && open[0] === activeTabId;
     btn.className = 'session-item' + (open ? ' open' : '') + (isActive ? ' active' : '');
+    // refreshSessionBusy() finds the row by this attribute. Without it every
+    // busy/settled repaint missed the row, so the spinner stayed until a re-render.
+    btn.dataset.sessionId = s.id;
     if (isActive) btn.setAttribute('aria-current', 'true');
     // The colour is drawn as a stripe down the left edge, so it shows for every
     // chat in the group at a glance instead of only on the one being hovered.
@@ -6754,16 +7067,16 @@ async function renderSessionsNow(cwd) {
 
     const busy = open?.[1]?.busy;
     const title = s.name || s.firstMessage || t('untitled');
-    // While this row is the one on screen, the border breathes and no dot is drawn:
-    // two "working" marks on the same row read as noise. A background tab keeps the
-    // dot, in the reserved left slot, so the chat name never shifts sideways.
+    // One status per row, always in the same place. The row on screen shows its
+    // state in the badge ("กำลังทำงาน" / "ปัจจุบัน"); a background chat shows a spinner
+    // or a done dot in the reserved left slot, so the chat name never shifts sideways.
     if (busy) btn.classList.add('busy');
-    const marker = busy && !isActive ? '<span class="s-spin"></span>' : s.pinned ? '\u{1F4CC}' : '';
+    const marker = rowSlotHtml(open?.[1], s.pinned);
     btn.innerHTML = `
       <span class="s-row">
         <span class="s-pin-slot" aria-hidden="true">${marker}</span>
         <span class="s-title">${escapeHtml(title)}</span>
-        ${isActive ? `<span class="s-current">${t('currentBadge')}</span>` : ''}
+        ${isActive ? `<span class="s-current${busy ? ' is-busy' : ''}">${t(busy ? 'workingBadge' : 'currentBadge')}</span>` : ''}
       </span>
       <span class="s-meta">${escapeHtml(formatSessionDate(new Date(s.created || s.modified)))}</span>
       ${sessionSnippets.has(s.id) ? `<span class="s-snippet">${escapeHtml(sessionSnippets.get(s.id))}</span>` : ''}
@@ -7241,6 +7554,8 @@ async function loadProfile() {
   // Auto-compaction ships on; only an explicit `false` in prefs turns it off.
   autoCompactOn = !(boot.prefs?.compaction?.enabled === false);
   paintAutoCompact();
+  askModelChosen = Array.isArray(boot.prefs?.askModelProviders) ? boot.prefs.askModelProviders : null;
+  paintAskModel();
   const brandEl = document.querySelector('.tb-brand');
   if (brandEl) brandEl.textContent = prof.brand || 'NTAPI';
   document.title = prof.brand || 'NTAPI';
@@ -7385,7 +7700,15 @@ function showCrashNotice(reason) {
   // only when the reader closes it or retries.
 }
 
-window.addEventListener('error', (e) => showCrashNotice(e.error || e.message));
+// Chromium reports "ResizeObserver loop completed with undelivered notifications"
+// as a window error when a resize callback changes layout in the same frame. It
+// is a harmless layout note, not a crash, so it must not raise the red banner.
+const BENIGN_WINDOW_ERROR = /^ResizeObserver loop/;
+window.addEventListener('error', (e) => {
+  const msg = typeof e.message === 'string' ? e.message : '';
+  if (!e.error && BENIGN_WINDOW_ERROR.test(msg)) return;
+  showCrashNotice(e.error || e.message);
+});
 window.addEventListener('unhandledrejection', (e) => showCrashNotice(e.reason));
 el('crashCopy')?.addEventListener('click', (e) => copySystemInfo(e.currentTarget));
 // A renderer-level failure has no turn to resume, so Retry starts the page over —
@@ -9024,6 +9347,11 @@ el('confirmDelete').addEventListener('click', async () => {
     return;
   }
 
+  if (state.kind === 'llamacppRemove') {
+    await llamaCppCall(() => api.llamacppRemove());
+    return;
+  }
+
   if (state.kind === 'signOut') {
     await api.accountSignOut();
     await renderAccount();
@@ -10198,25 +10526,12 @@ modelSelect.addEventListener('change', async () => {
     paintModelTrigger(m);
     syncModelMenuSelection();
     statusHint.textContent = `Model: ${m.name || m.id}`;
-    refreshMessageAuthors();
+    // Existing replies keep the label of the model that wrote them; the new
+    // model only labels the replies that come after this point.
   } catch (err) {
     showNotice(t('modelSwitchFailed', { error: err.message || err }));
   }
 });
-
-/**
- * Re-label assistant replies after the model changes.
- *
- * The label is read from the tab's live model, so every reply in the thread is
- * re-stamped rather than only the next one. One thread, one answering model at a
- * time, so a header that disagreed with the picker would just be confusing.
- */
-function refreshMessageAuthors() {
-  const label = messageAuthor();
-  for (const node of transcript.querySelectorAll('.msg.assistant > .role')) {
-    node.textContent = label;
-  }
-}
 
 /**
  * Slash commands shown when the composer starts with "/".
@@ -12761,8 +13076,15 @@ function placeStatusPopover() {
   const margin = 8;
   const left = Math.max(margin, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - margin));
   const top = Math.max(margin, Math.min(r.bottom + 8, window.innerHeight - h - margin));
-  pop.style.left = `${Math.round(left)}px`;
-  pop.style.top = `${Math.round(top)}px`;
+  // `position: fixed` is measured from the window only when no ancestor creates a
+  // containing block. #topbar has a backdrop-filter, which does, so its origin sits
+  // at the topbar's corner (260px right of the window edge with the sidebar open).
+  // Measure that origin once and subtract it, so the panel lands on the pill.
+  pop.style.left = '0px';
+  pop.style.top = '0px';
+  const origin = pop.getBoundingClientRect();
+  pop.style.left = `${Math.round(left - origin.left)}px`;
+  pop.style.top = `${Math.round(top - origin.top)}px`;
 }
 
 function setStatusPopover(open) {
@@ -13258,7 +13580,7 @@ function viewFor(payload) {
 function ensureLive(view) {
   if (payloadTabIsActive(view)) {
     if (!view.liveAssistant || !document.body.contains(view.liveAssistant)) {
-      view.liveAssistant = addMessage('assistant');
+      view.liveAssistant = addMessage('assistant', undefined, modelStamp(view.model, view.models));
       view.liveTools = view.liveAssistant.querySelector('.tools');
       // A rebuilt bubble carries no chips: repaint them from the view's own state, so
       // a repaint in the middle of a turn does not read as "nothing is running".
@@ -13454,7 +13776,11 @@ function liveEntry(view) {
   const live = (view.liveMessages = view.liveMessages || []);
   const last = live[live.length - 1];
   if (last && last.kind === 'assistant' && !last.sealed) return last;
+  // The reply keeps the model that was in effect when it started, so a repaint
+  // mid-turn still labels it correctly.
   const made = { kind: 'assistant', text: '', thinking: '', tools: [] };
+  const stamp = modelStamp(view.model, view.models);
+  if (stamp) made.model = stamp;
   live.push(made);
   return made;
 }
@@ -13575,13 +13901,16 @@ api.onToolStart((p) => {
   if (last && last.kind === 'assistant' && !last.sealed && String(last.text || '').trim()) {
     last.sealed = true;
   }
-  live.push({
+  const step = {
     kind: 'assistant',
     text: '',
     thinking: '',
     tools: [{ id: p.id, name: p.name, args: p.args }],
     sealed: true,
-  });
+  };
+  const stamp = modelStamp(view.model, view.models);
+  if (stamp) step.model = stamp;
+  live.push(step);
   if (!payloadTabIsActive(view)) {
     view.act = { ...(view.act || {}), tools: true, think: false, notes: false };
     return;
@@ -13807,6 +14136,13 @@ api.onSettled((p) => {
    * nothing the user could press changed that. The two things that must always
    * happen are now above the fragile part, and the bubble tidy-up is guarded.
    */
+  // How the turn ended, kept where the person will see it: the composer for the chat
+  // on screen (for a few seconds), the chat list dot for one they are not looking at.
+  const endKind = p.failed ? 'failed' : p.aborted ? 'stopped' : 'done';
+  if (payloadTabIsActive(view)) view.doneHint = { kind: endKind, at: Date.now() };
+  // Set for every chat, the one on screen included, so its row shows the finish
+  // without a switch. It clears when the reader leaves that chat (applyTabState).
+  view.doneUnseen = endKind;
   view.busy = false;
   view.steerPending = false;
   refreshSessionBusy();
@@ -13903,7 +14239,7 @@ api.onNotice((p) => {
 api.onCompaction?.((p) => {
   const view = viewFor(p);
   if (!view) return;
-  setCompacting(view, p.running);
+  setCompacting(view, p.running, { aborted: p.aborted });
   if (p.running) return;
   // The command that asked for this compaction prints its own result line, so the
   // running bar must not be taken away before that line is written.
@@ -14695,6 +15031,7 @@ Object.assign(STRINGS.en, {
   todos: 'Plan',
   paletteHint: '↑↓ move · Enter run · Esc close',
   questionTitle: 'The agent needs your decision',
+  questionRecommended: 'Suggested',
   answer: 'Answer',
   skip: 'Skip',
   noMatches: 'No matches',
@@ -14720,6 +15057,10 @@ Object.assign(STRINGS.en, {
   compactMarkHint: 'Messages above are kept for you to read; only the summary is sent to the AI, so they cost no tokens. Use /clear to remove everything.',
   compactMarkSummary: 'Show summary',
   compactMarkTokens: '{n} tokens before',
+  msgIndexBtn: 'My messages',
+  msgIndexTitle: 'Jump to a message you typed',
+  msgIndexEmpty: 'You have not typed a message in this chat yet.',
+  msgIndexNoText: '(file or picture)',
   compactFailed: 'Could not compact this conversation',
   exportDone: 'Conversation exported',
   contextHint: 'Context window used by this conversation',
@@ -14888,6 +15229,7 @@ Object.assign(STRINGS.th, {
   todos: 'แผนงาน',
   paletteHint: '↑↓ เลือก · Enter รัน · Esc ปิด',
   questionTitle: 'agent ต้องการคำตอบจากคุณ',
+  questionRecommended: 'แนะนำ',
   answer: 'ตอบ',
   skip: 'ข้าม',
   noMatches: 'ไม่พบ',
@@ -14913,6 +15255,10 @@ Object.assign(STRINGS.th, {
   compactMarkHint: 'ข้อความด้านบนยังเก็บไว้ให้อ่านย้อนหลัง แต่ไม่ได้ส่งให้ AI แล้ว (ส่งแค่สรุป จึงไม่กินโทเคน) · ถ้าอยากลบทั้งหมดใช้ /clear',
   compactMarkSummary: 'ดูสรุป',
   compactMarkTokens: 'ก่อนย่อ {n} โทเคน',
+  msgIndexBtn: 'ข้อความของฉัน',
+  msgIndexTitle: 'ไปยังข้อความที่คุณพิมพ์',
+  msgIndexEmpty: 'ยังไม่มีข้อความที่พิมพ์ในแชทนี้',
+  msgIndexNoText: '(ไฟล์หรือรูปภาพ)',
   compactFailed: 'ย่อประวัติไม่สำเร็จ',
   exportDone: 'ส่งออกบทสนทนาแล้ว',
   contextHint: 'พื้นที่บริบทที่บทสนทนานี้ใช้อยู่',
@@ -15520,7 +15866,7 @@ function closeFind() {
   findState.matches = [];
 }
 
-function runFind() {
+async function runFind() {
   const query = el('findInput').value;
   const count = el('findCount');
   findState.matches = [];
@@ -15530,6 +15876,10 @@ function runFind() {
     count.textContent = '0/0';
     return;
   }
+  // Search reads the drawn text only, so the older history is fetched and drawn first.
+  await loadAllOlder();
+  // The reader may have typed on while the chunks were on their way.
+  if (el('findInput').value !== query) return;
   const needle = query.toLowerCase();
   for (const node of transcriptTextNodes()) {
     const hay = node.nodeValue.toLowerCase();
@@ -15721,8 +16071,19 @@ async function runCompact(view) {
   view.compactManual = true;
   showNotice(`${t('compact')}…`, 0, view.tabId);
   try {
-    const res = await api.compact(view.tabId);
-    showNotice(res?.ok ? t('compactDone') : t('compactFailed'), 3200, view.tabId);
+    let res = null;
+    try {
+      res = await api.compact(view.tabId);
+    } catch (err) {
+      res = { ok: false, reason: err?.message || String(err) };
+    }
+    if (res?.ok) {
+      showNotice(t('compactDone'), 3200, view.tabId);
+    } else {
+      // The bridge already says why it failed; the line used to hide it.
+      console.log('compact failed:', res?.reason || 'no reason');
+      showNotice(`${t('compactFailed')}: ${res?.reason || '?'}`, 8000, view.tabId);
+    }
   } finally {
     // Cleared however the work ended: a compaction that throws must not leave the
     // composer locked with nothing running behind it.
@@ -15742,12 +16103,20 @@ async function runCompact(view) {
  * the same state, and the composer of a chat that is busy compacting has to stay
  * closed even while another chat is on screen.
  */
-function setCompacting(view, on) {
+function setCompacting(view, on, options) {
   if (!view) return;
+  const was = Boolean(view.compacting);
   view.compacting = Boolean(on);
+  if (view.compacting && !was) view.compactStartedAt = Date.now();
+  // Only a run that finished on its own teaches the estimate; an aborted one is shorter than a real one.
+  if (!view.compacting && was && view.compactStartedAt && !options?.aborted) {
+    rememberCompactMs(Date.now() - view.compactStartedAt);
+  }
+  if (!view.compacting) view.compactStartedAt = 0;
   if (!payloadTabIsActive(view)) return;
   updateSendState();
   input.placeholder = on ? t('placeholderCompacting') : view.busy ? t('placeholderBusy') : t('placeholderIdle');
+  paintWorkingHint();
 }
 
 async function exportConversation() {
@@ -15759,50 +16128,171 @@ async function exportConversation() {
 
 /* --------------------------- ask_user dialog ------------------------ */
 
-let questionPending = null;
+/*
+ * The card sits in #questionDock, above the composer. It is not a modal: the
+ * user can still scroll the chat to read the context. One card can hold several
+ * questions; each gets lettered choices (A, B, C…) and an optional free-text line.
+ * A single question with choices answers on the first click, as before.
+ */
+let questionCard = null; // { id, items, picks, root, send }
+
+const choiceLetter = (i) => String.fromCharCode(65 + i);
+
+function normalizeChoice(option) {
+  if (typeof option === 'string') return { label: option, recommended: false };
+  return { label: String(option?.label ?? ''), recommended: Boolean(option?.recommended) };
+}
+
+/** What the agent receives: the plain choice for one question, a numbered list for several. */
+function questionAnswerText(items, picks) {
+  if (items.length === 1) return picks[0];
+  return items.map((item, i) => `${i + 1}. ${item.question}: ${picks[i]}`).join('\n');
+}
+
+function removeQuestionCard() {
+  questionCard = null;
+  const dock = el('questionDock');
+  if (dock) {
+    dock.replaceChildren();
+    dock.hidden = true;
+  }
+}
 
 function showQuestion(payload) {
-  questionPending = payload;
-  // Line one is the decision, the lines under it are the fine print: read as one
-  // bold sentence the cost and the scope were skipped over (2026-11-26).
-  const [lead, ...rest] = String(payload.question || '').split('\n');
-  el('questionText').innerHTML = '';
-  const leadEl = document.createElement('strong');
-  leadEl.className = 'question-lead';
-  leadEl.textContent = lead;
-  el('questionText').appendChild(leadEl);
-  for (const line of rest) {
-    if (!line.trim()) continue;
-    const note = document.createElement('span');
-    note.className = 'question-note';
-    note.textContent = line;
-    el('questionText').appendChild(note);
-  }
-  const options = el('questionOptions');
-  options.innerHTML = '';
-  for (const option of payload.options || []) {
-    const label = typeof option === 'string' ? option : String(option?.label ?? '');
-    const tone = typeof option === 'string' ? '' : String(option?.tone || '');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = tone ? `question-option tone-${tone}` : 'question-option';
-    btn.textContent = label;
-    btn.addEventListener('click', () => answerQuestion(label));
-    options.appendChild(btn);
-  }
-  el('questionInput').value = '';
-  // The three buttons are the whole answer. Leaving the free-text box on screen
-  // made a permission request look like it also wanted a typed reply.
-  el('questionOverlay').classList.toggle('options-only', Boolean(payload.options?.length));
-  el('questionOverlay').hidden = false;
-  (payload.options?.length ? options.firstChild : el('questionInput'))?.focus();
+  // A new question while one is open means the old one was dropped: release it.
+  if (questionCard) api.respondQuestion(questionCard.id, null);
+  const items = (Array.isArray(payload.questions) && payload.questions.length
+    ? payload.questions
+    : [{ question: payload.question, options: payload.options || [] }]
+  ).map((item) => ({
+    question: String(item?.question ?? '').trim(),
+    options: (item?.options || []).map(normalizeChoice).filter((c) => c.label),
+  })).filter((item) => item.question);
+  if (!items.length) return;
+
+  const single = items.length === 1;
+  const picks = items.map(() => null);
+  const root = document.createElement('section');
+  root.className = 'question-card';
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-label', t('questionTitle'));
+
+  const head = document.createElement('p');
+  head.className = 'question-card-title';
+  head.textContent = t('questionTitle');
+  root.appendChild(head);
+
+  const card = { id: payload.id, items, picks, root, send: null };
+  const refreshSend = () => {
+    if (card.send) card.send.disabled = picks.some((p) => !p);
+  };
+
+  items.forEach((item, qi) => {
+    const block = document.createElement('div');
+    block.className = 'question-card-block';
+
+    const text = document.createElement('p');
+    text.className = 'question-card-q';
+    // Line one is the decision; lines under it are the fine print.
+    const [lead, ...rest] = item.question.split('\n');
+    const leadEl = document.createElement('strong');
+    leadEl.className = 'question-lead';
+    leadEl.textContent = (single ? '' : `${qi + 1}. `) + lead;
+    text.appendChild(leadEl);
+    for (const line of rest) {
+      if (!line.trim()) continue;
+      const note = document.createElement('span');
+      note.className = 'question-note';
+      note.textContent = line;
+      text.appendChild(note);
+    }
+    block.appendChild(text);
+
+    const choices = document.createElement('div');
+    choices.className = 'question-choices';
+    const textInput = document.createElement('input');
+    textInput.type = 'text';
+    textInput.className = 'question-card-input';
+    textInput.autocomplete = 'off';
+    textInput.placeholder = t('answerHint');
+
+    item.options.forEach((opt, oi) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `question-choice${opt.recommended ? ' recommended' : ''}`;
+      const letter = document.createElement('span');
+      letter.className = 'question-choice-letter';
+      letter.textContent = choiceLetter(oi);
+      const label = document.createElement('span');
+      label.className = 'question-choice-label';
+      label.textContent = opt.label;
+      btn.append(letter, label);
+      if (opt.recommended) {
+        const tag = document.createElement('span');
+        tag.className = 'question-choice-tag';
+        tag.textContent = t('questionRecommended');
+        btn.appendChild(tag);
+      }
+      btn.addEventListener('click', () => {
+        if (single) {
+          answerQuestion(opt.label);
+          return;
+        }
+        picks[qi] = opt.label;
+        textInput.value = '';
+        for (const other of choices.querySelectorAll('.question-choice')) other.classList.toggle('picked', other === btn);
+        refreshSend();
+      });
+      choices.appendChild(btn);
+    });
+    if (item.options.length) block.appendChild(choices);
+
+    // Free text: always there, so a question without choices can still be answered.
+    textInput.addEventListener('input', () => {
+      picks[qi] = textInput.value.trim() || null;
+      for (const other of choices.querySelectorAll('.question-choice')) other.classList.remove('picked');
+      refreshSend();
+    });
+    textInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        if (single || picks.every(Boolean)) answerQuestion(questionAnswerText(items, picks));
+      } else if (e.key === 'Escape') {
+        answerQuestion(null);
+      }
+    });
+    block.appendChild(textInput);
+    root.appendChild(block);
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'question-card-actions';
+  const skip = document.createElement('button');
+  skip.type = 'button';
+  skip.className = 'ghost';
+  skip.textContent = t('skip');
+  skip.addEventListener('click', () => answerQuestion(null));
+  const send = document.createElement('button');
+  send.type = 'button';
+  send.className = 'send';
+  send.textContent = t('answer');
+  send.disabled = true;
+  send.addEventListener('click', () => answerQuestion(questionAnswerText(items, picks)));
+  card.send = send;
+  actions.append(skip, send);
+  root.appendChild(actions);
+
+  questionCard = card;
+  const dock = el('questionDock');
+  dock.replaceChildren(root);
+  dock.hidden = false;
+  (root.querySelector('.question-choice') || root.querySelector('.question-card-input'))?.focus();
 }
 
 function answerQuestion(answer) {
-  if (!questionPending) return;
-  api.respondQuestion(questionPending.id, answer);
-  questionPending = null;
-  el('questionOverlay').hidden = true;
+  if (!questionCard) return;
+  api.respondQuestion(questionCard.id, answer);
+  removeQuestionCard();
   input.focus();
 }
 
@@ -16021,15 +16511,10 @@ el('paletteOverlay')?.addEventListener('click', (e) => {
   if (e.target === el('paletteOverlay')) closePalette();
 });
 
-el('questionSend')?.addEventListener('click', () => answerQuestion(el('questionInput').value));
-el('questionSkip')?.addEventListener('click', () => answerQuestion(null));
-el('questionInput')?.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    answerQuestion(e.target.value);
-  } else if (e.key === 'Escape') {
-    answerQuestion(null);
-  }
+// The agent's wait ended without an answer from this card (stop, or a newer
+// question): the card goes too, so it cannot be clicked into a dead request.
+api.onQuestionClosed?.((p) => {
+  if (questionCard && p?.id === questionCard.id) removeQuestionCard();
 });
 
 /* --------------------------- wiring: events ------------------------- */
@@ -16736,6 +17221,8 @@ el('guideSkip').addEventListener('click', endGuide);
 function renderCompactionMark(m) {
   const row = document.createElement('div');
   row.className = 'compact-mark';
+  // Title: a divider with the name of the step in a pill, so it reads as a break
+  // in the chat and not as one more message.
   const line = document.createElement('div');
   line.className = 'compact-mark-line';
   const label = document.createElement('span');
@@ -16744,13 +17231,18 @@ function renderCompactionMark(m) {
   label.title = t('compactMarkHint');
   line.appendChild(label);
   row.appendChild(line);
-  const hint = document.createElement('div');
+  // The explanation gets its own block under the title, and the token count sits
+  // on its own chip, so neither is squeezed into one muddy line.
+  const hint = document.createElement('p');
   hint.className = 'compact-mark-hint';
   hint.textContent = t('compactMarkHint');
-  if (m.tokensBefore) {
-    hint.textContent += ` · ${t('compactMarkTokens', { n: Number(m.tokensBefore).toLocaleString() })}`;
-  }
   row.appendChild(hint);
+  if (m.tokensBefore) {
+    const chip = document.createElement('span');
+    chip.className = 'compact-mark-chip';
+    chip.textContent = t('compactMarkTokens', { n: Number(m.tokensBefore).toLocaleString() });
+    row.appendChild(chip);
+  }
   if (m.summary) {
     const details = document.createElement('details');
     details.className = 'compact-mark-summary';
@@ -16765,6 +17257,105 @@ function renderCompactionMark(m) {
   transcript.appendChild(row);
   return row;
 }
+
+/*
+ * "My messages": a small index at the top of the chat listing what the reader
+ * typed, in order. A pick scrolls to that message and flashes it. The list is
+ * rebuilt every time it opens, so it always matches what is on screen now.
+ */
+(function setupMessageIndex() {
+  const btn = el('msgIndexBtn');
+  const list = el('msgIndexList');
+  if (!btn || !list) return;
+
+  const labelOf = (wrap) => {
+    const text = (wrap.querySelector('.bubble')?.textContent || '').replace(/\s+/g, ' ').trim();
+    return text || t('msgIndexNoText');
+  };
+
+  const close = () => {
+    list.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+  };
+
+  const jumpTo = (wrap) => {
+    if (!wrap || !wrap.isConnected) return;
+    wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    wrap.classList.remove('msg-index-hit');
+    void wrap.offsetWidth; // restart the flash if the same message is picked twice
+    wrap.classList.add('msg-index-hit');
+    wrap.addEventListener('animationend', () => wrap.classList.remove('msg-index-hit'), { once: true });
+  };
+
+  const oneLine = (text) => String(text || '').replace(/\s+/g, ' ').trim() || t('msgIndexNoText');
+
+  const build = async () => {
+    list.replaceChildren();
+    // Older messages are not drawn yet, so they are listed from the stored chat and
+    // drawn when picked. The rest are the bubbles on screen. Both keep chat order.
+    const older = await undrawnUserEntries();
+    const rows = [
+      ...older.map((e) => ({
+        index: e.index,
+        text: oneLine(e.text),
+        time: Number(e.ts) > 0 ? clockLabel(Number(e.ts)) : '',
+      })),
+      ...[...transcript.querySelectorAll('.msg.user')].map((wrap) => ({
+        wrap,
+        text: labelOf(wrap),
+        time: wrap.querySelector('.msg-time')?.textContent || '',
+      })),
+    ];
+    if (!rows.length) {
+      const empty = document.createElement('div');
+      empty.className = 'msg-index-empty';
+      empty.textContent = t('msgIndexEmpty');
+      list.appendChild(empty);
+      return;
+    }
+    rows.forEach((row, i) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'msg-index-item';
+      item.title = row.text;
+      const num = document.createElement('span');
+      num.className = 'msg-index-num';
+      num.textContent = String(i + 1);
+      const body = document.createElement('span');
+      body.className = 'msg-index-text';
+      body.textContent = row.text;
+      const time = document.createElement('span');
+      time.className = 'msg-index-time';
+      time.textContent = row.time;
+      item.append(num, body, time);
+      item.addEventListener('click', async () => {
+        close();
+        if (row.wrap) return jumpTo(row.wrap);
+        // The chunk that holds the message is fetched and drawn first.
+        await loadOlderUntil(row.index);
+        jumpTo(transcript.querySelector(`.msg.user[data-msg-index="${row.index}"]`));
+      });
+      list.appendChild(item);
+    });
+  };
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!list.hidden) return close();
+    list.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    build();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!list.hidden && !e.target.closest?.('#msgIndex')) close();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !list.hidden) {
+      close();
+      btn.focus();
+    }
+  });
+})();
 
 
 /*

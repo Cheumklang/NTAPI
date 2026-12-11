@@ -131,7 +131,9 @@ if (typeof clockFn === 'function') {
 
 check('the stamp is an element of its own', /time\.className = 'msg-time'/.test(app));
 check('a replayed question keeps its stored time', /renderUserMessage\(m\.text, .*ts: m\.ts/.test(app));
-check('a replayed answer keeps its stored time', /addMessage\('assistant', m\.ts\)/.test(app));
+// The call grew a third argument (the model stamp), so the check only pins the
+// stored timestamp, not the whole signature.
+check('a replayed answer keeps its stored time', /addMessage\('assistant', m\.ts[,)]/.test(app));
 check('the stamp sits beside the name, not inside the text', /role\.appendChild\(time\)/.test(app));
 check('the stamp has its own style', /\.msg-time \{/.test(css));
 

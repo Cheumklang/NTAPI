@@ -236,12 +236,28 @@ if (typeof merge === 'function') {
     { kind: 'assistant', text: 'คำตอบ' },
   ]);
   check('an unwritten copy keeps its slot, not the tail', out10[2].text === 'ยังไม่ถูกเขียน');
+// 9. A windowed chat: the window starts at whole-chat position 100. The pending copy
+  // was written at position 102; the session holds an answer there (window index 2),
+  // so the copy goes before that answer, not at the end of the window.
+  const viewW = { messages: [{ kind: 'user', text: 'typed now', pending: true, pendingAt: 102 }] };
+  const windowW = [
+    { kind: 'user', text: 'q100' },
+    { kind: 'assistant', text: 'a100' },
+    { kind: 'assistant', text: 'a101' },
+    { kind: 'assistant', text: 'a102' },
+  ];
+  const outW = merge(viewW, windowW, 100);
+  check('a pending message in a window keeps its whole-chat slot',
+    outW.map((m) => m.text).join('|') === 'q100|a100|typed now|a101|a102',
+    outW.map((m) => m.text).join('|'));
 }
+
 
 // --- wiring: submit must mark what it sends, applyTabState must merge ------
 
 const applyBody = body('applyTabState');
-check('applyTabState uses the merge helper', /mergeIncomingMessages\(/.test(applyBody));
+check('applyTabState builds history through the merge helper', /historyFromState\(/.test(applyBody));
+check('the window is merged at its position in the whole chat', /function historyFromState[\s\S]*?mergeIncomingMessages\(view, state\.messages, base\)/.test(src));
 check('applyTabState no longer assigns messages directly',
   !/messages:\s*state\.messages\s*\|\|/.test(applyBody));
 

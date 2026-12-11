@@ -99,6 +99,39 @@ function check(name, ok, detail) {
   const cancelled = llama.cancelSetup();
   check('cancelling setup returns to idle', cancelled.phase === 'idle' && cancelled.progress === null, cancelled);
 
+  /* Turning the switch off only stops the server: the 5.8 GB stays on disk, and
+   * there was no way to reclaim it from the window (2026-12-06). */
+  const remover = createLlamaCpp({ dir });
+  check('removing is offered as its own action', typeof remover.remove === 'function');
+  const removed = await remover.remove();
+  check('removing clears the installed flag', removed.installed === false, removed.installed);
+  check('and leaves the module idle, not in an error', removed.phase === 'idle' && !removed.error, removed);
+  check('the weights are gone from disk', !fs.existsSync(path.join(dir, 'models', MODEL_FILE)));
+  check('so is the projector', !fs.existsSync(path.join(dir, 'models', MMPROJ_FILE)));
+  check('and the unpacked binaries', !fs.existsSync(path.join(dir, `llama-${RELEASE}`)));
+  check('the folder itself stays for a later install', fs.existsSync(dir));
+
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'llamacpp.js'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
+  const preloadSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'preload.js'), 'utf8');
+  const rendererSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'index.html'), 'utf8');
+
+  check(
+    'a download in progress is not deleted underneath itself',
+    /if \(phase === 'downloading'\) throw new Error\('a download in progress cannot be removed'\)/.test(src)
+  );
+  check('the window can ask for the removal', /ipcMain\.handle\('llamacpp:remove'/.test(mainSrc));
+  check('and the preload exposes it', /llamacppRemove: \(\) => ipcRenderer\.invoke\('llamacpp:remove'\)/.test(preloadSrc));
+  check('the card has a button for it', /id="llamacppRemove"/.test(htmlSrc));
+  check('the button is hidden until there is something to delete', /remove\.hidden = !s\?\.installed \|\| busy/.test(rendererSrc));
+  check('deleting asks first', /kind: 'llamacppRemove'/.test(rendererSrc) && /state\.kind === 'llamacppRemove'/.test(rendererSrc));
+  check(
+    'both languages name the action and the question',
+    (rendererSrc.match(/llamacppRemoveAction:/g) || []).length === 2 &&
+      (rendererSrc.match(/llamacppRemoveSub:/g) || []).length === 2
+  );
+
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failures ? `\n${failures} local-vision check(s) failed` : '\nAll local-vision checks passed.');
   process.exit(failures ? 1 : 0);

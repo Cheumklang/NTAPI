@@ -161,4 +161,99 @@ async function summarizeWithProvider({ provider, baseUrl, apiKey, model, text, l
   return { ok: true, status: res.status, summary: answer };
 }
 
-module.exports = { summarizeWithProvider, summaryPrompt, firstText };
+/**
+ * One plain question to a provider, for the `ask_model` tool.
+ *
+ * Same three request shapes as the summary above, but the prompt is the caller's
+ * own and the answer is the full text. Never throws: a refusal, a timeout or an
+ * empty answer comes back as `{ ok: false, error }` with the key taken out.
+ *
+ * @param {object} input
+ * @param {string} input.provider   provider id, e.g. `openrouter`
+ * @param {string} input.baseUrl    endpoint root, no trailing slash
+ * @param {string} input.apiKey     the credential the app already holds
+ * @param {string} input.model      a model id that provider serves
+ * @param {string} input.prompt     the complete question
+ * @param {number} [input.maxTokens]
+ * @param {number} [input.timeoutMs]
+ * @param {Function} [input.fetchImpl]
+ */
+async function askWithProvider({ provider, baseUrl, apiKey, model, prompt, maxTokens, timeoutMs, fetchImpl } = {}) {
+  const id = String(provider || '').trim();
+  const root = String(baseUrl || '').replace(/\/+$/, '');
+  const key = String(apiKey || '').trim();
+  const name = String(model || '').trim();
+  const question = String(prompt || '').trim();
+  if (!root || !key || !name) return { ok: false, error: 'No key or model is set for this provider.' };
+  if (!question) return { ok: false, error: 'The question is empty.' };
+
+  const cap = Math.min(4096, Math.max(64, Math.round(Number(maxTokens) || 1024)));
+  const wait = Math.max(1000, Math.round(Number(timeoutMs) || 60000));
+
+  let url;
+  let init;
+  if (ANTHROPIC_PROVIDERS.has(id)) {
+    url = `${root}/v1/messages`;
+    init = {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify(anthropicBody(name, question, cap)),
+    };
+  } else if (GOOGLE_PROVIDERS.has(id)) {
+    url = `${root}/models/${encodeURIComponent(name)}:generateContent?key=${encodeURIComponent(key)}`;
+    init = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(googleBody(question, cap)),
+    };
+  } else if (id) {
+    url = `${root}/chat/completions`;
+    init = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: name,
+        messages: [{ role: 'user', content: question }],
+        max_tokens: cap,
+        temperature: 0.2,
+      }),
+    };
+  } else {
+    return { ok: false, unsupported: true, error: 'That provider cannot answer a question.' };
+  }
+
+  init.signal = AbortSignal.timeout(wait);
+  const doFetch = fetchImpl || fetch;
+
+  let res;
+  try {
+    res = await doFetch(url, init);
+  } catch (err) {
+    const name2 = err && typeof err === 'object' ? err.name : '';
+    if (name2 === 'TimeoutError' || name2 === 'AbortError') {
+      return { ok: false, timedOut: true, error: `No answer from ${id} in time.` };
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    return { ok: false, offline: true, error: `Could not reach ${id} (${message}).` };
+  }
+
+  const raw = await res.text().catch(() => '');
+  let body = null;
+  try {
+    body = raw ? JSON.parse(raw) : null;
+  } catch {}
+  if (!res.ok) {
+    const message = body?.error?.message || body?.error || body?.message || `HTTP ${res.status}`;
+    return { ok: false, status: res.status, error: String(message).split(key).join('[key]') };
+  }
+
+  const answer = firstText(body);
+  if (!answer) return { ok: false, status: res.status, error: 'The provider returned no text.' };
+  return { ok: true, status: res.status, text: answer };
+}
+
+module.exports = { summarizeWithProvider, summaryPrompt, firstText, askWithProvider };

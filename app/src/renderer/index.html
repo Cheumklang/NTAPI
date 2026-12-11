@@ -40,6 +40,7 @@
           <span>NTAPI</span>
           <span class="brand-count online" id="brandOnline" hidden></span>
           <span class="badge" id="guestBadge" hidden data-i18n="guestBadge">guest</span>
+          <div class="brand-actions">
           <button id="langBtn" class="chip-btn" data-i18n-title="languageBtn">EN</button>
           <!--
             Light/dark. It sits in the brand row next to the language chip: it is
@@ -62,6 +63,7 @@
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </button>
+          </div>
         </div>
 
         <!--
@@ -827,6 +829,22 @@
           data-i18n-title="jumpLatest"
           data-i18n="jumpToBottom"
         >Newest</button>
+        <!--
+          Index of what the reader typed, in order. It is rebuilt each time it opens,
+          so it matches the chat on screen now; a pick scrolls to that message.
+        -->
+        <div id="msgIndex" class="msg-index">
+          <button
+            id="msgIndexBtn"
+            class="msg-index-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="msgIndexList"
+            data-i18n-title="msgIndexTitle"
+            data-i18n="msgIndexBtn"
+          >My messages</button>
+          <div id="msgIndexList" class="msg-index-list" hidden></div>
+        </div>
         </div>
 
         <footer id="composer">
@@ -834,6 +852,8 @@
                crowded the composer. The same review dialog is still reachable
                from the command palette (Ctrl+P → "Changes in this session"). -->
           <div id="todoPanel" class="todo-panel" hidden role="status" aria-live="polite"></div>
+          <!-- Questions the agent asks (ask_user) sit here, above the composer, until answered. -->
+          <div id="questionDock" class="question-dock" hidden></div>
           <div id="notice" class="notice" hidden>
             <!-- The text and its countdown live in separate nodes: the countdown is
                  rewritten twice a second, and putting it in the same node would mean
@@ -913,19 +933,6 @@
         <input id="paletteInput" class="palette-input" data-i18n-ph="paletteTaskHint" placeholder="Type a command or a task…" data-i18n-aria="ariaCommands" aria-label="Commands" />
         <div id="paletteList" class="palette-list" role="listbox"></div>
         <div class="dialog-hint" data-i18n="paletteHint">↑↓ move · Enter run · Esc close</div>
-      </div>
-    </div>
-
-    <div id="questionOverlay" class="overlay" hidden>
-      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="questionTitle">
-        <h2 id="questionTitle" data-i18n="questionTitle">The agent needs your decision</h2>
-        <p id="questionText" class="dialog-sub"></p>
-        <div id="questionOptions" class="question-options"></div>
-        <input id="questionInput" class="field" data-i18n-ph="answerHint" placeholder="Type your answer" autocomplete="off" />
-        <div class="dialog-actions">
-          <button id="questionSkip" class="ghost" data-i18n="skip">Skip</button>
-          <button id="questionSend" class="send" data-i18n="answer">Answer</button>
-        </div>
       </div>
     </div>
 
@@ -1224,6 +1231,7 @@
                       <div class="provider-actions">
                         <button id="llamacppInstall" class="ghost small" data-i18n="llamacppInstall">Install</button>
                         <button id="llamacppCancel" class="ghost small" data-i18n="llamacppCancel" hidden>Cancel</button>
+                        <button id="llamacppRemove" class="ghost small danger" data-i18n="llamacppRemove" hidden>Remove model</button>
                       </div>
                       <div class="provider-card-foot">
                         <span class="settings-hint" data-i18n="llamacppCost">A free way to look at pictures</span>
@@ -1771,6 +1779,14 @@
                   When a conversation comes close to what the model can hold, the app pauses,
                   summarises the older part, and carries on with the same task instead of stopping.
                 </p>
+              </div>
+
+              <div class="settings-group">
+                <div class="settings-head" data-i18n="askModelHead">Ask other models</div>
+                <p class="settings-hint" data-i18n="askModelHint">
+                  Pick the providers the chat's model may ask through the ask_model tool. Only providers with a saved key are ever called.
+                </p>
+                <div id="askModelList"></div>
               </div>
 
               <div class="settings-group">

@@ -33,7 +33,7 @@ check('the transcript is drawn entry by entry', () => {
   // The loop must isolate each message. A guard around the whole loop would still
   // stop at the first bad entry — which is the bug.
   assert.match(app, /for \(let i = from; i < to; i \+= 1\) \{/);
-  assert.match(app, /for \(let i = from; i < to; i \+= 1\) \{\s*\n\s*const m = messages\[i\];\s*\n\s*try \{/);
+  assert.match(app, /for \(let i = from; i < to; i \+= 1\) \{\s*\n\s*const m = list\[i\];\s*\n\s*try \{/);
 });
 
 check('a failed entry does not become a missing tail', () => {

@@ -387,6 +387,10 @@
       en: 'Could not save attachment: {error}',
       th: 'บันทึกไฟล์แนบไม่สำเร็จ: {error}',
     },
+    'notice.peerMessage': {
+      en: 'Message from {from}: {preview}',
+      th: 'ข้อความจาก {from}: {preview}',
+    },
     'notice.browserError': {
       en: 'Browser error ({code}): {message}',
       th: 'เบราว์เซอร์ผิดพลาด ({code}): {message}',

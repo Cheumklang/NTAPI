@@ -158,6 +158,7 @@ contextBridge.exposeInMainWorld('freepi', {
   llamacppStatus: () => ipcRenderer.invoke('llamacpp:status'),
   llamacppSetup: () => ipcRenderer.invoke('llamacpp:setup'),
   llamacppCancel: () => ipcRenderer.invoke('llamacpp:cancel'),
+  llamacppRemove: () => ipcRenderer.invoke('llamacpp:remove'),
   llamacppSetEnabled: (enabled) => ipcRenderer.invoke('llamacpp:setEnabled', { enabled }),
   onLlamaCppProgress: on('llamacpp:progress'),
   visionGet: () => ipcRenderer.invoke('vision:get'),
@@ -210,6 +211,10 @@ contextBridge.exposeInMainWorld('freepi', {
   undo: (tabId) => ipcRenderer.invoke('session:undo', tabId),
   redo: (tabId, entryId) => ipcRenderer.invoke('session:redo', { tabId, entryId }),
   compact: (tabId, instructions) => ipcRenderer.invoke('session:compact', { tabId, instructions }),
+  // Older history in chunks: the chunk that ends before `before`, and the user
+  // messages of the whole chat for "My messages".
+  sessionHistoryRange: (tabId, before) => ipcRenderer.invoke('session:history-range', { tabId, before }),
+  sessionUserIndex: (tabId) => ipcRenderer.invoke('session:user-index', { tabId }),
   exportSession: (tabId) => ipcRenderer.invoke('session:export', tabId),
   setThinking: (tabId, level) => ipcRenderer.invoke('session:thinking', { tabId, level }),
   runShell: (tabId, command) => ipcRenderer.invoke('shell:run', { tabId, command }),
@@ -259,6 +264,7 @@ contextBridge.exposeInMainWorld('freepi', {
   onTurnStart: on('agent:turnStart'),
   onTodos: on('agent:todos'),
   onQuestion: on('agent:question'),
+  onQuestionClosed: on('agent:question-closed'),
   onBashStart: on('agent:bashStart'),
   onBashChunk: on('agent:bashChunk'),
   onBashEnd: on('agent:bashEnd'),

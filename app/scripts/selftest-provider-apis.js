@@ -244,10 +244,13 @@ async function main() {
     'ui: the question leads with one bold line and greys the fine print',
     /question-lead/.test(app) && /question-note/.test(app) && /\.question-lead \{/.test(css) && /\.question-note \{/.test(css)
   );
-  check('ui: the free-text box is hidden when the answer is a button', /options-only/.test(app) && /#questionOverlay\.options-only .dialog-actions/.test(css));
   check(
-    'ui: the consent dialog is the app dialog, rendered from the same options',
-    /questionOverlay/.test(html) && /questionOptions/.test(html)
+    'ui: the question is a card above the composer, with lettered choices',
+    /question-card/.test(app) && /questionDock/.test(html) && /question-choice-letter/.test(app) && /\.question-choice \{/.test(css)
+  );
+  check(
+    'ui: a single question with choices answers on the first click',
+    /if \(single\) \{\s*answerQuestion\(opt\.label\)/.test(app)
   );
 
   fs.rmSync(dir, { recursive: true, force: true });

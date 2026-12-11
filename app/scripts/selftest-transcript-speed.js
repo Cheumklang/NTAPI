@@ -15,6 +15,7 @@ const path = require('node:path');
 
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const app = read('src/renderer/app.js');
+const mainJs = read('src/main.js');
 
 let pass = 0;
 function check(name, fn) {
@@ -30,28 +31,38 @@ function check(name, fn) {
 const render = app.slice(app.indexOf('function renderActiveTab()'), app.indexOf('/** How much of a conversation has to be on screen'));
 assert.ok(render.length > 1000, 'renderActiveTab() not found');
 
-check('the end of the chat is drawn before the history above it', () => {
+check('the end of the chat is drawn before anything above it', () => {
   const tail = render.indexOf('drawRange(tailFrom, total);');
-  const rest = render.indexOf('setTimeout(paintNext, 0);');
+  const keep = render.indexOf('olderHistory = loader;');
   assert.ok(tail > 0, 'no tail-first draw');
-  assert.ok(rest > tail, 'the follow-up pass must be scheduled after the tail');
+  assert.ok(keep > tail, 'the older history must be set up only after the tail');
 });
 
-check('the blocking pass is bounded, not the whole conversation', () => {
+check('nothing above the tail is drawn up front, so opening a chat stays cheap', () => {
+  assert.doesNotMatch(render, /setTimeout\(paintNext/);
   assert.match(app, /const RENDER_TAIL_MESSAGES = 24;/);
-  assert.match(app, /const RENDER_CHUNK_MESSAGES = 30;/);
+  assert.match(app, /async function fetchOlderChunk\(view, before\)/);
+  assert.match(app, /api\.sessionHistoryRange\(view\.tabId, before\)/);
   assert.match(render, /RENDER_TAIL_MESSAGES \* 2/);
 });
 
-check('history arrives in follow-up passes, not one big one', () => {
-  assert.match(render, /pending\.shift\(\)/);
-  assert.match(render, /if \(pending\.length\) setTimeout\(paintNext, 0\);/);
+check('older history is drawn in chunks when the reader reaches the top', () => {
+  assert.match(app, /async function maybeLoadOlder\(\)/);
+  assert.match(app, /transcript\.scrollTop <= transcript\.clientHeight/);
+  assert.match(app, /transcript\.addEventListener\('scroll', maybeLoadOlder, \{ passive: true \}\);/);
+  assert.match(render, /fetchOlderChunk\(view, end\)/);
+  assert.match(app, /function loadOlderChunk\(h\)[\s\S]*?h\.inflight/);
 });
 
-check('a newer repaint cancels the fill that is still running', () => {
+check('a newer repaint cancels the older chunks that are still pending', () => {
   assert.match(render, /const generation = \+\+renderGeneration;/);
-  assert.match(render, /if \(generation !== renderGeneration\) return;/);
+  assert.match(render, /if \(generation !== renderGeneration \|\| loader\.loadedFrom <= 0\) return false;/);
   assert.match(app, /let renderGeneration = 0;/);
+});
+
+check('inserting above the view does not move the text being read', () => {
+  assert.match(render, /if \(!wasAtBottom\) transcript\.scrollTop \+= Math\.max\(0, transcript\.scrollHeight - heightBefore\);/);
+  assert.match(render, /else scrollToBottom\(\);/);
 });
 
 check('a chunk never starts mid-turn, which would split a bubble', () => {
@@ -62,18 +73,33 @@ check('a chunk never starts mid-turn, which would split a bubble', () => {
 
 check('the window is usable before the history is finished', () => {
   const busy = render.indexOf('setBusy(Boolean(view.busy));');
-  const schedule = render.indexOf('setTimeout(paintNext, 0);');
-  assert.ok(busy > 0 && schedule > busy, 'busy/scroll must run with the tail, not after the fill');
+  const keep = render.indexOf('olderHistory = loader;');
+  assert.ok(busy > 0 && keep > busy, 'busy/scroll must run with the tail, not after the older history');
 });
 
-check('inserting above the view does not move the text being read', () => {
-  assert.match(render, /transcript\.scrollTop \+= Math\.max\(0, transcript\.scrollHeight - heightBefore\);/);
-  assert.match(render, /else if \(!pending\.length\) scrollToBottom\(\);/);
+check('search and "My messages" can reach history that is not drawn yet', () => {
+  assert.match(app, /function runFind\(\)[\s\S]*?loadAllOlder\(\);/);
+  assert.match(app, /async function undrawnUserEntries\(\)/);
+  assert.match(app, /await loadOlderUntil\(row\.index\);/);
+  assert.match(app, /userWrap\.dataset\.msgIndex = String\(index\);/);
 });
 
-check('background history yields while the composer is receiving input', () => {
-  assert.ok(render.indexOf('setTimeout(paintNext, quietIn)') < render.indexOf('pending.shift()'));
-  assert.match(app, /lastComposerInputAt = performance\.now\(\);/);
+check('opening sends only the newest window; older chunks come from main on request', () => {
+  assert.match(mainJs, /const windowFrom = historyWindowStart\(messages, HISTORY_WINDOW\);/);
+  assert.match(mainJs, /messages: messages\.slice\(windowFrom\)/);
+  assert.match(mainJs, /ipcMain\.handle\('session:history-range'/);
+  assert.match(mainJs, /ipcMain\.handle\('session:user-index'/);
+  assert.match(app, /messagesFrom/);
+});
+
+check('each reply is labelled by the model recorded on it, not the picker', () => {
+  // Session replies carry the provider and model that wrote them.
+  assert.match(mainJs, /model: m\.provider && m\.model \? \{ provider: m\.provider, id: m\.model \} : null,/);
+  // Drawing a stored reply uses its own stamp.
+  assert.match(app, /addMessage\('assistant', m\.ts, modelStamp\(m\.model, view\.models\)\)/);
+  assert.match(app, /function addMessage\(kind, ts, model = null\)/);
+  // Changing the picker must not rewrite replies that are already on screen.
+  assert.doesNotMatch(app, /refreshMessageAuthors/);
 });
 
 check('replay refreshes each tool group after drawing its cards', () => {
@@ -81,9 +107,8 @@ check('replay refreshes each tool group after drawing its cards', () => {
   assert.match(render, /for \(const tools of summaries\) refreshToolsSummary\(tools\);/);
 });
 
-check('a gap is still reported, and only once the drawing is done', () => {
-  assert.match(render, /else if \(gaps\.length\) reportTranscriptGaps\(view, gaps, total, drawn\);/);
-  assert.match(render, /if \(!pending\.length\) \{\s*\n\s*if \(gaps\.length\) reportTranscriptGaps\(view, gaps, total, drawn\);/);
+check('a gap is still reported, once the drawing is done', () => {
+  assert.match(render, /if \(chunk\.from <= 0 && gaps\.length\) reportTranscriptGaps\(view, gaps, total, drawn\);/);
 });
 
 console.log(`${pass} checks passed`);

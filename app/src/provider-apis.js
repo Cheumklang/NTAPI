@@ -318,6 +318,38 @@ const PROVIDER_APIS = {
           return { text: '', files: [{ kind: 'bytes', buffer: wavFromPcm(pcm, rate), ext: '.wav' }] };
         },
       },
+      // Google Search grounding: Gemini searches, then answers with sources.
+      'web.search': {
+        method: 'POST',
+        path: '/models/{model}:generateContent',
+        model: 'gemini-3.7-flash',
+        summary: 'ค้นเว็บด้วย Google Search แล้วสรุปพร้อมลิงก์อ้างอิง',
+        cost: 'เสียเงินตามโทเคนและค่าค้นหาของ Google',
+        params: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'The search, written as it would be typed into a search engine' },
+          },
+          required: ['query'],
+        },
+        body: (p) => ({
+          json: {
+            contents: [{ role: 'user', parts: [{ text: String(p.query || '') }] }],
+            tools: [{ google_search: {} }],
+          },
+        }),
+        parse: (res) => {
+          const cand = res.json?.candidates?.[0] || {};
+          const answer = (cand.content?.parts || []).map((part) => part.text || '').join('').trim();
+          const seen = new Set();
+          const sources = (cand.groundingMetadata?.groundingChunks || [])
+            .map((chunk) => chunk.web)
+            .filter((web) => web && web.uri && !seen.has(web.uri) && seen.add(web.uri));
+          const list = sources.map((web, i) => `${i + 1}. ${web.title || web.uri}\n${web.uri}`);
+          const text = [answer, list.length ? `Sources:\n${list.join('\n')}` : ''].filter(Boolean).join('\n\n');
+          return { text, files: [] };
+        },
+      },
       'media.analyze': {
         method: 'POST',
         path: '/models/{model}:generateContent',
@@ -376,6 +408,44 @@ const PROVIDER_APIS = {
     headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
     capabilities: {
       chat: openAiChat({ model: 'openai/gpt-4o-mini' }),
+      // Web search through OpenRouter's `web` plugin: the answer comes back
+      // with url_citation sources, so web_search needs no FreePi account.
+      'web.search': {
+        method: 'POST',
+        path: '/chat/completions',
+        model: 'openai/gpt-4o-mini',
+        summary: 'ค้นเว็บแล้วสรุปพร้อมลิงก์อ้างอิง',
+        cost: 'เสียเงินตามโทเคนและค่าค้นเว็บของ OpenRouter',
+        params: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'The search, written as it would be typed into a search engine' },
+            num_results: { type: 'integer', description: '1 to 10, default 5' },
+          },
+          required: ['query'],
+        },
+        body: (p) => {
+          const max = Math.min(10, Math.max(1, Number(p.num_results) || 5));
+          return {
+            json: {
+              model: 'openai/gpt-4o-mini',
+              messages: [{ role: 'user', content: String(p.query || '') }],
+              plugins: [{ id: 'web', max_results: max }],
+            },
+          };
+        },
+        parse: (res) => {
+          const msg = res.json?.choices?.[0]?.message || {};
+          const sources = (Array.isArray(msg.annotations) ? msg.annotations : [])
+            .filter((a) => a && a.type === 'url_citation' && a.url_citation)
+            .map((a) => a.url_citation);
+          const list = sources.map((c, i) => `${i + 1}. ${c.title || c.url}\n${c.url}`);
+          const text = [String(msg.content || '').trim(), list.length ? `Sources:\n${list.join('\n')}` : '']
+            .filter(Boolean)
+            .join('\n\n');
+          return { text, files: [] };
+        },
+      },
     },
   },
   deepseek: {
@@ -466,6 +536,46 @@ const PROVIDER_APIS = {
     headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
     capabilities: {
       chat: openAiChat({ model: 'gpt-5-mini' }),
+      // OpenAI's own web search tool on the Responses API, with url_citation sources.
+      'web.search': {
+        method: 'POST',
+        path: '/responses',
+        model: 'gpt-5-mini',
+        summary: 'ค้นเว็บด้วยเครื่องมือค้นเว็บของ ChatGPT แล้วสรุปพร้อมลิงก์อ้างอิง',
+        cost: 'เสียเงินตามโทเคนและค่าค้นเว็บของ OpenAI',
+        params: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'The search, written as it would be typed into a search engine' },
+          },
+          required: ['query'],
+        },
+        body: (p) => ({
+          json: { model: 'gpt-5-mini', input: String(p.query || ''), tools: [{ type: 'web_search' }] },
+        }),
+        parse: (res) => {
+          const items = Array.isArray(res.json?.output) ? res.json.output : [];
+          let answer = '';
+          const seen = new Set();
+          const sources = [];
+          for (const item of items) {
+            for (const block of item.content || []) {
+              if (block.type !== 'output_text') continue;
+              answer += block.text || '';
+              for (const a of block.annotations || []) {
+                if (a.type === 'url_citation' && a.url && !seen.has(a.url)) {
+                  seen.add(a.url);
+                  sources.push({ url: a.url, title: a.title });
+                }
+              }
+            }
+          }
+          if (!answer && typeof res.json?.output_text === 'string') answer = res.json.output_text;
+          const list = sources.map((s, i) => `${i + 1}. ${s.title || s.url}\n${s.url}`);
+          const text = [answer.trim(), list.length ? `Sources:\n${list.join('\n')}` : ''].filter(Boolean).join('\n\n');
+          return { text, files: [] };
+        },
+      },
     },
   },
   pollinations: {

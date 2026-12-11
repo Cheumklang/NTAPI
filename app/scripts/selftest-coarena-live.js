@@ -104,7 +104,7 @@ const key = String(process.env.COARENA_KEY || '').trim();
     check('no FreePi entries without auth', !handle.modelList.some((m) => m.provider === 'free-pi'));
     check('no ads for Coarena', (await handle.rotateAd()) === false);
     const tools = handle.toolNames();
-    check('no FreePi-backed tools', !tools.includes('look_at_image') && !tools.includes('web_search'), tools.join(','));
+    check('FreePi tools are offered with fallbacks', tools.includes('look_at_image') && tools.includes('web_search'), tools.join(','));
 
     let settled = false;
     let answer = '';

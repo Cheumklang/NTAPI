@@ -37,8 +37,9 @@ const OPENAI_PROVIDER = 'openai';
 const PREFERRED_FREE_PI_MODEL = 'deepseek-v4.1-flash';
 
 /**
- * Tools that live on the FreePi backend. They stay registered only while
- * FreePi is available; a Coarena-only session must not offer them.
+ * Tools that can run on the FreePi backend. They are offered to every provider;
+ * when FreePi is not connected each one falls back to a provider the user has a
+ * key for (see freePiReady in freepi-bridge.js).
  */
 const FREE_PI_TOOL_NAMES = ['web_search', 'docs_lookup', 'generate_image', 'free_pi_usage', 'look_at_image', 'ntfy_send'];
 

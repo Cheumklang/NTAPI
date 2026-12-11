@@ -1,7 +1,9 @@
 /*
  * The label above an assistant reply must name the provider and model that
- * answered, not the app. Runs the real renderer page with stubbed IPC so the
- * helper and the repaint path are exercised as they ship.
+ * actually wrote that reply. Each reply carries its own model, so switching the
+ * picker must not relabel replies that another model wrote. Runs the real
+ * renderer page with stubbed IPC so the helper and the repaint path are
+ * exercised as they ship.
  */
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('node:path');
@@ -31,7 +33,8 @@ const STATE = {
   busy: false,
   messages: [
     { kind: 'user', text: 'hello' },
-    { kind: 'assistant', text: 'hi there', thinking: '', tools: [] },
+    // Written by the free-pi model, as the session records it.
+    { kind: 'assistant', text: 'hi there', thinking: '', tools: [], model: { provider: 'free-pi', id: 'deepseek-v4-1-flash' } },
   ],
 };
 
@@ -68,30 +71,37 @@ app.whenReady().then(async () => {
 
     // A user row must keep saying "You", not the model.
     const userRole = document.querySelector('#transcript .msg.user > .role').textContent;
-    const noneHelper = messageAuthor({ model: null });
+    const noneHelper = messageAuthorFor(null);
 
-    // Switching model must re-stamp the replies already on screen.
+    // Picking another model, then repainting: the reply the free-pi model wrote
+    // must keep its own name. Only replies written from now on take the new one.
     const other = { provider: 'nvidia', id: 'deepseek-flash', name: 'DeepSeek Flash' };
     activeView().model = other;
-    refreshMessageAuthors();
-    const after = roles();
-
-    // No model at all must not print a bare separator.
-    activeView().model = null;
-    refreshMessageAuthors();
-    const none = roles();
+    const now = Date.now();
+    activeView().messages.push(
+      { kind: 'user', text: 'second question', ts: now },
+      { kind: 'assistant', text: 'answered by nvidia', thinking: '', tools: [], model: { provider: 'nvidia', id: 'deepseek-flash' } },
+      { kind: 'user', text: 'third question', ts: now },
+      { kind: 'assistant', text: 'no model recorded', thinking: '', tools: [] },
+    );
+    renderActiveTab();
+    const mixed = roles();
 
     activeView().model = model;
-    return { before, rendered, after, none, upper, userRole, noneHelper };
+    return { before, rendered, mixed, upper, userRole, noneHelper };
   })()`);
 
   check('assistant replies are labelled with provider and model', /^FreePi \| Model: DeepSeek V4\.1 Flash$/.test(out.rendered[0] || ''), out.rendered);
   check('the label renders upper case', out.upper === 'uppercase', out.upper);
   check('a user row still says You', out.userRole.toLowerCase() === 'you', out.userRole);
-  check('switching model re-stamps existing replies', /^NVIDIA \| Model: DeepSeek Flash$/.test(out.after[0] || ''), out.after);
+  // The reply written by free-pi keeps free-pi's name after the picker moved to nvidia.
+  check('switching model does not relabel a reply another model wrote', /^FreePi \| Model: DeepSeek V4\.1 Flash/.test(out.mixed[0] || ''), out.mixed);
+  check('a reply carries the model that wrote it', /^NVIDIA \| Model: DeepSeek Flash/.test(out.mixed[1] || ''), out.mixed);
+  // A reply with no recorded model is not given a guessed name.
+  check('a reply with no recorded model gets the plain role label', /^NTAPI/.test(out.mixed[2] || ''), out.mixed);
   // With no model chosen there is nothing honest to name, so fall back to the
   // plain role word rather than printing " | Model: " on its own.
-  check('no model prints the plain role label, not a dangling separator', out.none[0] === 'NTAPI', out.none);
+  check('no model prints the plain role label, not a dangling separator', out.noneHelper === 'NTAPI', out.noneHelper);
 
   // The whole string the user asked for, as displayed.
   const shown = (out.rendered[0] || '').toUpperCase();

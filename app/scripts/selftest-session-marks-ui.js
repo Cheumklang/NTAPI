@@ -127,7 +127,9 @@ check('preload exposes the mark API', () => {
 
 check('the sidebar draws a pin for pinned chats', () => {
   must(renderer, 's-pin-slot', 'no pin slot');
-  must(renderer, "s.pinned ? '\\u{1F4CC}'", 'no pin glyph');
+  // The slot is filled by rowSlotHtml(), which draws the pin when no turn state wins.
+  must(renderer, 'rowSlotHtml(open?.[1], s.pinned)', 'row does not use the slot helper');
+  must(renderer, "? '\\u{1F4CC}' : ''", 'no pin glyph');
 });
 
 check('every row reserves the pin slot, so titles line up', () => {
@@ -169,9 +171,10 @@ check('the row is repainted when a turn starts and when it ends', () => {
 });
 
 check('the busy mark stays off the row that is already on screen', () => {
-  // Two "working" marks on one row read as noise: the selected row breathes instead.
+  // One status per row. The row on screen names its state in the badge; a spinner
+  // only sits in the left slot of a background chat (rowSlotHtml decides).
   must(renderer, "if (busy) btn.classList.add('busy')");
-  must(renderer, 'busy && !isActive');
+  must(renderer, 'view.tabId !== activeTabId');
   if (/<span class="s-title">\$\{busy/.test(renderer)) throw new Error('the spinner is back in front of the title');
 });
 

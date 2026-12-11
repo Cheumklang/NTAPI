@@ -29,7 +29,7 @@ function check(name, ok, detail) {
 }
 
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/u;
-const NAMED = ['bash', 'read', 'write', 'edit', 'grep', 'find', 'ls', 'todo', 'web_search', 'docs_lookup', 'provider_call', 'generate_image', 'look_at_image', 'ntfy_send'];
+const NAMED = ['bash', 'read', 'write', 'edit', 'grep', 'find', 'ls', 'todo', 'web_search', 'docs_lookup', 'provider_call', 'generate_image', 'look_at_image', 'ntfy_send', 'web_fetch', 'read_pdf', 'agent_list', 'agent_message'];
 
 check('every named tool has a mark', NAMED.every((n) => TOOL_ICONS[n]), NAMED.filter((n) => !TOOL_ICONS[n]).join(','));
 check('no mark contains an emoji', !EMOJI.test(Object.values(TOOL_ICONS).join(' ')));

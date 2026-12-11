@@ -2453,6 +2453,11 @@ mark.tx-hit.is-current {
 @media (prefers-reduced-motion: reduce) {
   .hint-dots i { animation: none; opacity: .55; }
 }
+/* How the last turn ended, shown in the composer for a few seconds. */
+.hint.is-done,
+.status-row .hint.is-done { color: #3ecf8e; font-weight: 600; }
+.hint.is-failed,
+.status-row .hint.is-failed { color: #f0b429; font-weight: 600; }
 
 /*
  * The step the turn is on and how long it has been running.
@@ -3572,6 +3577,19 @@ mark.tx-hit.is-current {
 }
 @keyframes sspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .s-spin { animation: none; } }
+/* A background chat that finished while nobody was looking. Cleared when it is opened. */
+.s-done {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3ecf8e;
+  box-shadow: 0 0 0 2px rgba(62, 207, 142, .18);
+}
+.s-done-failed { background: #f0b429; box-shadow: 0 0 0 2px rgba(240, 180, 41, .2); }
+.s-done-stopped { background: var(--muted); box-shadow: none; }
+/* The badge on the chat on screen says "กำลังทำงาน" while its turn runs. */
+.s-current.is-busy { background: #3ecf8e; color: #0b1f16; }
 
 /* ------------------------------- polish (batch 1a) ------------------------------ */
 /*
@@ -5192,14 +5210,7 @@ button.ghost:disabled { opacity: .45; cursor: not-allowed; }
 html[data-theme='dark'] .palette-item.active { background: #262b3d; }
 .palette-hint { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
-/* ask_user dialog */
-.question-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
-/* Three answers (allow once / allow all / cancel) share the row instead of being
-   pushed out of the dialog by their own padding. */
-.question-options .question-option { flex: 1 1 auto; text-align: center; white-space: nowrap; }
-/* Answered by the buttons alone: no free-text box, no separate Answer button. */
-#questionOverlay.options-only #questionInput,
-#questionOverlay.options-only .dialog-actions { display: none; }
+/* ask_user: the question card that sits above the composer (#questionDock). */
 
 /* The question reads as one bold sentence with its fine print under it, so the
    cost and the scope are not skimmed past (2026-11-26). */
@@ -5217,30 +5228,93 @@ html[data-theme='dark'] .palette-item.active { background: #262b3d; }
   line-height: 1.5;
   color: var(--muted);
 }
-.question-option.tone-ok { border-color: var(--line-2); }
-.question-option.tone-all {
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  color: color-mix(in srgb, var(--accent) 30%, #ffffff);
+
+#questionDock { max-width: var(--read-width); margin: 0 auto 8px; }
+.question-card {
+  display: grid;
+  gap: 14px;
+  max-height: 46vh;
+  overflow: auto;
+  padding: 14px 16px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--v2-r);
+  box-shadow: var(--v2-shadow);
 }
-.question-option.tone-all:hover {
-  background: color-mix(in srgb, var(--accent) 24%, var(--bg-3));
-  border-color: var(--accent);
-}
-.question-option.tone-cancel {
-  background: transparent;
+.question-card-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--muted);
 }
-.question-option {
-  background: var(--bg-3);
-  border: 1px solid var(--line);
+.question-card-block { display: grid; gap: 8px; }
+.question-card-block + .question-card-block {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.question-card-q { margin: 0; }
+.question-choices { display: grid; gap: 6px; }
+.question-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 13.5px;
   color: var(--text);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 13px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--v2-r-sm);
   cursor: pointer;
 }
-.question-option:hover { border-color: var(--accent); }
-#questionInput.field { margin-bottom: 10px; }
+.question-choice:hover { border-color: var(--line-2); background: var(--surface-3); }
+.question-choice:focus-visible { outline: none; box-shadow: var(--vs-ring); }
+.question-choice.picked {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-1));
+}
+.question-choice-letter {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--surface-3);
+}
+.question-choice.recommended .question-choice-letter {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.question-choice-label { flex: 1 1 auto; min-width: 0; }
+.question-choice-tag {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--accent);
+}
+.question-card-input {
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--v2-r-sm);
+}
+.question-card-input:focus { outline: none; border-color: var(--accent); }
+.question-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 
 /* tool result copy button */
 .tool-copy {
@@ -7691,9 +7765,10 @@ html[data-theme='light'] .composer-box:focus-within {
 .composer-box > #input {
   flex: 1 1 100%;
   field-sizing: content;
-  min-height: 48px;
+  /* One line tall when empty; grows line by line up to #input's max-height. */
+  min-height: 0;
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.5;
   padding: 2px 0;
 }
 .composer-box > .composer-side { margin-left: auto; }
@@ -7871,44 +7946,148 @@ html.read-resizing, html.read-resizing * { cursor: ew-resize !important; user-se
 
 /* Where a compaction happened: above it is history to read, below it is what
  * the model still carries (2026-11-28). */
-.transcript > .compact-mark { margin: 18px auto 22px; text-align: center; }
+/* Stronger than an ordinary message on purpose: the reader has to see that the
+ * model stopped reading above this line (2026-12-08). */
+.transcript > .compact-mark { margin: 24px auto 28px; text-align: center; }
 .compact-mark-line {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 12.5px;
+  gap: 14px;
 }
 .compact-mark-line::before,
 .compact-mark-line::after {
   content: '';
   flex: 1;
-  height: 1px;
-  background: var(--line);
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 .compact-mark-label {
-  padding: 3px 12px;
+  padding: 6px 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-2));
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.compact-mark-hint {
+  max-width: 620px;
+  margin: 12px auto 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.compact-mark-chip {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 2px 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--bg-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-.compact-mark-hint { margin-top: 6px; font-size: 12px; color: var(--muted); }
-.compact-mark-summary { margin-top: 6px; text-align: left; font-size: 13px; }
+.compact-mark-summary { margin-top: 10px; font-size: 13px; }
 .compact-mark-summary > summary {
-  cursor: pointer;
-  width: fit-content;
-  margin: 0 auto;
+  display: inline-block;
+  padding: 5px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
   color: var(--accent);
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 560;
+  cursor: pointer;
   list-style: none;
 }
+.compact-mark-summary > summary:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .compact-mark-summary > summary::-webkit-details-marker { display: none; }
 .compact-mark-summary > .body {
-  margin-top: 8px;
+  margin: 10px auto 0;
+  max-width: 620px;
   padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg-2);
+  text-align: left;
+}
+
+/* "My messages": index of what the reader typed (2026-12-08). Sits over the
+ * top-right corner of the messages; the list drops down under its button. */
+.msg-index {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  z-index: 4;
+}
+.msg-index-btn {
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg-2) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .22);
+  cursor: pointer;
+}
+.msg-index-btn:hover { border-color: var(--line-2, var(--line)); background: var(--bg-3, var(--bg-2)); }
+.msg-index-btn:focus-visible { outline: 2px solid var(--accent, #4d7cff); outline-offset: 2px; }
+.msg-index-btn[aria-expanded='true'] { border-color: var(--accent); }
+.msg-index-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(360px, 80vw);
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+}
+.msg-index-list[hidden] { display: none; }
+.msg-index-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.msg-index-item:hover,
+.msg-index-item:focus-visible { background: var(--bg-3, var(--bg-2)); outline: none; }
+.msg-index-num {
+  min-width: 22px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.msg-index-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msg-index-time { flex-shrink: 0; color: var(--muted); font-size: 11.5px; }
+.msg-index-empty { padding: 10px; color: var(--muted); font-size: 12.5px; }
+/* Briefly marks the message the index jumped to. */
+.msg.user.msg-index-hit > .bubble { animation: msg-index-flash 1.6s var(--ease) 1; }
+@keyframes msg-index-flash {
+  0%, 30% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent); }
+  100% { box-shadow: 0 0 0 3px transparent; }
 }
 
 /* Status panel footer: this chat's name and when it last saved (2026-11-28). */
@@ -7943,4 +8122,681 @@ html.read-resizing, html.read-resizing * { cursor: ew-resize !important; user-se
   font-variant-numeric: tabular-nums;
   opacity: .8;
   white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------
+   Sidebar rows share one text column (polish, 2026-12-08).
+
+   The pin and the first letter of every row should start at the same x.
+   Measured: a plain row starts its content at 1px edge + 12px padding = 13px,
+   but the active row lost its edge (0px) and started at 6px, and a coloured
+   row (4px stripe + 6px padding) would start at 10px. Each state now reserves
+   13px: plain rows keep their 1px edge, a coloured row's 4px stripe gets 9px
+   of padding, and the active plain row gets a transparent 1px edge so its
+   gradient does not change.
+   ---------------------------------------------------------------- */
+.session-item.active:not([data-color]) {
+  border-left: 1px solid transparent;
+}
+.session-item[data-color],
+.session-item[data-color].open,
+.session-item[data-color].active {
+  padding-left: 9px;
+}
+
+/* ----------------------------------------------------------------
+   The "online" dot in the sidebar header stayed on screen before any
+   presence data arrived: `.brand-count.online` sets display, which beats the
+   `hidden` attribute JS uses. The empty pill took about 30px of the row and
+   cut the app name to "N..". A hidden badge now stays hidden; the name fits.
+   ---------------------------------------------------------------- */
+.brand-count.online[hidden] { display: none; }
+
+/* =====================================================================
+   VISUAL SYSTEM - redesign pass (2026-12-08)
+
+   Loaded last, so it wins over the layers above. It changes how things look
+   and nothing else: no id, class, attribute or script hook is renamed, and no
+   rule that controls showing, hiding, positioning or scrolling is removed.
+
+   Order: tokens - base controls - sidebar - topbar - conversation - composer -
+   dialogs and settings - menus and popovers - focus and motion.
+   ===================================================================== */
+
+:root {
+  --vs-radius-xs: 6px;
+  --vs-radius-sm: 9px;
+  --vs-radius: 12px;
+  --vs-radius-lg: 16px;
+  --vs-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 38%, transparent);
+  --vs-shadow-sm: 0 2px 8px rgba(0, 0, 0, .28);
+  --vs-shadow: 0 16px 40px rgba(0, 0, 0, .42);
+  --vs-field: var(--surface-1);
+  --vs-tint: color-mix(in srgb, var(--accent) 14%, transparent);
+  --vs-tint-strong: color-mix(in srgb, var(--accent) 24%, transparent);
+  --vs-label-size: 12px;
+}
+html[data-theme='light'] {
+  --vs-shadow-sm: 0 2px 8px rgba(24, 30, 54, .08);
+  --vs-shadow: 0 16px 40px rgba(24, 30, 54, .16);
+  --vs-field: #ffffff;
+}
+
+/* ---------- base ---------- */
+
+html, body {
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body { background: var(--bg); }
+
+/* One focus treatment for every control, instead of a different one per panel. */
+:where(button, [role='button'], [role='tab'], [role='menuitem'], [role='option'], input, select, textarea, summary):focus-visible {
+  outline: none;
+  box-shadow: var(--vs-ring);
+}
+
+/* Buttons share one height and radius, so a row of them reads as one set. */
+.ghost,
+.primary-btn,
+.send,
+.stop,
+.dialog-actions .ghost,
+.dialog-actions .send {
+  min-height: 34px;
+  border-radius: var(--vs-radius-sm);
+  font-weight: 550;
+  letter-spacing: 0;
+  transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), box-shadow .15s var(--ease);
+}
+.ghost {
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  color: var(--text);
+  padding: 0 14px;
+}
+.ghost:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: color-mix(in srgb, var(--text) 22%, var(--line-2));
+  transform: none;
+}
+.ghost:disabled { opacity: .5; cursor: default; }
+.ghost.small { min-height: 30px; padding: 0 11px; font-size: 12.5px; }
+.send,
+.primary-btn {
+  padding: 0 16px;
+  border: 1px solid transparent;
+}
+.send:not(:disabled):hover,
+.primary-btn:hover { filter: brightness(1.08); transform: none; }
+.send:disabled { opacity: .55; }
+
+/* Icon-only buttons in the sidebar and topbar: one size, one hover. */
+.chip-btn {
+  min-height: 30px;
+  border-radius: var(--vs-radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  transition: background-color .15s var(--ease), border-color .15s var(--ease);
+}
+.chip-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--line-2);
+  color: var(--text);
+  transform: none;
+}
+.chip-btn:disabled { opacity: .5; }
+
+/* Inputs share one height, one border and one focus ring. */
+.settings-input,
+.title-input,
+.session-search,
+.field input,
+.field select,
+.field textarea,
+.model-search,
+.prov-search,
+.settings-search {
+  min-height: 36px;
+  border-radius: var(--vs-radius-sm);
+  background: var(--vs-field);
+  border: 1px solid var(--line-2);
+  color: var(--text);
+  font-size: 13.5px;
+}
+.settings-input:focus,
+.title-input:focus,
+.session-search:focus,
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--vs-ring);
+}
+
+/* ---------- sidebar ---------- */
+
+#sidebar {
+  background: var(--bg-2);
+  border-right: 1px solid var(--line);
+  box-shadow: none;
+}
+#sidebar .brand {
+  padding: 2px 2px 10px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: .1px;
+}
+#sidebar .brand-icon { border-radius: 9px; }
+
+.session-list { padding: 2px 4px 12px; }
+.session-search {
+  background: var(--vs-field);
+  padding: 0 12px;
+}
+.session-item {
+  border-radius: var(--vs-radius-sm);
+  padding: 9px 12px;
+  margin: 2px 0;
+  border: 1px solid transparent;
+  transition: background-color .15s var(--ease), border-color .15s var(--ease);
+}
+.session-item:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.session-item .s-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+.session-item .s-meta {
+  font-size: 11.5px;
+  color: var(--muted-2);
+  margin-top: 2px;
+}
+/* The open chat: a soft tint, not a glowing gradient. Coloured rows keep their stripe. */
+.session-item.active:not([data-color]) {
+  background: var(--vs-tint);
+  border-color: transparent;
+  box-shadow: none;
+}
+.session-item.active:not([data-color]) .s-title { font-weight: 600; }
+.session-item.active[data-color] { box-shadow: none; }
+
+.s-current {
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+}
+
+/* ---------- topbar ---------- */
+
+#topbar {
+  min-height: 52px;
+  padding: 0 18px;
+  gap: 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+}
+#sessionTitle,
+.title-input {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+/* The chat name reads as a heading until it is hovered or edited, then shows its box. */
+.title-input {
+  background: transparent;
+  border-color: transparent;
+  min-height: 34px;
+  padding: 0 8px;
+}
+.title-input:hover { border-color: var(--line); background: var(--surface-1); }
+.title-input:focus { background: var(--vs-field); }
+
+.status-strip,
+.model-picker-btn {
+  border-radius: var(--vs-radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.model-picker-btn:hover { background: var(--surface-3); border-color: var(--line-2); }
+.status-pill { border-radius: 999px; }
+.status-label { font-size: 12px; color: var(--muted); }
+
+/* ---------- conversation ---------- */
+
+.transcript { padding-top: 18px; }
+.msg { gap: 6px; }
+.msg .role {
+  font-size: var(--vs-label-size);
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.msg-time { font-weight: 400; color: var(--muted-2); }
+
+.msg.user .bubble {
+  background: var(--vs-tint);
+  border: 1px solid var(--vs-tint-strong);
+  border-radius: var(--vs-radius-lg) var(--vs-radius-lg) var(--vs-radius-xs) var(--vs-radius-lg);
+  padding: 10px 14px;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.msg.assistant .body {
+  font-size: 15px;
+  line-height: 1.7;
+}
+.msg.assistant .body code,
+.msg.user .bubble code {
+  border-radius: var(--vs-radius-xs);
+}
+
+/* Tables and code: rounded frames instead of raw boxes. */
+.md table {
+  border-radius: var(--vs-radius);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.md th {
+  background: var(--surface-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.md pre,
+.code-block,
+.tool-card pre {
+  border-radius: var(--vs-radius);
+  border: 1px solid var(--line);
+}
+
+/* ---------- composer ---------- */
+
+#composer { padding: 8px 22px 14px; }
+.composer-box {
+  border-radius: var(--vs-radius-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--vs-shadow-sm);
+  transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
+}
+.composer-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--vs-shadow-sm), var(--vs-ring);
+}
+.composer-box textarea,
+.composer-box .composer-input {
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.send,
+.stop {
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: var(--vs-radius-sm);
+}
+
+/* ---------- dialogs and settings ---------- */
+
+.dialog,
+.settings-dialog {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--vs-radius-lg);
+  box-shadow: var(--vs-shadow);
+}
+.dialog h2,
+.settings-header h2 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.dialog-sub,
+.settings-header .dialog-sub {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.dialog-code,
+.confirm-path {
+  border-radius: var(--vs-radius-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.dialog-hint { font-size: 12px; color: var(--muted-2); }
+
+.settings-nav-item {
+  border-radius: var(--vs-radius-sm);
+  min-height: 36px;
+  font-size: 13.5px;
+  transition: background-color .15s var(--ease), color .15s var(--ease);
+}
+.settings-nav-item:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.settings-nav-item[aria-selected='true'] {
+  background: var(--vs-tint);
+  border-color: transparent;
+  color: var(--text);
+  font-weight: 600;
+}
+.settings-nav-item[aria-selected='true'] .settings-nav-icon { color: var(--accent); }
+
+.settings-head {
+  font-size: var(--vs-label-size);
+  font-weight: 650;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 4px 0 10px;
+}
+.settings-row {
+  border-radius: var(--vs-radius);
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  padding: 12px 14px;
+}
+.settings-label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.settings-hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+/* ---------- menus and popovers ---------- */
+
+.sys-popover,
+.status-popover,
+.ntfy-panel,
+.think-menu,
+.vision-menu,
+.model-menu,
+.model-picker-menu {
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--vs-radius);
+  box-shadow: var(--vs-shadow);
+}
+.sys-head,
+.status-pop-head {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---------- focus and motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .session-item,
+  .ghost,
+  .chip-btn,
+  .send,
+  .composer-box { transition: none; }
+}
+
+/* =========================================================================
+   VISUAL SYSTEM v2 - flat, quiet workspace (2026-12-08, second pass)
+   The first pass only tinted what was there. This pass flattens the chrome
+   (no gradients, glows or inset bevels), gives every surface one radius
+   scale, moves the reading column to a fixed width and restyles dialogs
+   and settings with clear header and footer bands. Selectors, ids and
+   behaviour are untouched; remove this block to get the first pass back.
+   ========================================================================= */
+
+:root {
+  --v2-r-sm: 8px;
+  --v2-r: 12px;
+  --v2-r-lg: 16px;
+  --v2-pad-x: 20px;
+  --v2-shadow: 0 18px 48px rgba(0, 0, 0, .34), 0 2px 6px rgba(0, 0, 0, .2);
+}
+html[data-theme='light'] {
+  --v2-shadow: 0 18px 44px rgba(24, 30, 54, .14), 0 2px 6px rgba(24, 30, 54, .06);
+}
+
+/* ---- chrome: flat, one hairline between regions ------------------------- */
+
+#titlebar {
+  background: var(--bg-2);
+  box-shadow: none;
+  border-bottom: 1px solid var(--line);
+}
+#topbar {
+  background: var(--bg);
+  box-shadow: none;
+  min-height: 56px;
+  padding: 0 var(--v2-pad-x);
+  border-bottom: 1px solid var(--line);
+}
+#sidebar {
+  background: var(--bg-2);
+  box-shadow: none;
+  border-right: 1px solid var(--line);
+  padding: 16px 12px 14px;
+  gap: 10px;
+}
+/* The tools row belongs to the brand row above it: a short, even gap.
+   Icons sit close together too, so the row reads as one group. */
+#sidebar .sidebar-tools { margin-top: -4px; gap: 4px; }
+.brand { padding: 2px 4px 0; }
+.brand .brand-icon { box-shadow: none; border-radius: var(--v2-r-sm); }
+.brand-name, .brand > span:not(.brand-count):not(.brand-icon) {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+/* ---- sidebar list ---------------------------------------------------------- */
+
+.session-item {
+  border-radius: var(--v2-r-sm);
+  padding: 9px 12px;
+  margin: 1px 0;
+  border: 1px solid transparent;
+}
+.session-item:hover { background: var(--surface-2); }
+/* Plain rows: the active one is a solid surface, not a tinted stripe. */
+.session-item.active:not([data-color]) {
+  background: var(--surface-3);
+  border-color: transparent;
+  box-shadow: none;
+}
+.session-item .s-title,
+.session-item .s-name {
+  font-size: 13.5px;
+  font-weight: 550;
+}
+.session-item.active:not([data-color]) .s-title,
+.session-item.active:not([data-color]) .s-name { font-weight: 650; }
+
+/* ---- topbar ----------------------------------------------------------------- */
+
+.title-input {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.005em;
+}
+.status-pill, .model-picker, .think-btn {
+  border-radius: var(--v2-r-sm);
+}
+
+/* ---- transcript: one fixed reading column ---------------------------------- */
+
+.transcript > * { padding: 0 var(--v2-pad-x); }
+.msg .role {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: var(--muted);
+}
+.msg.user .bubble {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--v2-r) var(--v2-r) 4px var(--v2-r);
+  box-shadow: none;
+  padding: 10px 14px;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.msg.assistant .body {
+  font-size: 15px;
+  line-height: 1.72;
+}
+
+/* ---- composer: a single calm card, centred on the reading column ----------- */
+
+#composer {
+  padding: 8px var(--v2-pad-x) 16px;
+  background: var(--bg);
+}
+#composer > * { max-width: var(--read-width); margin-left: auto; margin-right: auto; }
+/* The text field is part of the composer card, not a box of its own: the card
+   shows focus, so the message field draws no ring or border when focused. */
+#input,
+#input:focus,
+#input:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+}
+.composer-box {
+  border-radius: var(--v2-r-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  box-shadow: none;
+  padding: 12px 14px 10px;
+}
+.composer-box:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line-2));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* ---- buttons and fields ------------------------------------------------------ */
+
+.ghost, .chip-btn, .primary-btn, .send, .stop {
+  border-radius: var(--v2-r-sm);
+  font-weight: 550;
+}
+.ghost, .primary-btn { font-size: 13px; }
+
+/* ---- dialogs: header band, body, footer band -------------------------------- */
+
+.overlay {
+  background: color-mix(in srgb, #000 42%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.dialog {
+  border-radius: var(--v2-r-lg);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--v2-shadow);
+  padding: 22px 24px 20px;
+}
+/* The settings sheet is edge-to-edge: its bands run the full width. */
+.settings-dialog {
+  border-radius: var(--v2-r-lg);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--v2-shadow);
+  padding: 0;
+  overflow: hidden;
+}
+.dialog h2, .settings-header h2 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+.dialog-sub {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.dialog-actions {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+}
+.settings-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.settings-body { gap: 0; }
+
+/* ---- settings navigation and cards ------------------------------------------ */
+
+.settings-nav { padding: 14px 10px; }
+.settings-nav-item {
+  border-radius: var(--v2-r-sm);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.settings-nav-item:hover { background: var(--surface-2); color: var(--text); }
+.settings-nav-item[aria-selected='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: none;
+}
+.settings-row {
+  border-radius: var(--v2-r);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+}
+.settings-label { font-size: 13.5px; font-weight: 600; }
+
+/* ---- popovers and menus ------------------------------------------------------ */
+
+.sys-popover, .status-popover, .ntfy-panel, .think-menu, .vision-menu,
+.model-menu, .model-picker-menu {
+  border-radius: var(--v2-r);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--v2-shadow);
+  padding: 6px;
+}
+
+/* ---- layout: grouped chrome (markup wrappers added in index.html) ------------ */
+
+/* Language, theme and settings sit together at the right of the brand row. */
+.brand-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+.brand-actions .chip-btn { width: 30px; height: 30px; }
+#langBtn { width: auto; padding: 0 8px; font-size: 11.5px; font-weight: 650; letter-spacing: .04em; }
+
+/* Vision, thinking and model are one control group in the topbar: a single
+   bordered strip instead of three separate boxes. */
+.controls {
+  gap: 0;
+  padding: 3px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--v2-r-sm);
+  background: var(--surface-1);
+}
+.controls > * { min-width: 0; }
+.controls .think-btn,
+.controls .model-picker-btn {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 6px;
+  min-height: 30px;
+}
+.controls .think-btn:hover:not(:disabled),
+.controls .model-picker-btn:hover { background: var(--surface-3); }
+.controls > .vision-slot,
+.controls > .think-slot { border-right: 1px solid var(--line); padding-right: 3px; margin-right: 3px; }
+.controls .think-btn-label { color: var(--muted); font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) {
+  .session-item, .settings-nav-item { transition: none; }
 }

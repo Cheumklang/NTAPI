@@ -107,6 +107,22 @@ function exists(p) {
   }
 }
 
+/**
+ * The reason a load fails is buried in llama.cpp's log; the user needs the short
+ * version. A busy graphics card is the one that looks like a broken app but is
+ * somebody else holding the memory.
+ */
+function explainLog(lines) {
+  const text = (lines || []).join(' ');
+  if (/OutOfDeviceMemory|unable to allocate/i.test(text)) {
+    return 'not enough graphics-card memory — another program (or the previous session) is holding it; free it and switch this back on';
+  }
+  if (/failed to load model/i.test(text)) {
+    return 'the model file could not be loaded';
+  }
+  return '';
+}
+
 function createLlamaCpp({ dir, log = () => {}, enabled = true }) {
   const binDir = path.join(dir, 'llama-' + RELEASE);
   const modelDir = path.join(dir, 'models');
@@ -212,10 +228,9 @@ function createLlamaCpp({ dir, log = () => {}, enabled = true }) {
   }
 
   function waitForHealth(deadline) {
-    return new Promise((resolve, reject) => {
-      const tick = () => {
+    return new Promise((resolve, reject) => {      const tick = () => {
         if (child && child.exitCode !== null) {
-          return reject(new Error(lastLog.slice(-3).join(' ') || 'llama-server exited'));
+          return reject(new Error(explainLog(lastLog) || 'llama-server exited'));
         }
         if (Date.now() > deadline) return reject(new Error('llama-server did not become ready'));
         const req = http.get({ host: '127.0.0.1', port, path: '/health', timeout: 2000 }, (res) => {
@@ -244,6 +259,21 @@ function createLlamaCpp({ dir, log = () => {}, enabled = true }) {
   }
 
   async function start() {
+    try {
+      return await startOnce();
+    } catch (err) {
+      // The usual cause right after a restart: the last app's server is still
+      // letting go of the card when this one asks for it. One retry covers that
+      // window. It gets a short deadline on purpose — a card really held by
+      // something else made the child hang rather than exit, and waiting the
+      // full four minutes for that reads as a frozen app.
+      if (!/graphics-card memory/.test(String(err && err.message))) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      return startOnce(45000);
+    }
+  }
+
+  async function startOnce(deadlineMs = HEALTH_TIMEOUT_MS) {
     if (!wantsOn) {
       const err = new Error('the local model is switched off in Settings → Providers → llama.cpp');
       err.code = 'DISABLED';
@@ -268,7 +298,19 @@ function createLlamaCpp({ dir, log = () => {}, enabled = true }) {
         '-m', modelPath,
         '--mmproj', mmprojPath,
         '-ngl', '99',
-        '-c', '8192',
+        // Measured on this 11 GB card with this model: 32768 with an 8-bit KV
+        // cache uses 9731 MB with Chrome's GPU process running, leaving ~1.5 GB.
+        // 36864 also loads but leaves ~1 GB, and a browser tab that starts
+        // decoding video then kills the server. The chat prompt alone is ~21k
+        // tokens (system prompt plus tool schemas), so 8192 could not answer at
+        // all and 24576 left so little room that a tool call came back cut at
+        // `stop=length` as raw text. `-np 1` gives the whole window to the one
+        // request in flight; `-fa on` is what a quantized cache requires.
+        '-c', '32768',
+        '-np', '1',
+        '-ctk', 'q8_0',
+        '-ctv', 'q8_0',
+        '-fa', 'on',
         '--host', '127.0.0.1',
         '--port', String(port),
         '--no-webui',
@@ -289,13 +331,13 @@ function createLlamaCpp({ dir, log = () => {}, enabled = true }) {
     child.on('exit', (code) => {
       if (phase === 'running') {
         phase = 'error';
-        lastError = `llama-server stopped (${code})`;
+        lastError = explainLog(lastLog) || `llama-server stopped (${code})`;
       }
       port = null;
     });
 
     try {
-      await waitForHealth(Date.now() + HEALTH_TIMEOUT_MS);
+      await waitForHealth(Date.now() + deadlineMs);
     } catch (err) {
       phase = 'error';
       lastError = err.message;
@@ -413,7 +455,29 @@ function createLlamaCpp({ dir, log = () => {}, enabled = true }) {
     return { text: String(answer).trim(), usage: json.usage || null };
   }
 
-  return { status, setEnabled, setup, cancelSetup, start, stop, describeImage, summarize, RELEASE, MODEL_FILE };
+  /**
+   * Take the model off this machine.
+   *
+   * Turning the switch off stops the server but keeps 5.8 GB on disk, and the
+   * window had no way to reclaim it (2026-12-06: "ในตั้งค่าไม่มีให้ลบ llama.cpp").
+   * Stops the server first, then deletes the weights and the unpacked binaries;
+   * the folder itself stays, so a later setup finds the same place.
+   */
+  async function remove() {
+    if (phase === 'downloading') throw new Error('a download in progress cannot be removed');
+    await stop();
+    await fsp.rm(modelPath, { force: true });
+    await fsp.rm(mmprojPath, { force: true });
+    await fsp.rm(binDir, { recursive: true, force: true });
+    phase = 'idle';
+    progress = null;
+    lastError = null;
+    lastLog = [];
+    port = null;
+    return status();
+  }
+
+  return { status, setEnabled, setup, cancelSetup, remove, start, stop, describeImage, summarize, RELEASE, MODEL_FILE };
 }
 
 module.exports = { createLlamaCpp, RELEASE, MODEL_FILE, MMPROJ_FILE };

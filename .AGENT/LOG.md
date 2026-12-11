@@ -4998,3 +4998,151 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - renderer: `#autoCompact` ใน Settings → Advanced + i18n 2 ภาษา + `saveDraftSoon()` (debounce 600ms) + `loadComposer()` ใช้ `view.draft`
 - เทสต์: selftest-compaction เขียนใหม่, selftest-composer-draft ใหม่ · npm test 136/136 · check:sara ok · check:grid ok
 - ตรวจสวิตช์ด้วยฮาร์เนสจริงใน Chrome (34×18px) · ยังไม่ได้เห็นบนแอปจริง (รีสตาร์ตจะตัด session นี้) · vision 403
+
+## 2026-12-08 — ask_model: ถามโมเดลเจ้าอื่นในแชทเดียว (Ubuntu · OpenBot)
+- ทำ: เพิ่มเครื่องมือ `ask_model` ให้โมเดลหลักถามโมเดลของผู้ให้บริการอื่นที่มีคีย์ได้ (ค่าเริ่มต้น: ทุกเจ้าที่มีคีย์, 3 ครั้งต่อคำถาม, ไม่เรียกซ้ำ, หมดเวลา 60 วินาที)
+- ไฟล์: `app/src/ask-model.js` (ใหม่), `app/src/provider-chat.js` (+`askWithProvider`), `app/src/freepi-bridge.js` (+`askModelExtension`, ลงทะเบียนใน defaultTools/extensionFactories), `app/scripts/selftest-ask-model.js` (ใหม่), `app/scripts/run-unit-tests.js` (ลงทะเบียน)
+- เทส: selftest-ask-model ผ่านทุกข้อ · `npm test` 137 ชุดผ่าน · `check:sara` ok
+- สถานะ: ยังไม่ commit · ยังไม่ปล่อยรุ่น · ยังไม่ได้ทดสอบบนแอปจริง
+- บทเรียน: `provider_call` ถามยินยอมทุกครั้ง แต่ `ask_model` ไม่ถาม (ตามค่าเริ่มต้นที่ผู้ใช้อนุมัติ) — ต้องยืนยันกับผู้ใช้ก่อนปล่อย
+
+## 2026-12-08 — ask_model: หน้าตั้งค่าเลือกเจ้า (Ubuntu · OpenBot)
+- ผู้ใช้เลือกให้ติ๊กรายเจ้าใน Settings → Advanced แทนค่าเริ่มต้น "ทุกเจ้าที่มีคีย์" (ค่าเดิมยังใช้เมื่อไม่มีการบันทึก)
+- ไฟล์: `renderer/index.html` (กลุ่มใหม่), `renderer/app.js` (ช่องติ๊ก + i18n th/en), `main.js` (`readAskModelPrefs`, `prefs:set` รับ `askModelProviders`), `freepi-bridge.js` (`askModelAllowed` กรองตอนเรียก), `ask-model.js` (`cleanAskModelList`), `selftest-ask-model.js` (+3 เช็ค)
+- เทส: selftest-ask-model 23/23 · `npm test` 137 ชุดผ่าน · `check:sara` ok · `node --check` ผ่านทุกไฟล์ที่แก้
+- สถานะ: ยังไม่ commit · ยังไม่ปล่อยรุ่น · หน้าตั้งค่ายังไม่ได้เห็นบนแอปจริง
+- บทเรียน: selftest ที่รอ promise ด้วย timer ที่ unref ทำให้ Node จบเงียบด้วย exit 0 ก่อนเช็คสุดท้ายจะรัน → ต้องมี `setInterval` คร่อมไว้ (แก้แล้ว)
+
+## 2026-12-08 — แถบไอคอนซ้าย + สถานะแชท + % การย่อ (ยังไม่ commit · ยังไม่ปล่อยรุ่น)
+- ทำ: ห้องแชทแสดงสถานะชัดขึ้น (กำลังทำงาน / เสร็จแล้ว / หยุด / ผิดพลาด) · แถวแชทมีจุดเขียว "เสร็จแล้ว" เมื่อแชทจบโดยไม่ได้เปิดดู · `/compact` แสดง % ประมาณจากระยะเวลาการย่อครั้งก่อน (SDK ไม่มี progress)
+- ทำ: แถบไอคอนซ้ายแบบ OpenBot (`#rail`): ปุ่มแชทใหม่/รายการแชท, ปุ่มวงกลมต่อแชทที่มีเนื้อหาหรือกำลังทำงาน (วงหมุน = ทำงาน, เขียว = เสร็จ, เหลือง = ผิดพลาด); ย้ายปุ่มธีม/ภาษา/ตั้งค่าไปไว้ล่างแถบ (id เดิม)
+- แก้หลังทดสอบ: แถบเคยวาดทุกแท็บรวมแชทว่าง → ตอนนี้แสดงเฉพาะแชทที่มีข้อความ/กำลังทำงาน และไม่ซ้ำกันตาม sessionId
+- ไฟล์: `renderer/app.js` (paintRail, rowSlotHtml, paintCompactingHint, setCompacting, onSettled), `renderer/index.html` (#rail), `renderer/styles.css` (#rail, .rail-chat, .s-done, .hint.is-done)
+- เทส: `npm test` ผ่านทั้งหมด (exit 0) · `check:sara` ok · `node --check` ผ่าน
+- ปรับเทสต์เก่า 4 ชุด (selftest-session-marks-ui, selftest-busy-and-resume, selftest-compacting-bar) ให้ตรงกับโครงใหม่ — ไม่ได้ลดเช็คลง
+- สถานะ: ยังไม่เห็นบนแอปจริง (ยังไม่ได้เปิด Electron ดูด้วยตา) · ยังไม่ commit
+
+- ปรับต่อ: ผู้ใช้ไม่ต้องการให้แถบซ้ายมีปุ่มแชทวงกลมเลย (ซ้ำกับรายการแชทเดิม) → เอา `paintRail` และ `#railChatList` ออก เหลือเฉพาะปุ่มแชทใหม่/รายการแชท/ธีม/ภาษา/ตั้งค่า · `npm test` exit 0 · `check:sara` ok
+
+## 2026-12-08 — ป้ายย่อบทสนทนาชัดขึ้น + ดัชนี "ข้อความของฉัน" (ยังไม่ commit · ยังไม่ปล่อยรุ่น)
+- ทำ: ป้าย "ย่อบทสนทนาตรงนี้" เป็นเส้นคั่นหนาขึ้น + ชิปชื่อใหญ่ขึ้น, คำอธิบายขึ้นบรรทัดของตัวเอง, ชิปโทเคนแยกบรรทัด, ปุ่ม "ดูสรุป" เป็นปุ่มมีกรอบ
+- ทำ: ปุ่ม "ข้อความของฉัน" มุมขวาบนของห้องแชท เปิดรายการข้อความที่ผู้ใช้พิมพ์ (ลำดับ + ตัวอย่าง + เวลา) คลิกแล้วเลื่อนไปที่ข้อความและกะพริบให้เห็น · สร้างรายการใหม่ทุกครั้งที่เปิด · ปิดด้วย Esc หรือคลิกข้างนอก
+- ไฟล์: `renderer/app.js` (renderCompactionMark, setupMessageIndex, i18n en/th `msgIndex*`), `renderer/index.html` (#msgIndex, #msgIndexBtn, #msgIndexList ใน .transcript-wrap), `renderer/styles.css` (.compact-mark-*, .msg-index-*, @keyframes msg-index-flash)
+- เทส: `node --check app.js` ผ่าน · selftest-compacted-history / compact-queue / compacting-bar / compaction ผ่าน (exit 0) · check-sara-am ok
+- สถานะ: ยังไม่เห็นบนแอปจริง (ยังไม่ได้เปิด Electron ดูด้วยตา) · ยังไม่ commit
+- ยังค้าง: สาเหตุจริงของ /compact ที่ขึ้น "ย่อประวัติไม่สำเร็จ" ยังไม่ยืนยัน ต้องให้ผู้ใช้ส่งข้อความ error จริง
+
+## 2026-12-08 — โหลดประวัติแชทแบบค่อยเป็นค่อยไป (ยังไม่ commit · ยังไม่ปล่อยรุ่น)
+- ทำ: เปิดแชทเดิมวาดแค่ท้ายแชท (24 ข้อความ) ส่วนที่เหลือวาดทีละ 30 ข้อความเมื่อเลื่อนขึ้นใกล้ด้านบน (`maybeLoadOlder`) แทนการวาดเบื้องหลังทั้งหมดทันที
+- ทำ: "ข้อความของฉัน" ดูรายการจากประวัติที่ยังไม่ได้วาดได้ และคลิกแล้ววาดถึงข้อความนั้นก่อนกระโดด · ค้นหา (Ctrl+F) วาดทั้งแชทก่อนค้น (`loadAllOlder`) เพราะค้นได้เฉพาะข้อความที่วาดแล้ว
+- ไฟล์: `renderer/app.js` (renderActiveTab: `loader`, `olderHistory`, `maybeLoadOlder`, `loadOlderUntil`, `loadAllOlder`, `undrawnUserEntries`, `runFind`, setupMessageIndex, `userWrap.dataset.msgIndex`), `scripts/selftest-transcript-speed.js` (เช็คใหม่ตามแบบนี้), `scripts/selftest-turn-blocks.js` (รูปแบบ `draw(m, i)`), `scripts/check-transcript-speed.js` (จำลองการเลื่อนขึ้น + เช็คว่าเปิดแล้วไม่วาดทั้งหมด)
+- ยังไม่ทำ: ข้อมูลทั้งก้อนยังถูกส่งจาก main ไป renderer ครั้งเดียวตอนเปิดแชท (`tabState()` ใน main.js) จึงลดเฉพาะการวาด ไม่ได้ลดการส่งข้อมูล การส่งแบบแบ่งต้องแก้ `view.messages` ทั้งระบบ (liveTurnStart, compaction, undo) จึงแยกเป็นงานถัดไป
+- เทส: `check:speed` ผ่าน 7/7 (เปิด 24 ข้อความ, เลื่อนขึ้นแล้วครบ 402) · `check:transcript` ผ่าน 6/6 · scratch probe: ค้น "คำตอบที่ 3" ในแชท 240 ข้อความ เจอ 11 รายการ · ดัชนีแสดง 120 รายการ และวาดข้อความที่เลือก
+- selftest ที่ยังล้มเหลวและไม่เกี่ยวกับการวาด (ต้องรันในสภาพแวดล้อมที่มีแอป/เน็ต/ไดรฟ์ Windows): ads, browser-extension, coarena-*, image-*, mention-ui, nvidia-*, provider-ui, session, steer-live, tokenharbor-*, ui-send, zro-*, model-picker · `check-author-label` ล้มเหลวเรื่องข้อความป้ายผู้ตอบ (ไม่เกี่ยวกับการโหลด — ยังไม่ได้ตรวจย้อนกลับกับโค้ดก่อนหน้า)
+- สถานะ: ยังไม่เห็นบนแอปจริงด้วยตา · ยังไม่ commit
+
+> **📜 2026-12-08 (Ubuntu · OpenBot) — เฟส 2 โหลดประวัติเป็นช่วง ทั้งฝั่ง main และ renderer (ยังไม่ commit · ยังไม่ปล่อยรุ่น)**
+> **สั่งโดยผู้ใช้:** ให้เปิด session ไม่โหลดข้อความทั้งหมดในครั้งเดียว และให้โหลดข้อความเก่าเมื่อเลื่อนขึ้นทีละส่วน
+> **สิ่งที่เปลี่ยน:**
+> - `app/src/history-window.js` (ใหม่): `HISTORY_WINDOW=60`, `HISTORY_CHUNK=30`, `alignHistoryStart`, `historyWindowStart`, `historyChunkStart` ตัดช่วงที่จุดเริ่มเป็นข้อความผู้ใช้เสมอ
+> - `app/src/main.js`: แยก `tabMessages(tab)` ออกจาก `tabState`; `tabState` ส่งเฉพาะช่วงล่าสุดพร้อม `messagesFrom`, `messagesTotal`, `userCount`, `firstUserText`; เพิ่ม IPC `session:history-range` และ `session:user-index`
+> - `app/src/preload.js`: เพิ่ม `sessionHistoryRange(tabId, before)` และ `sessionUserIndex(tabId)`
+> - `app/src/renderer/app.js`: `historyFromState` สร้าง `view.messages` เบาบางตามตำแหน่งจริง; `mergeIncomingMessages(view, incoming, base)` จับคู่ข้อความที่ยังไม่ส่งด้วยตำแหน่งสัมพัทธ์; `fetchOlderChunk` + `loadOlderChunk` (ตัวโหลดตัวเดียวต่อเวลา) + `maybeLoadOlder` + `loadOlderUntil` + `loadAllOlder`; `undrawnUserEntries` สำหรับดัชนีข้อความของฉัน; `runFind` โหลดให้ครบก่อนค้น; ป้ายแชทใช้ `firstUserText` และจำนวนข้อความใช้ `userMessageCount`
+> - เทส: `app/scripts/check-transcript-speed.js` เขียนใหม่ (11 ข้อ), `app/scripts/selftest-history-window.js` ใหม่ (16 ข้อ), ปรับ `selftest-history-merge.js` (เพิ่มกรณีช่องรอส่งในช่วงที่ตัดมา), `selftest-transcript-speed.js` (11 ข้อ), `selftest-transcript-resilience.js`, และลงทะเบียนใน `run-unit-tests.js`
+> - ไฟล์ scratch: `scratch/loader-block.txt`, `scratch/app.before-phase2.js` (สำรองก่อนเฟส 2)
+> **ผลทดสอบ:**
+> - `check-transcript-speed` (Electron) 11/11 — เปิดแชท 402 ข้อความ ส่ง 60, ถือไว้ 60, วาดตอนเปิด 24 บับเบิล, ดึงย้อน 13 ครั้งเรียงจากท้ายไปต้น, ทั้งแชทแสดงครบ 402 บับเบิล, การวาดซ้ำระหว่างเลื่อนยังคงท้ายแชท
+> - `selftest-history-window` 16/16, `selftest-history-merge` ผ่าน, `selftest-transcript-speed` 11/11, `selftest-turn-blocks` ผ่าน, `selftest-transcript-resilience` 6/6
+> - `check-author-label` (Electron) ล้มเหลว 4 ข้อ **ล้มเหลวแบบเดียวกันบนโค้ด HEAD ด้วย** (รันจาก `git archive HEAD` ในโฟลเดอร์ชั่วคราว) จึงไม่ได้เกิดจากงานเฟส 2 สาเหตุ: เทสต์คาดว่า `.role` มีแค่ข้อความป้าย แต่โค้ดต่อ `<time class="msg-time">` ไว้ในป้าย ทำให้ได้ "FreePi | Model: DeepSeek V4.1 Flash05:43 PM"; และเทสต์คาดว่า `text-transform` เป็น `uppercase` แต่ `styles.css` ตั้ง `.msg .role { text-transform: none }` (บรรทัด ~7638) ยังไม่แก้ เพราะต้องรู้ก่อนว่าต้องการตัวพิมพ์ใหญ่หรือไม่
+> **ยังไม่ได้ทำ / ข้อจำกัด:** main ยังสร้างอาร์เรย์เต็มทุกครั้งที่เรียก (CPU ไม่ใช่ข้อมูลที่ส่ง); แชทที่ไม่มีข้อความผู้ใช้เลยจะส่งทั้งก้อน; ยังไม่เห็นบนแอปจริงด้วยตา
+> **สถานะ:** เสร็จและทดสอบแล้วในระดับ selftest/Electron · ยังไม่ commit · ยังไม่ปล่อยรุ่น
+
+> **📜 2026-12-08 (Ubuntu · OpenBot) — ป้ายผู้ตอบบอกโมเดลที่ตอบจริงของแต่ละคำตอบ (ยังไม่ commit · ยังไม่ปล่อยรุ่น)**
+> **สั่งโดยผู้ใช้:** ป้ายผู้ตอบต้องขึ้นตามจริงว่าช่วงไหนโมเดลไหนเป็นคนตอบ
+> **สาเหตุเดิม:** `messageAuthor()` อ่านโมเดลที่เลือกอยู่ตอนวาด และ `refreshMessageAuthors()` เขียนทับป้ายทุกคำตอบเมื่อเปลี่ยนโมเดล ทำให้คำตอบเก่าแสดงชื่อโมเดลปัจจุบัน
+> **สิ่งที่เปลี่ยน:**
+> - `app/src/main.js` (การอ่านประวัติ): แนบ `model: {provider, id}` จาก `m.provider` และ `m.model` ของแต่ละข้อความผู้ช่วย (เซสชัน pi เก็บสองค่านี้ไว้ทุกคำตอบ ตรวจแล้วจากไฟล์เซสชันจริงใต้ `~/.pi/agent/sessions/`)
+> - `app/src/renderer/app.js`: `messageAuthorFor(model)` แทน `messageAuthor(view)`; `modelStamp(model, models)` เก็บ provider, id และชื่อ (ชื่อจากรายการโมเดลถ้ามี); `addMessage(kind, ts, model)` ใช้ป้ายของคำตอบนั้น; `draw` ส่ง `modelStamp(m.model, view.models)`; คำตอบสด (`liveEntry`, ขั้นตอนเครื่องมือ, `ensureLive`) ติดโมเดลที่กำลังตอบตอนเริ่ม; ลบ `refreshMessageAuthors` และการเรียกในตัวเลือกโมเดล
+> - `app/scripts/check-author-label.js`: เพิ่มกรณีคำตอบจากโมเดลอื่นหลังเปลี่ยนตัวเลือก และคำตอบที่ไม่มีโมเดล; แทนข้อเดิมที่ยืนยันว่าต้องเขียนทับคำตอบเก่า (ข้อนั้นขัดกับเป้าหมายใหม่)
+> - `app/scripts/selftest-transcript-speed.js`: เพิ่มข้อ "each reply is labelled by the model recorded on it" (12/12)
+> **ผลทดสอบ:**
+> - `check-author-label` (Electron): 3 ข้อใหม่ผ่าน (ข้อ "switching model does not relabel…" ล้มเหลวบนโค้ดเดิม จึงยืนยันว่าทดสอบการแก้ได้จริง) · 4 ข้อเดิมยังล้มเหลวเหมือนก่อนหน้า: ป้ายมี `05:52 PM` ต่อท้ายใน `<time>` และ CSS ตั้ง `text-transform: none`
+> - selftest: history-window, history-merge, transcript-speed 12/12, turn-blocks, transcript-resilience 6/6, compacted-history ผ่านทั้งหมด · check-transcript-speed (Electron) 11/11
+> **ข้อจำกัด:** ถ้าเปลี่ยนโมเดลระหว่างคำตอบกำลังไหล คำตอบนั้นยังใช้โมเดลที่เริ่มตอบ · คำตอบที่บันทึกมาจาก recovered/failure ที่ไม่มี provider จะขึ้นป้ายธรรมดา
+> **สถานะ:** เสร็จและทดสอบในระดับ selftest/Electron · ยังไม่เห็นบนแอปจริง · ยังไม่ commit
+
+> **📜 2026-12-08 (Ubuntu · OpenBot) — วัดเวลาโหลด SDK ตอนเปิดโปรแกรม (ยังไม่แก้โค้ดหลัก · ยังไม่ commit)**
+> **สั่งโดยผู้ใช้:** ลงมือแก้เรื่องเคอร์เซอร์รอตอนเปิดโปรแกรม และทำตารางวัดผล
+> **สิ่งที่ทำ:** เพิ่ม `app/scripts/measure-sdk-load.js` วัดโปรแกรมหลักในสามโหมด (ไม่โหลด SDK / `require` แบบเดิม / `import()` แบบไม่บล็อก) โดยดูช่วงที่ event loop ค้าง ทำ 5 รอบต่อโหมดบน Linux (dev)
+> **ผล (ค่ามัธยฐาน, ms):**
+> | โหมด | เวลาโหลด SDK | ค้างนานสุดของโปรแกรมหลัก |
+> |---|---|---|
+> | ไม่โหลด SDK (ฐาน) | 0 | 135 |
+> | `require` (ปัจจุบัน) | 306 | 311 |
+> | `import()` | 295 | 299 |
+> **ข้อสรุป:** การโหลดเพิ่มการค้างราว 170 ms · `import()` ไม่ลดการค้าง เพราะการประเมินโมดูลยังทำบน main thread · จึงไม่ได้ย้ายไป `import()`
+> **ยังไม่รู้:** ตัวเลขบน Windows (ที่มี share `Z:` ซึ่งคอมเมนต์ในโค้ดระบุว่าช้ากว่ามาก) ยังไม่ได้วัด · ให้วัดด้วย `NTAPI_BOOT_TRACE=1` ดูช่วง `window created` ถึง `sdk resolved`
+> **สถานะ:** วัดแล้ว ยังไม่แก้โค้ดโหลด SDK · ยังไม่ commit
+
+> **📜 2026-12-08 (Ubuntu · OpenBot) — เลื่อนการโหลด SDK ไปหลังหน้าต่างโหลดเสร็จ (ยังไม่ commit · ยังไม่ปล่อยรุ่น)**
+> **สั่งโดยผู้ใช้:** ทำขั้นที่ 2 เลย
+> **สิ่งที่เปลี่ยน:** `app/src/main.js` — `loadSdk()` โหลด SDK ครั้งเดียวผ่าน `setTimeout` และเก็บ promise · เริ่มโหลดตอน `did-finish-load` + 50 ms (เดิมโหลดทันทีหลังสร้างหน้าต่าง) · ผู้ใช้ `sdk` ทั้งหมดรอ `await loadSdk()` ก่อน: `attachTab`, `tab:open`, `tab:resumeRecent`, `session:renameFile`, `session:clear` · `openExisting` เรียกจาก `tab:open` เท่านั้น จึงอยู่หลัง await
+> **ตารางวัด** (`scripts/measure-sdk-load.js`, Linux, 5 รอบ, มัธยฐาน ms):
+> | โหมด | หน้าต่างโหลดเสร็จ | เริ่มโหลด SDK | โหลด SDK ใช้ | SDK พร้อม | ค้างนานสุด |
+> |---|---|---|---|---|---|
+> | ไม่โหลด (ฐาน) | 523 | — | 0 | — | 124 |
+> | เดิม (โหลดทันที) | 877 | 137 | 346 | ~483 | 359 |
+> | ใหม่ (หลังโหลดหน้า) | 541 | 591 | 299 | ~890 | 301 |
+> **ข้อสรุป:** หน้าต่างพร้อมใช้เร็วขึ้นราว 336 ms (ใกล้ค่าฐาน) · แต่ SDK พร้อมช้าลงราว 400 ms จึงแชทจะขึ้นช้าลงเท่านั้น · การค้างยังมีราว 300 ms แค่เลื่อนไปหลังหน้าต่างขึ้นแล้ว · ยังไม่รู้ว่าจะลดเคอร์เซอร์รอบน Windows หรือไม่
+> **ทดสอบ:** selftest ที่อ่าน `main.js` 27 ไฟล์ ผ่านทั้งหมด · `node --check src/main.js` ผ่าน · ยังไม่ได้เปิดแอปเต็มรูปแบบ
+> **สถานะ:** แก้แล้ว ยังไม่ commit · รอผลบน Windows
+
+## 2026-12-08 — ตัดงานซ้ำตอนสร้างเซสชัน SDK (การลงทะเบียนผู้ให้บริการ)
+- **ที่มา:** ผู้ใช้ให้วัดจาก `ntapi.desktop` ตอนมีแชทเดิม พบว่าเปิดแชทเดิม ~800 ms และ `createAgentSessionServices` ~675 ms
+- **สาเหตุที่พบ:** ตอนสร้างเซสชันแอปลงทะเบียนผู้ให้บริการ ~21 เจ้า · ทุกการลงทะเบียน SDK เริ่ม `refresh()` เต็มรูปแบบแบบไม่รอ (fire-and-forget) ทำให้มีงานตรวจ availability ~21 รอบซ้อนกันบนเธรดหลัก · `services` รอรอบสุดท้ายซึ่งต้องรอคิวนี้ก่อน
+- **แก้:** `app/src/freepi-bridge.js` เพิ่ม `patchRegistrationBurst()` · ข้ามการ refresh ที่ตามมาจากการลงทะเบียน **เฉพาะตอนอยู่ในช่วงสร้าง services** (flag `registrationBurst` ตั้งและล้างใน try/finally) · การเพิ่มผู้ให้บริการภายหลังจาก Settings ยัง refresh ตามเดิม
+- **ผลวัด (Linux, เปิดจาก launcher, มีแชทเดิม):**
+  - ก่อนแก้: services ~675–679 ms · เปิดแชท ~800 ms · UI พร้อม ~2.34 s
+  - หลังแก้ (3 รอบ): services ~250–261 ms · เปิดแชท ~383–396 ms · UI พร้อม ~1.97–2.04 s
+  - รอบที่ 1 หลังแก้เปิดแชท 4165 ms ทั้งที่ services 261 ms (ค่าผิดปกติ ยังไม่รู้สาเหตุ คล้ายรอบแรกหลังเครื่องพัก)
+- **เทียบผลสุดท้ายว่าเหมือนเดิม:** `scratch/skip-equivalence.mjs` (SDK จริง, 20 ผู้ให้บริการ) ได้โมเดล 1873 / ผู้ให้บริการ 63 / ใช้ได้ 35 ทั้งสองแบบ ตรงกัน
+- **เทส:** `run-unit-tests.js` จบ exit 0 แต่รายงาน FAIL 1 รายการ "a replayed answer keeps its stored time" (ส่วนแสดงเวลาใน renderer ซึ่งไม่ได้แก้ในงานนี้) · selftest ที่ไม่ใช่ live ผ่าน (compaction, extension-lifecycle, model-filter, new-providers, provider-apis, catalog-cache, mcp-config, control-fixes, reality-policy, browser-tools, mcp-guard) · `check-pause-gate` ผ่านเมื่อรันด้วย Electron · `selftest-ads` FAIL เดิมบน baseline (ไม่เกี่ยว) · `check-provider-tooluse` ข้ามเพราะไม่มีผู้ให้บริการบนเครื่องนี้
+- **ข้อควรรู้:** การปิดแอปด้วย SIGTERM จากภายนอกทำให้ `llama-server` (โลคอลโมเดล) และ zygote ค้างอยู่ · ครั้งนี้ปิดเองแล้ว
+- **สถานะ:** แก้แล้วและวัดแล้ว · ยังไม่ commit · ยังไม่ได้ทดสอบบน Windows
+
+## 2026-12-08 — แถวแชทในแถบข้างค้างสัญลักษณ์หมุนหลังเอไอทำงานเสร็จ
+- **ที่มา:** ผู้ใช้ส่งภาพ: แจ้งเตือน "ทำงานเสร็จแล้ว" แต่แชท "อาการปิดเครื่อง" ในแถบข้างยังหมุนอยู่
+- **สาเหตุ:** `refreshSessionBusy()` หาแถวด้วย `data-session-id` แต่ `renderSessions()` ไม่เคยใส่แอตทริบิวต์นี้ จึงหาแถวไม่เจอทุกครั้ง · ทุกเหตุการณ์ busy/settled จึงไม่วาดแถวใหม่ สัญลักษณ์หมุนค้างจนกว่าจะสร้างรายการใหม่
+- **แก้:** `app/src/renderer/app.js` `renderSessions()` ตั้ง `btn.dataset.sessionId = s.id` · ผลคือแชทที่ไม่ได้เปิดอยู่จะเปลี่ยนจากหมุนเป็นจุดเขียว (`s-done-done`) จนกว่าจะเปิดแชท
+- **เทส:** `app/scripts/selftest-session-row-busy.js` (ใหม่) ผ่าน 5/5 · เมื่อเอาบรรทัดแก้ออกจากสำเนา ตรวจแอตทริบิวต์ FAIL · `selftest-session-marks-ui.js` ผ่าน · `node --check` ผ่าน
+- **ยังไม่ได้ทำ:** ยังไม่ได้เปิดแอปจริงดูแถวหมุนหาย (ส่วนพฤติกรรมในเทสใช้แถวจำลอง)
+- **สถานะ:** แก้แล้ว ยังไม่ commit
+
+## 2026-12-08 — จุดเขียว "เสร็จแล้ว" ขึ้นทันทีโดยไม่ต้องสลับแชท
+- **ที่มา:** ผู้ใช้ว่าจุดเขียวขึ้นหลังสลับแชทเท่านั้น และอยากให้ขึ้นทันทีไม่ว่าอยู่แชทไหน
+- **สาเหตุที่ยืนยันด้วยการรันจริง:** ใน jsdom (โหลด `index.html` + สคริปต์ของ renderer จริง พร้อม stub bridge) แชทในพื้นหลังที่จบงานขึ้นจุดเขียวทันทีแล้ว · แชทที่เปิดอยู่ตอนจบงานไม่ขึ้นเลย เพราะโค้ดข้าม `doneUnseen` สำหรับแชทบนจอ · จุดนี้ขึ้นเฉพาะตอนรายการถูกวาดใหม่ ซึ่งตรงกับอาการสลับแชทแล้วขึ้น
+- **แก้:** `app/src/renderer/app.js`
+  - `agent:settled` ตั้ง `doneUnseen` ทุกแชท รวมแชทบนจอ
+  - `rowSlotHtml()` แสดงจุดเขียวแม้เป็นแชทบนจอ (เมื่อไม่ได้ทำงานอยู่)
+  - `applyTabState()` ล้างจุดของแชทที่ผู้ใช้กำลังออกจาก เพราะเห็นแล้วตอนอยู่บนจอ
+  - เมื่อเริ่มเทิร์นใหม่ จุดซ่อนเอง (เพราะ `busy`)
+- **ผลที่รันจริงใน jsdom:** พื้นหลังจบ → จุดเขียวทันที · บนจอจบ → จุดเขียวที่แถวนั้น · สลับไปแชทอื่น → จุดหาย
+- **เทส:** `selftest-session-row-busy` ผ่าน · `selftest-busy-and-resume` ผ่าน · `selftest-session-marks-ui` ผ่าน · `node --check` ผ่าน
+- **ข้อควรรู้:** แอปที่เปิดค้างจากก่อนแก้จะยังไม่มีการแก้ ต้องปิดแล้วเปิดใหม่ก่อนดูผล
+- **สถานะ:** แก้แล้ว ยังไม่ commit · ยังไม่ได้เปิดแอปจริง
+
+## 2026-12-06 — เพิ่มปุ่มลบโมเดล llama.cpp ในหน้าตั้งค่า
+- `src/llamacpp.js`: `remove()` — stop → ลบ weights + mmproj + โฟลเดอร์ไบนารี, phase กลับ idle, กันลบตอน downloading
+- ต่อสาย: IPC `llamacpp:remove` (+ refreshLocalChatTabs), preload `llamacppRemove`, ปุ่ม `#llamacppRemove` (ซ่อนจนติดตั้ง), กล่องยืนยันธีม kind 'llamacppRemove', i18n 4 คีย์ 2 ภาษา
+- เทสต์: selftest-llamacpp +9 เช็ค · แก้ regex selftest-message-tokens ให้ทน `modelStamp` ที่ session อื่นเพิ่ม
+- ⚠️ ไม่คอมมิต: tree ปนกับงาน session อื่น (llamacpp.js/app.js/styles.css/package-lock) · npm test แดง 4 ตัวจากงานเขา (model-fallback, notices ENOENT, session-marks-ui CSS)
+
+## 2026-12-11 — ตรวจ auto compaction ลืมประวัติ
+- บริบทหลัง compaction ถูกส่งครบ · บทสรุปครั้งที่ 2 ของแชท term24hr มีเนื้อหาแต่งและข้อมูลเก่าหาย
+- A/B บนสำเนาแชท: แนบข้อความผู้ใช้คำต่อคำท้ายบทสรุปช่วยให้จำได้ · แชทจริงไม่ถูกเขียน (sha256 ตรง) · ยังไม่แก้โค้ด
+
+## 2026-12-11 — แนบข้อความผู้ใช้กับบทสรุปหลัง compaction
+- เพิ่ม app/src/compaction-memory.js + selftest · ยืนยันสดบนสำเนาแชท 2 โมเดล · npm test ล้ม 3 สคริปต์ที่ไม่เกี่ยว · ยังไม่ commit
+
+## 2026-12-11 — คอมมิตงานค้างทั้งหมด
+- ผู้ใช้สั่งคอมมิตเวิร์กกิงทรี · ไม่ push ไม่ bump

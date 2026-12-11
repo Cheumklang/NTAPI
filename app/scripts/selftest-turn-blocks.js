@@ -117,7 +117,7 @@ const replay = replayStart === -1
 // the chat off; it still walks every stored message.
 check(
   'replay walks every stored message',
-  /for \(let i = from; i < to; i \+= 1\)/.test(replay) && /draw\(m\)/.test(replay),
+  /for \(let i = from; i < to; i \+= 1\)/.test(replay) && /draw\(m, i\)/.test(replay),
 );
 check('replay appends step text instead of overwriting it',
   /body\.__fpText \? `\$\{body\.__fpText\}\$\{text\}` : text/.test(replay));

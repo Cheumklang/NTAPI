@@ -60,7 +60,7 @@ check(
 );
 check(
   'the end event closes the composer again',
-  /api\.onCompaction\?\.\(\(p\) => \{[\s\S]{0,300}?setCompacting\(view, p\.running\)/.test(renderer)
+  /api\.onCompaction\?\.\(\(p\) => \{[\s\S]{0,300}?setCompacting\(view, p\.running, \{ aborted: p\.aborted \}\)/.test(renderer)
 );
 check(
   'a manual compact keeps its own result line',

@@ -154,6 +154,7 @@
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.2.0",
     "electron-updater": "^6.8.11",
+    "pdfjs-dist": "^4.10.38",
     "ws": "8.23.0"
   }
 }

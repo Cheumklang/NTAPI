@@ -75,6 +75,7 @@ app.setAppUserModelId('ai.ntapi.desktop');
 
 const bridge = require('./freepi-bridge');
 const { messagesBeforeCompaction } = require('./compacted-history');
+const { HISTORY_WINDOW, HISTORY_CHUNK, historyWindowStart, historyChunkStart } = require('./history-window');
 const { withoutTodoReminder } = require('./todo-nudge');
 const { createLlamaCpp } = require('./llamacpp');
 const { resetFreePiSession } = require('./session-reset');
@@ -216,6 +217,7 @@ try {
 const { createProviderKeyStore } = require('./provider-key');
 const { createNtfyService } = require('./ntfy-service');
 const { summarizeWithProvider } = require('./provider-chat');
+const { cleanAskModelList } = require('./ask-model');
 const { unreadableProviders } = require('./key-health');
 const { installSseErrorGuard } = require('./sse-error-guard');
 const { readCoarenaKeyInfo, COARENA_PROVIDER, COARENA_BASE_URL } = require('./coarena');
@@ -385,7 +387,36 @@ function resolveSdk() {
   );
 }
 
-let sdk;
+/*
+ * The pi SDK, loaded once and only when it is first needed.
+ *
+ * `resolveSdk()` is synchronous work on the main thread (about 0.3 s here, more
+ * over a shared folder). It used to run straight after the window was created,
+ * so the window could not answer clicks or the cursor's "app starting" state
+ * until it finished. It now starts after the page has loaded (see the startup
+ * path below), and every user of `sdk` awaits `loadSdk()` first.
+ */
+let sdk = null;
+let sdkLoading = null;
+function loadSdk() {
+  if (!sdkLoading) {
+    sdkLoading = new Promise((resolve, reject) => {
+      // A timer, so the load runs as its own task rather than inside whatever
+      // IPC call first asked for it.
+      setTimeout(() => {
+        try {
+          sdk = resolveSdk();
+          bootTrace('sdk resolved');
+          resolve(sdk);
+        } catch (err) {
+          sdkLoading = null;
+          reject(err);
+        }
+      }, 0);
+    });
+  }
+  return sdkLoading;
+}
 let win = null;
 /** Resolves when the main window has painted its first frame. */
 let winUiReady = null;
@@ -624,14 +655,15 @@ const ntfyService = createNtfyService({
 });
 
 /**
- * The local vision model. Its files live beside the keys, and it is started on
- * demand: a 5 GB model held in memory for a session that never looks at a
- * picture is memory the rest of the machine cannot use.
+ * The local model. Its files live beside the keys, and it is started on demand —
+ * except when the user switched it on: then it is started at launch, because the
+ * point of that switch is a chat model that is already there, and doing it in the
+ * background keeps the window out of it.
  */
 const llamaCpp = createLlamaCpp({
   dir: path.join(DATA_ROOT, 'llamacpp'),
-  // Remembered, but not acted on at launch: the switch is the user's decision,
-  // while booting a 5 GB model every time is nobody's.
+  // Remembered, and acted on after the window is up (see app.whenReady): booting
+  // a 5 GB model is not a reason to delay the first paint.
   enabled: readPrefs().llamaCppEnabled !== false,
   log: () => send('llamacpp:progress', llamaCpp.status()),
 });
@@ -977,6 +1009,14 @@ function writePrefs(patch) {
     fs.mkdirSync(path.dirname(prefsPath()), { recursive: true });
     fs.writeFileSync(prefsPath(), JSON.stringify(next, null, 2));
   } catch {}
+}
+
+/**
+ * Which providers the `ask_model` tool may call, as ticked in Settings. Read on
+ * every call, so a change applies without restarting the chat. `null` = all with a key.
+ */
+function readAskModelPrefs() {
+  return cleanAskModelList(readPrefs().askModelProviders);
 }
 
 /**
@@ -1901,12 +1941,21 @@ function setApprovalPolicy(next) {
 const questions = new Map();
 let questionSeq = 0;
 
-function askUserDialog(tabId, { question, options }) {
+function askUserDialog(tabId, { question, options, questions: batch }) {
   questionSeq += 1;
   const id = `question-${questionSeq}`;
+  // One card can carry several questions. A single question keeps its old shape.
+  const items = Array.isArray(batch) && batch.length ? batch : [{ question, options: options || [] }];
   return new Promise((resolve) => {
-    questions.set(id, { resolve, tabId });
-    sendTab(tabId, 'agent:question', { id, question, options });
+    questions.set(id, {
+      tabId,
+      resolve: (answer) => {
+        // Tell the window the card is closed, whoever closed it (answer, skip, stop).
+        sendTab(tabId, 'agent:question-closed', { id });
+        resolve(answer);
+      },
+    });
+    sendTab(tabId, 'agent:question', { id, question: items[0].question, options: items[0].options, questions: items });
   });
 }
 
@@ -3149,6 +3198,10 @@ function messagesForUi(messages) {
           thinking,
           tools,
           ts: m.timestamp,
+          // The model that actually wrote this reply, as the session recorded it.
+          // The label shows this, not whichever model is picked now, so a reply
+          // written before a model switch keeps the name of the model that wrote it.
+          model: m.provider && m.model ? { provider: m.provider, id: m.model } : null,
           // The provider's own numbers for this request, when it reported any.
           // Folded onto the whole turn by `foldTurnTokens` before this returns.
           usage: tokenFields(m.usage),
@@ -3232,9 +3285,11 @@ function liveTurnStartIndex(messages, tab) {
   return 0;
 }
 
-function tabState(tabId) {
-  const tab = tabs.get(tabId);
-  if (!tab) return null;
+/**
+ * The whole stored chat, as the transcript draws it. tabState sends only its
+ * newest window; session:history-range sends the older chunks on request.
+ */
+function tabMessages(tab) {
   // What a compaction summarised is still drawn, above the line, so the reader
   // can scroll back to it. Only `session.messages` goes to the model; this part
   // is read from the session file and costs no tokens. Separate passes, so the
@@ -3243,8 +3298,9 @@ function tabState(tabId) {
     () => messagesBeforeCompaction(tab.handle.session.sessionManager.getBranch()),
     []
   );
+  const archivedUi = messagesForUi(archived).map((m) => ({ ...m, archived: true }));
   const messages = [
-    ...messagesForUi(archived).map((m) => ({ ...m, archived: true })),
+    ...archivedUi,
     ...messagesForUi(tab.handle.session.messages),
   ];
   // A failed attempt that pi dropped from its projection still has to be visible
@@ -3271,11 +3327,27 @@ function tabState(tabId) {
       ts: Date.now(),
     });
   }
+  return { messages, archivedCount: archivedUi.length };
+}
+
+function tabState(tabId) {
+  const tab = tabs.get(tabId);
+  if (!tab) return null;
+  const { messages, archivedCount } = tabMessages(tab);
+  // Only the newest window crosses IPC. The renderer asks for older chunks as the
+  // reader scrolls up, so a long chat no longer costs its whole history on open.
+  const windowFrom = historyWindowStart(messages, HISTORY_WINDOW);
   return {
     ...tabSummary(tabId),
     models: tab.handle.modelList,
-    messages,
-    // Where the running turn begins in `messages`, or null when nothing is
+    messages: messages.slice(windowFrom),
+    messagesFrom: windowFrom,
+    messagesTotal: messages.length,
+    archivedCount,
+    // The sidebar count and the chat's name need the whole chat, not the window.
+    userCount: messages.filter((m) => m && m.kind === 'user').length,
+    firstUserText: (messages.find((m) => m && m.kind === 'user' && m.text) || {}).text || '',
+    // Where the running turn begins in `messages` (absolute index), or null when nothing is
     // running. The renderer draws one bubble per turn, so this is the only way it
     // can tell which bubble the next tool card belongs to. Without it a repaint
     // in the middle of a turn adopted the finished reply above, appended this
@@ -3681,6 +3753,7 @@ function subscribeTab(tabId) {
 }
 
 async function attachTab(tabId, manager, cwd) {
+  await loadSdk();
   const existing = tabs.get(tabId);
   if (existing) {
     try {
@@ -3730,6 +3803,16 @@ async function attachTab(tabId, manager, cwd) {
       status: () => llamaCpp.status(),
       start: () => llamaCpp.start(),
       describe: (input) => llamaCpp.describeImage(input),
+    },
+    // The same server, offered as a chat model: the picker gets one row while it
+    // runs and no row when it does not, so a stopped model is never selectable.
+    // `running`, not just `port`: during the 25 s load the port exists and would
+    // give the picker a row nothing could answer yet.
+    localChat: {
+      port: () => {
+        const s = llamaCpp.status();
+        return s.running ? s.port : null;
+      },
     },
     // The agent can put a line on the user's phone through the room the panel
     // already holds — no room name, server or token crosses the tool call.
@@ -3796,9 +3879,16 @@ async function attachTab(tabId, manager, cwd) {
     onTodo: (items) => sendTab(tabId, 'agent:todos', { items }),
     // The agent may ask a question instead of guessing; the window answers it.
     askUser: (q) => askUserDialog(tabId, q),
+    // Other open tabs of this app: the agent can list them and message one.
+    agentPeers: {
+      list: () => peersFor(tabId),
+      send: (toTabId, text) => deliverPeerMessage(tabId, toTabId, text),
+    },
     thinkingLevel: readPrefs().thinkingLevel || 'off',
     // Auto-compaction stays off unless prefs.json asks for it. Read once per tab.
     compaction: readCompactionPrefs(),
+    // Live, so a provider ticked or unticked in Settings applies to the next call.
+    askModelAllowed: () => readAskModelPrefs(),
     // A saved, readable key registers Coarena in this same session. A key that
     // cannot be decrypted is treated as absent rather than failing the tab.
     coarenaKey: coarenaKeys.read(),
@@ -4750,6 +4840,10 @@ ipcMain.handle('prefs:set', async (_e, patch = {}) => {
     if (typeof patch.compaction.enabled === 'boolean') {
       allowed.compaction = { ...current, enabled: patch.compaction.enabled };
     }
+  }
+  // ask_model: the providers ticked in Settings. An empty list means none.
+  if (Array.isArray(patch.askModelProviders)) {
+    allowed.askModelProviders = cleanAskModelList(patch.askModelProviders) || [];
   }
   if (patch.folders && typeof patch.folders === 'object') {
     const next = { ...(readPrefs().folders || {}) };
@@ -6081,7 +6175,9 @@ ipcMain.handle('llamacpp:setup', async () => {
     // but not running".
     if (status.installed && status.enabled) {
       try {
-        return { ok: true, status: await llamaCpp.start() };
+        const started = await llamaCpp.start();
+        refreshLocalChatTabs();
+        return { ok: true, status: started };
       } catch (err) {
         return { ok: false, status: llamaCpp.status(), error: err instanceof Error ? err.message : String(err) };
       }
@@ -6094,6 +6190,38 @@ ipcMain.handle('llamacpp:setup', async () => {
 
 ipcMain.handle('llamacpp:cancel', async () => llamaCpp.cancelSetup());
 
+/** Delete the weights and the binaries this app downloaded, and say so at once. */
+ipcMain.handle('llamacpp:remove', async () => {
+  try {
+    const status = await llamaCpp.remove();
+    send('llamacpp:progress', status);
+    // The local row leaves the picker, so no chat keeps pointing at a model that
+    // is no longer on disk.
+    refreshLocalChatTabs();
+    return { ok: true, status };
+  } catch (err) {
+    return { ok: false, status: llamaCpp.status(), error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+/**
+ * Hand every open tab the local model's new state: started, it becomes a
+ * selectable row; stopped, the row goes away before it can be clicked.
+ */
+function refreshLocalChatTabs() {
+  for (const [tabId, tab] of tabs) {
+    if (typeof tab.handle?.applyLocalChat !== 'function') continue;
+    try {
+      tab.handle.applyLocalChat();
+      sendTab(tabId, 'model:changed', { model: tab.handle.session?.model || null });
+      // The picker is drawn from this state, so the row appears without a reload.
+      sendTab(tabId, 'agent:history', { state: tabState(tabId) });
+    } catch (err) {
+      console.log(`local-chat: tab ${tabId} not refreshed: ${err?.message || err}`);
+    }
+  }
+}
+
 /**
  * One switch instead of start/stop buttons: on means the model is allowed to
  * run (and runs now), off means nothing on this machine runs it.
@@ -6102,10 +6230,16 @@ ipcMain.handle('llamacpp:setEnabled', async (_e, { enabled } = {}) => {
   const on = enabled !== false;
   writePrefs({ llamaCppEnabled: on });
   llamaCpp.setEnabled(on);
-  if (!on) return { ok: true, status: await llamaCpp.stop() };
+  if (!on) {
+    const status = await llamaCpp.stop();
+    refreshLocalChatTabs();
+    return { ok: true, status };
+  }
   if (!llamaCpp.status().installed) return { ok: true, status: llamaCpp.status() };
   try {
-    return { ok: true, status: await llamaCpp.start() };
+    const status = await llamaCpp.start();
+    refreshLocalChatTabs();
+    return { ok: true, status };
   } catch (err) {
     return { ok: false, status: llamaCpp.status(), error: err instanceof Error ? err.message : String(err) };
   }
@@ -6428,6 +6562,7 @@ ipcMain.on('win:close', () => win?.close());
 ipcMain.handle('win:state', () => winState());
 
 ipcMain.handle('tab:open', async (_e, opts = {}) => {
+  await loadSdk();
   let cwd = path.resolve(opts.cwd || savedWorkspace() || process.cwd());
   /*
    * A chat opened from another workspace's history folder has to come up in a
@@ -6493,6 +6628,7 @@ ipcMain.handle('tab:open', async (_e, opts = {}) => {
 });
 
 ipcMain.handle('tab:resumeRecent', async (_e, cwd) => {
+  await loadSdk();
   const target = path.resolve(cwd || savedWorkspace() || process.cwd());
   const tabId = newTabId();
   const recent = recentSessionFile(target);
@@ -6799,6 +6935,7 @@ ipcMain.handle('session:rename', async (_e, { tabId, name } = {}) => {
  * without touching any tab.
  */
 ipcMain.handle('session:renameFile', async (_e, { cwd, sessionPath, name } = {}) => {
+  await loadSdk();
   const base = path.resolve(String(cwd || savedWorkspace() || process.cwd()));
   const file = resolveSessionFile(base, String(sessionPath || ''));
   if (!file) return { ok: false, error: 'session file not found' };
@@ -6861,6 +6998,7 @@ function attachmentPathsForSession(sessionFile, cwd) {
  * Not touched: skills, generated images, downloaded files, other sessions.
  */
 ipcMain.handle('session:clear', async (_e, tabId) => {
+  await loadSdk();
   const { tab } = tabFor(tabId);
   const cwd = tab.cwd;
   const file = tab.handle.session.sessionFile;
@@ -6962,7 +7100,12 @@ ipcMain.handle('session:clear', async (_e, tabId) => {
   }
 });
 
-ipcMain.handle('prompt:send', async (_e, { tabId, text, images, mode: passedMode } = {}) => {
+/**
+ * Sends one prompt into a tab's session. The window's send button reaches it
+ * through `prompt:send`; another tab's agent reaches it through agent_message
+ * (`peer` true). Only a message from the person resets the peer hop count.
+ */
+async function sendPromptToTab({ tabId, text, images, mode: passedMode, peer = false } = {}) {
   const { tab } = tabFor(tabId);
   // The words are on their way to the session now, so the draft it kept is no
   // longer "unsent": a restart must not bring back a message already asked.
@@ -6970,6 +7113,7 @@ ipcMain.handle('prompt:send', async (_e, { tabId, text, images, mode: passedMode
 
   // A message from the person starts a fresh turn: the loop guard's window and
   // the automatic continuations it already spent are handed back.
+  if (!peer) tab.peerDepth = 0;
   tab.loopNudges = 0;
   tab.pendingLoopNudge = false;
   if (tab.loopGuard) tab.loopGuard.reset();
@@ -7100,7 +7244,62 @@ ipcMain.handle('prompt:send', async (_e, { tabId, text, images, mode: passedMode
   });
 
   return { ok: true, mode: options?.streamingBehavior || null };
-});
+}
+
+ipcMain.handle('prompt:send', (_e, args) => sendPromptToTab(args));
+
+/**
+ * Agent-to-agent messages inside this app. Each tab can see the other open tabs
+ * and send one of them a message. A chain of agent-to-agent messages stops after
+ * PEER_MAX_HOPS, so two agents cannot keep each other talking; a message from the
+ * person resets the count.
+ */
+const PEER_MAX_HOPS = 3;
+
+function peerName(tabId) {
+  const s = tabSummary(tabId);
+  if (!s) return null;
+  return s.name || (s.cwd ? path.basename(s.cwd) : 'agent');
+}
+
+function peersFor(fromTabId) {
+  const out = [];
+  for (const id of tabs.keys()) {
+    if (id === fromTabId) continue;
+    const s = tabSummary(id);
+    if (!s) continue;
+    out.push({ tabId: id, name: peerName(id), cwd: s.cwd, busy: Boolean(s.busy) });
+  }
+  return out;
+}
+
+async function deliverPeerMessage(fromTabId, toTabId, text) {
+  const from = tabs.get(fromTabId);
+  const to = tabs.get(toTabId);
+  if (!from || !to) return { ok: false, reason: 'No open agent has that id. Call agent_list first.' };
+  if (fromTabId === toTabId) return { ok: false, reason: 'An agent cannot message itself.' };
+  const depth = from.peerDepth || 0;
+  if (depth >= PEER_MAX_HOPS) {
+    return { ok: false, reason: 'This chain of agent messages reached its limit. Stop, and let the user decide the next step.' };
+  }
+  const body = String(text || '').trim();
+  if (!body) return { ok: false, reason: 'The message is empty.' };
+
+  const fromName = peerName(fromTabId) || 'another agent';
+  const prompt =
+    `[Message from the agent "${fromName}" in this app, not from the user]\n${body}\n\n` +
+    'Answer only if the message needs an answer. To reply, use agent_message with the tab id shown in agent_list.';
+  to.peerDepth = depth + 1;
+  try {
+    const res = await sendPromptToTab({ tabId: toTabId, text: prompt, peer: true });
+    if (!res?.ok) return { ok: false, reason: 'The other agent did not accept the message.' };
+  } catch (err) {
+    return { ok: false, reason: `The message was not delivered: ${err instanceof Error ? err.message : String(err)}` };
+  }
+  const preview = body.length > 120 ? `${body.slice(0, 117)}…` : body;
+  sendTab(toTabId, 'agent:notice', { key: 'notice.peerMessage', params: { from: fromName, preview } });
+  return { ok: true, to: peerName(toTabId) };
+}
 
 /* Pause/Play: freeze the agent between steps without killing the step in flight.
  * The gate lives in the session (see freepi-bridge createPauseGate); here we only
@@ -7404,6 +7603,31 @@ ipcMain.handle('session:compact', async (_e, { tabId, instructions } = {}) => {
     scheduleContinuation(tid, tab);
   }
   return res;
+});
+
+/**
+ * An older chunk of a chat, the one that ends just before `before`. Used when the
+ * reader scrolls up past what is drawn. The chunk starts on a user message.
+ */
+ipcMain.handle('session:history-range', (_e, { tabId, before } = {}) => {
+  const tab = tabs.get(tabId);
+  if (!tab) return null;
+  const { messages } = tabMessages(tab);
+  const end = Number.isInteger(before) ? Math.max(0, Math.min(before, messages.length)) : messages.length;
+  const from = historyChunkStart(messages, end, HISTORY_CHUNK);
+  return { from, messages: messages.slice(from, end) };
+});
+
+/** Every user message of a chat, with its stored position, for "My messages". */
+ipcMain.handle('session:user-index', (_e, { tabId } = {}) => {
+  const tab = tabs.get(tabId);
+  if (!tab) return [];
+  const { messages } = tabMessages(tab);
+  const out = [];
+  messages.forEach((m, index) => {
+    if (m && m.kind === 'user') out.push({ index, text: m.text || '', ts: m.ts });
+  });
+  return out;
 });
 
 ipcMain.handle('session:export', async (_e, tabId) => {
@@ -9217,14 +9441,17 @@ app.whenReady().then(async () => {
   createWindow();
   bootTrace('window created');
 
-  try {
-    sdk = resolveSdk();
-  } catch (err) {
-    dialog.showErrorBox('pi SDK not found', err.message);
-    app.quit();
-    return;
-  }
-  bootTrace('sdk resolved');
+  // The SDK loads after the page has loaded, so the window is already on screen
+  // and answering when the synchronous load begins. A tab request that arrives
+  // earlier simply waits for the same load.
+  win.webContents.once('did-finish-load', () => {
+    setTimeout(() => {
+      loadSdk().catch((err) => {
+        dialog.showErrorBox('pi SDK not found', err.message);
+        app.quit();
+      });
+    }, 50);
+  });
 
   // The build just replaced itself. Say so once — and put the coffee QR in
   // front of the person at the moment they are most likely to feel like it.
@@ -9266,6 +9493,18 @@ app.whenReady().then(async () => {
     refreshSponsorFeed().catch(() => {});
   }, sponsorFeed.REVALIDATE_MS);
   if (sponsorRefreshTimer.unref) sponsorRefreshTimer.unref();
+
+  // The local model, when the user left its switch on: started here rather than
+  // below the window so a slow 5 GB load never delays anything, and never
+  // started at all when the switch is off. Failure is the Settings card's news.
+  if (llamaCpp.status().enabled && llamaCpp.status().installed) {
+    llamaCpp
+      .start()
+      // A tab opened during the load has no local row yet; this hands it the one
+      // the started server just made available.
+      .then(() => refreshLocalChatTabs())
+      .catch((err) => console.log(`local model did not start: ${err?.message || err}`));
+  }
 
   // Coming back to the window is the most likely moment to be looking at the
   // strip, so it also triggers a check — the burst floor in the refresh itself

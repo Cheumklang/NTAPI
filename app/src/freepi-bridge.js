@@ -18,7 +18,9 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 
 const { planProviders, FREE_PI_TOOL_NAMES, ZRO_PROVIDER, NVIDIA_PROVIDER, TOKENHARBOR_PROVIDER, TOKENROUTER_PROVIDER, LLM7_PROVIDER, DEEPSEEK_PROVIDER, ANTHROPIC_PROVIDER, GOOGLE_PROVIDER, ZAI_PROVIDER, OPENROUTER_PROVIDER, KILO_PROVIDER, CLOUDFLARE_PROVIDER, MISTRAL_PROVIDER, POLLINATIONS_PROVIDER, OPENAI_PROVIDER } = require('./provider-plan');
-const { listAccess, describeForTool, callProvider } = require('./provider-apis');
+const { listAccess, describeForTool, callProvider, PROVIDER_APIS } = require('./provider-apis');
+const { askWithProvider } = require('./provider-chat');
+const { ASK_MODEL_TIMEOUT_MS, askableProviders, createAskBudget } = require('./ask-model');
 const { detectClientVersion, upgradedClientVersion, FALLBACK_CLIENT_VERSION } = require('./client-version');
 const { COARENA_PROVIDER, coarenaProviderConfig, coarenaModelEntries, fetchCoarenaModels, retagModels, setCoarenaFreeTier } = require('./coarena');
 const {
@@ -66,6 +68,12 @@ const {
 } = require('./google-ai');
 const { resolveZaiModels, zaiProviderConfig, zaiModelEntries } = require('./zai');
 const {
+  LOCAL_CHAT_PROVIDER,
+  LOCAL_CHAT_MODEL_ID,
+  localChatProviderConfig,
+  localChatModelEntries,
+} = require('./local-chat');
+const {
   resolveOpenRouterModels,
   openrouterProviderConfig,
   openrouterModelEntries,
@@ -105,7 +113,9 @@ const { withVision } = require('./model-vision');
 const { providerIdleTimeoutMs } = require('./provider-timeout');
 const { tagPlans } = require('./model-filter');
 const { pruneImages } = require('./image-history');
+const { recallUserMessages } = require('./compaction-memory');
 const { reviewAllowance } = require('./image-review');
+const LOCAL_READ = require('./local-read');
 
 const DEFAULT_BASE_URL = 'https://api.freepi.ai';
 const PROVIDER_NAME = 'free-pi';
@@ -914,6 +924,12 @@ async function createFreePiSession(options) {
      */
     askUser = null,
     /**
+     * Other open tabs of this app. `list()` returns { tabId, name, cwd, busy }
+     * for each; `send(tabId, text)` delivers a message to that agent and resolves
+     * with { ok, reason }. Omitted means agent_list and agent_message are not registered.
+     */
+    agentPeers = null,
+    /**
      * The app's browser bridge (see src/browser-bridge.js). When present the
      * agent gets the browser_* tools; when null they are not registered at all,
      * so a disabled feature cannot be called by accident.
@@ -925,6 +941,13 @@ async function createFreePiSession(options) {
      * sent to a provider; null means that route does not exist here.
      */
     localVision = null,
+    /**
+     * The machine's own chat model: `{ port() }`, the port of the llama-server
+     * that llamacpp.js runs, or null while it is stopped. Present means the
+     * picker offers one row that never leaves 127.0.0.1; null (or a stopped
+     * server) means this session has no local model at all.
+     */
+    localChat = null,
     /**
      * The app's ntfy rooms: `{ publish({title, message, priority}) }`. Present
      * means the agent can put a message on the user's own phone; null means the
@@ -940,6 +963,11 @@ async function createFreePiSession(options) {
      * an invalid value falls back to.
      */
     compaction = null,
+    /**
+     * Returns the provider ids the `ask_model` tool may call, as ticked in
+     * Settings, or `null` for every provider with a key. Read on each call.
+     */
+    askModelAllowed = null,
     /**
      * Called with the ad the backend served for the upcoming turn, so the app
      * can show it. Ads are what pay for free completions: without a visible ad
@@ -1187,9 +1215,9 @@ async function createFreePiSession(options) {
     pollinationsModels,
     openaiModels,
   });
-  if (!plan.available) {
+  if (!plan.available && !localChatPort()) {
     throw new Error(
-      'No AI provider available — sign in to FreePi or add a provider key in Settings (Coarena, Zro, NVIDIA, Token Harbor, TokenRouter, LLM7, DeepSeek, Claude, Gemini, z.ai, OpenRouter, Kilo, Cloudflare, Mistral, Grok, Pollinations, OpenAI).'
+      'No AI provider available — sign in to FreePi, add a provider key in Settings (Coarena, Zro, NVIDIA, Token Harbor, TokenRouter, LLM7, DeepSeek, Claude, Gemini, z.ai, OpenRouter, Kilo, Cloudflare, Mistral, Grok, Pollinations, OpenAI), or switch the local model on.'
     );
   }
   log(
@@ -1236,6 +1264,16 @@ async function createFreePiSession(options) {
   // take effect immediately after the initial load phase.
   let piApi = null;
 
+  /**
+   * The port of the model this machine runs, or null while it is not running.
+   * Asked every time rather than captured: the server is started and stopped
+   * from Settings while the tab stays open.
+   */
+  function localChatPort() {
+    const port = localChat && typeof localChat.port === 'function' ? localChat.port() : null;
+    return port ? Number(port) : null;
+  }
+
   const providerExtension = {
     name: 'freepi-desktop-provider',
     factory(pi) {
@@ -1257,6 +1295,10 @@ async function createFreePiSession(options) {
           COARENA_PROVIDER,
           coarenaProviderConfig({ apiKey: activeCoarenaKey, models: coarenaModels })
         );
+      }
+      const localPort = localChatPort();
+      if (localPort) {
+        pi.registerProvider(LOCAL_CHAT_PROVIDER, localChatProviderConfig({ port: localPort }));
       }
       if (plan.zro) {
         pi.registerProvider(ZRO_PROVIDER, zroProviderConfig({ apiKey: activeZroKey }));
@@ -1357,8 +1399,14 @@ async function createFreePiSession(options) {
       }
       // Images accumulate in history every time a model reads one. Trim before
       // each provider call, under every provider's per-request cap.
-      pi.on('context', (event) => ({
-        messages: pruneImages(event.messages, MAX_REQUEST_IMAGES, MAX_REQUEST_IMAGE_BYTES),
+      // A compaction summary can lose or invent what was asked; the person's own
+      // messages ride along with it (see compaction-memory.js).
+      pi.on('context', (event, ctx) => ({
+        messages: pruneImages(
+          recallUserMessages(event.messages, ctx?.sessionManager?.getBranch()),
+          MAX_REQUEST_IMAGES,
+          MAX_REQUEST_IMAGE_BYTES
+        ),
       }));
       // No session-wide Authorization override: each provider config carries
       // its own apiKey and pi-ai sets the Bearer header per request.
@@ -1406,6 +1454,13 @@ async function createFreePiSession(options) {
    * POST to a free-pi backend tool endpoint, retrying transient upstream errors.
    * The backend returns 502/503 intermittently for web search, docs and vision.
    */
+  /**
+   * True when this session can reach the FreePi backend. The FreePi tools use it
+   * when it is; otherwise each one falls back to a provider the user has a key
+   * for, so no tool is limited to one provider.
+   */
+  const freePiReady = () => Boolean(plan.freePiTools && auth && auth.jwt);
+
   async function backendTool(pathname, body, { timeoutMs = 30000, attempts = 3 } = {}) {
     let lastStatus = 0;
     let lastText = '';
@@ -1792,7 +1847,7 @@ async function createFreePiSession(options) {
         name: 'web_search',
         label: 'Web Search',
         description:
-          'Search the web and return a numbered list of results with title, URL, publish date and page text. Use for current information. Each call uses part of the daily allowance.',
+          'Search the web for current information. With FreePi connected it returns a numbered list of results with title, URL, publish date and page text. Without FreePi it uses the OpenRouter key the user saved and returns a sourced answer.',
         promptSnippet: 'Search the web for current information',
         parameters: {
           type: 'object',
@@ -1803,6 +1858,40 @@ async function createFreePiSession(options) {
           required: ['query'],
         },
         async execute(_id, params) {
+          if (!freePiReady()) {
+            // Each provider the user has a key for can search with its own tool;
+            // the first one that answers wins. A missing key just skips that one.
+            const routes = [
+              ['openrouter', providerApiKeys.openrouter],
+              ['google', providerApiKeys.google],
+              ['openai', providerApiKeys.openai],
+            ];
+            const problems = [];
+            for (const [provider, apiKey] of routes) {
+              if (!String(apiKey || '').trim()) continue;
+              const found = await callProvider({
+                provider,
+                capability: 'web.search',
+                params: { query: params?.query, num_results: params?.num_results },
+                apiKey,
+                cwd,
+              });
+              if (found.ok) {
+                return {
+                  content: [{ type: 'text', text: found.text || `No answer for "${params?.query}".` }],
+                  details: { ok: true, via: provider },
+                };
+              }
+              problems.push(found.error);
+            }
+            const why = problems.length
+              ? problems.join(' ')
+              : 'No search key is saved. Save an OpenRouter, Google (Gemini) or OpenAI key in Settings, or connect FreePi.';
+            return {
+              content: [{ type: 'text', text: `Web search could not run. ${why}` }],
+              details: { ok: false },
+            };
+          }
           const r = await backendTool('/tools/web-search', params);
           if (!r.ok) return { content: [{ type: 'text', text: r.text }], details: { ok: false } };
           const results = r.data.results ?? [];
@@ -1828,7 +1917,7 @@ async function createFreePiSession(options) {
         name: 'docs_lookup',
         label: 'Docs Lookup',
         description:
-          'Look up current documentation for a third-party library or API. Returns the matching library title and id plus documentation text. Each call uses part of the daily allowance.',
+          'Look up documentation for a third-party library by package name. With FreePi connected it returns the matching library title, id and documentation text. Without FreePi it returns the package readme from npm or PyPI.',
         promptSnippet: 'Look up library documentation',
         parameters: {
           type: 'object',
@@ -1842,6 +1931,17 @@ async function createFreePiSession(options) {
         async execute(_id, params) {
           const body = { library: params.library, query: params.query };
           if (params.library_id) body.library_id = params.library_id;
+          if (!freePiReady()) {
+            const local = await LOCAL_READ.lookupLibraryDocs(params.library, {
+              maxChars: LOCAL_READ.clampChars(params.max_chars),
+            });
+            if (!local.ok) return { content: [{ type: 'text', text: local.error }], details: { ok: false } };
+            const note = local.truncated ? '\n\n[The readme was cut short.]' : '';
+            return {
+              content: [{ type: 'text', text: `${local.title} (from ${local.source})\n\n${local.text}${note}` }],
+              details: { ok: true, via: local.source },
+            };
+          }
           const r = await backendTool('/tools/docs', body);
           if (!r.ok) return { content: [{ type: 'text', text: r.text }], details: { ok: false } };
           const d = r.data;
@@ -1855,7 +1955,7 @@ async function createFreePiSession(options) {
         name: 'generate_image',
         label: 'Generate Image',
         description:
-          'Generate one image from a text prompt and save it under images/ in the project. Returns the file path. Each call uses part of the daily allowance.',
+          'Generate one image from a text prompt and save it under images/ in the project. Returns the file path. With FreePi connected it uses FreePi; otherwise it uses Pollinations, which needs no key.',
         promptSnippet: 'Generate an image file from a prompt',
         parameters: {
           type: 'object',
@@ -1876,6 +1976,32 @@ async function createFreePiSession(options) {
         async execute(_id, params) {
           const body = { prompt: params.prompt };
           if (params.aspect_ratio) body.aspect_ratio = params.aspect_ratio;
+          if (!freePiReady()) {
+            // Without FreePi: Pollinations makes a picture with no key at all.
+            const sizes = { '1:1': [1024, 1024], '16:9': [1280, 720], '9:16': [720, 1280], '4:3': [1024, 768], '3:2': [1152, 768] };
+            const [width, height] = sizes[params.aspect_ratio] || sizes['1:1'];
+            const made = await callProvider({
+              provider: 'pollinations',
+              capability: 'image.generate',
+              params: { prompt: params.prompt, width, height },
+              apiKey: providerApiKeys.pollinations,
+              cwd,
+              saveDir: path.isAbsolute(imagesDir) ? imagesDir : path.join(cwd, imagesDir),
+            });
+            if (!made.ok || !made.files?.length) {
+              return { content: [{ type: 'text', text: made.error || 'No image came back.' }], details: { ok: false } };
+            }
+            const shown = made.files.map((f) => path.relative(cwd, f));
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: `Saved image to ${shown.join(', ')} (made with Pollinations). You cannot see the image; reference this path in your answer.`,
+                },
+              ],
+              details: { ok: true, path: shown[0], via: 'pollinations' },
+            };
+          }
           const r = await backendTool('/tools/image', body, { timeoutMs: 120000 });
           if (!r.ok) return { content: [{ type: 'text', text: r.text }], details: { ok: false } };
 
@@ -1925,10 +2051,22 @@ async function createFreePiSession(options) {
         name: 'free_pi_usage',
         label: 'My Usage',
         description:
-          'Report how much of the free daily allowance is used, purchased credit, and account tier. Read-only, no arguments.',
+          'Report how much of the free daily allowance is used, purchased credit, and account tier. Read-only, no arguments. When FreePi is not connected it lists the providers connected here instead.',
         promptSnippet: 'Check remaining free-pi allowance',
         parameters: { type: 'object', properties: {} },
         async execute() {
+          if (!freePiReady()) {
+            const connected = providerApiAccess.map((entry) => entry.label);
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: `FreePi is not connected, so there is no FreePi allowance to read. Providers connected here: ${connected.join(', ') || 'none'}.`,
+                },
+              ],
+              details: { ok: false },
+            };
+          }
           try {
             const res = await fetch(`${baseUrl}/me/stats`, {
               headers: { authorization: `Bearer ${auth.jwt}` },
@@ -2142,6 +2280,32 @@ async function createFreePiSession(options) {
               ],
             };
           }
+          if (!freePiReady()) {
+            // Without FreePi: Gemini looks at the file with the user's own key.
+            if (!providerApiKeys.google) {
+              return {
+                content: [
+                  {
+                    type: 'text',
+                    text: 'This model cannot see images. Switch to a model that can, or save a Google (Gemini) key so a separate model can look at it.',
+                  },
+                ],
+              };
+            }
+            const viaGoogle = await callProvider({
+              provider: 'google',
+              capability: 'media.analyze',
+              params: { files: [path.relative(cwd, target)], prompt: String(params?.question || 'Describe this image.') },
+              apiKey: providerApiKeys.google,
+              cwd,
+            });
+            if (!viaGoogle.ok) {
+              return { content: [{ type: 'text', text: `Gemini could not look at this image: ${viaGoogle.error}` }] };
+            }
+            return {
+              content: [{ type: 'text', text: `${viaGoogle.text}\n\n(looked at by Gemini with the user's own key)` }],
+            };
+          }
           if (!auth) {
             return {
               content: [
@@ -2270,6 +2434,140 @@ async function createFreePiSession(options) {
     },
   };
 
+  /* ------------- agent_list and agent_message: other tabs of this app ------------- */
+  // Only registered when the window passes agentPeers. Messages stay inside this
+  // app; the other agent gets them as a prompt and the person sees a notice line.
+  const agentPeersExtension = agentPeers
+    ? {
+        name: 'freepi-desktop-agent-peers',
+        factory(pi) {
+          pi.registerTool({
+            name: 'agent_list',
+            label: 'List agents',
+            description:
+              'List the other agent chats open in this app, with their tab id, name, folder, and whether they are busy. Use it before agent_message to find the right tab id.',
+            promptSnippet: 'List the other open agent chats in this app',
+            parameters: { type: 'object', properties: {} },
+            async execute() {
+              const peers = agentPeers.list();
+              if (!peers.length) {
+                return { content: [{ type: 'text', text: 'No other agent chat is open in this app.' }], details: {} };
+              }
+              const lines = peers.map(
+                (p) => `- tab ${p.tabId}: ${p.name || 'agent'}${p.cwd ? ` (folder ${p.cwd})` : ''}${p.busy ? ' [busy]' : ''}`
+              );
+              return { content: [{ type: 'text', text: lines.join('\n') }], details: { count: peers.length } };
+            },
+          });
+          pi.registerTool({
+            name: 'agent_message',
+            label: 'Message agent',
+            description:
+              'Send a short message to another agent chat open in this app. The other agent receives it as a prompt and may answer back with this same tool. Only use it when another agent has what you need. Messages that loop between agents are stopped after a few hops.',
+            promptSnippet: 'Send a message to another open agent chat in this app',
+            parameters: {
+              type: 'object',
+              properties: {
+                to_tab_id: { type: 'string', description: 'The tab id from agent_list' },
+                text: { type: 'string', description: 'The message. Say what you need and what you already know.' },
+              },
+              required: ['to_tab_id', 'text'],
+            },
+            async execute(_id, params) {
+              const result = await agentPeers.send(String(params?.to_tab_id || ''), String(params?.text || ''));
+              if (!result?.ok) {
+                return { content: [{ type: 'text', text: result?.reason || 'The message was not sent.' }], details: {}, isError: true };
+              }
+              return {
+                content: [{ type: 'text', text: `Sent to ${result.to || 'the other agent'}. Its answer, if any, arrives as a new message.` }],
+                details: { to: result.to || null },
+              };
+            },
+          });
+        },
+      }
+    : null;
+
+  /* ------------- web_fetch and read_pdf: local, every provider ------------- */
+  // They run on this computer and need no FreePi backend, so every provider
+  // gets them. Registered in every session, like `todo`.
+  const localReadExtension = {
+    name: 'freepi-desktop-local-read',
+    factory(pi) {
+      pi.registerTool({
+        name: 'web_fetch',
+        label: 'Read web page',
+        description:
+          'Read one web page directly and return its text, without opening a browser. Works for HTML pages and for PDF links. Use it for a known address when only the text is needed. Use the browser tools instead when the page must be clicked, logged into, or filled in. Only http and https addresses are accepted.',
+        promptSnippet: 'Read the text of a web page without a browser',
+        parameters: {
+          type: 'object',
+          properties: {
+            url: { type: 'string', description: 'The full web address, starting with https:// or http://' },
+            max_chars: {
+              type: 'number',
+              description: `How many characters to return at most (1000 to ${LOCAL_READ.MAX_CHARS}). Default ${LOCAL_READ.DEFAULT_CHARS}.`,
+            },
+          },
+          required: ['url'],
+        },
+        async execute(_id, params) {
+          const result = await LOCAL_READ.fetchPage(params?.url, {
+            maxChars: LOCAL_READ.clampChars(params?.max_chars),
+          });
+          if (!result.ok) {
+            return { content: [{ type: 'text', text: result.error }], details: {}, isError: true };
+          }
+          const head = [
+            result.title ? `Title: ${result.title}` : null,
+            `Address: ${result.url}`,
+            result.pages ? `Pages: ${result.readPages} of ${result.pages}` : null,
+          ].filter(Boolean);
+          let body = result.text || '';
+          if (result.hasText === false) body = 'No text was found. The PDF may be a scan (an image of pages).';
+          const note = result.truncated ? '\n\n[The text was cut short. Ask for a smaller part or a higher max_chars.]' : '';
+          return {
+            content: [{ type: 'text', text: `${head.join('\n')}\n\n${body}${note}` }],
+            details: { url: result.url, truncated: Boolean(result.truncated) },
+          };
+        },
+      });
+      pi.registerTool({
+        name: 'read_pdf',
+        label: 'Read PDF',
+        description:
+          'Read the text of a PDF file on this computer and return it page by page. Give a path inside the project folder or an absolute path. A scanned PDF with no text layer returns no text; say so to the user instead of guessing.',
+        promptSnippet: 'Read the text of a PDF file on this computer',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: 'Path of the PDF file, relative to the project folder or absolute' },
+            max_chars: {
+              type: 'number',
+              description: `How many characters to return at most (1000 to ${LOCAL_READ.MAX_CHARS}). Default ${LOCAL_READ.DEFAULT_CHARS}.`,
+            },
+          },
+          required: ['path'],
+        },
+        async execute(_id, params) {
+          const result = await LOCAL_READ.readPdfFile(params?.path, {
+            cwd,
+            maxChars: LOCAL_READ.clampChars(params?.max_chars),
+          });
+          if (!result.ok) {
+            return { content: [{ type: 'text', text: result.error }], details: {}, isError: true };
+          }
+          const body = result.hasText ? result.text : 'No text was found. The PDF may be a scan (an image of pages).';
+          const note = result.truncated ? '\n\n[The text was cut short. Ask for a smaller part or a higher max_chars.]' : '';
+          return {
+            content: [{ type: 'text', text: `Pages: ${result.readPages} of ${result.pages}\n\n${body}${note}` }],
+            details: { pages: result.pages, truncated: Boolean(result.truncated) },
+          };
+        },
+      });
+    },
+  };
+
   /* ---------------------------- ask_user tool ---------------------------- */
 
   const askUserExtension = askUser
@@ -2280,24 +2578,68 @@ async function createFreePiSession(options) {
             name: 'ask_user',
             label: 'Ask User',
             description:
-              'Ask the user a question and wait for their answer. Use it when a decision is genuinely theirs (which file, which approach, credentials) instead of guessing.',
+              'Ask the user a question and wait for their answer. Use it when a decision is genuinely theirs (which file, which approach, credentials) instead of guessing. To ask several questions at once, pass `questions`: the user sees them together as one card with lettered choices, and answers all of them.',
             promptSnippet: 'Ask the user a question when a decision is theirs',
             parameters: {
               type: 'object',
               properties: {
-                question: { type: 'string', description: 'One clear question' },
+                question: { type: 'string', description: 'One clear question (use this or questions)' },
                 options: {
                   type: 'array',
                   items: { type: 'string' },
-                  description: 'Optional suggested answers shown as buttons',
+                  description: 'Optional suggested answers for the single question, shown as lettered choices',
+                },
+                questions: {
+                  type: 'array',
+                  description: 'Several questions shown together in one card (at most 4)',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      question: { type: 'string' },
+                      options: {
+                        type: 'array',
+                        items: {
+                          anyOf: [
+                            { type: 'string' },
+                            {
+                              type: 'object',
+                              properties: {
+                                label: { type: 'string' },
+                                recommended: { type: 'boolean', description: 'Mark the option you suggest' },
+                              },
+                              required: ['label'],
+                            },
+                          ],
+                        },
+                      },
+                    },
+                    required: ['question'],
+                  },
                 },
               },
-              required: ['question'],
+              required: [],
             },
             async execute(_id, params) {
+              const choice = (o) =>
+                typeof o === 'string'
+                  ? { label: o.trim(), recommended: false }
+                  : { label: String(o?.label || '').trim(), recommended: Boolean(o?.recommended) };
+              const batch = Array.isArray(params?.questions)
+                ? params.questions
+                    .slice(0, 4)
+                    .map((q) => ({
+                      question: String(q?.question || '').trim(),
+                      options: Array.isArray(q?.options) ? q.options.map(choice).filter((c) => c.label).slice(0, 6) : [],
+                    }))
+                    .filter((q) => q.question)
+                : [];
+              if (!batch.length && !String(params?.question || '').trim()) {
+                return { content: [{ type: 'text', text: 'ask_user needs a question.' }], isError: true };
+              }
               const answer = await askUser({
                 question: String(params?.question || '').trim(),
                 options: Array.isArray(params?.options) ? params.options.map(String).slice(0, 6) : [],
+                questions: batch,
               });
               if (answer === null || answer === undefined) {
                 return { content: [{ type: 'text', text: 'The user dismissed the question without answering.' }] };
@@ -2333,6 +2675,7 @@ const providerApiKeys = {
   tokenrouter: activeTokenRouterKey || '',
   llm7: activeLlm7Key || '',
   nvidia: activeNvidiaKey || '',
+  openai: activeOpenaiKey || '',
   pollinations: activePollinationsKey || 'free',
 };
 // Every provider the user has a key for, so the question is asked once per call
@@ -2340,6 +2683,67 @@ const providerApiKeys = {
 // a new chat asks again (2026-11-26).
 const providerApiAccess = listAccess({ access: true, keys: providerApiKeys });
 let providerApiAllowedAll = false;
+// `ask_model`: a plain question to another provider the user has a key for. One
+// request, no tools, so the model asked cannot call it back. The budget resets at
+// each new user message, so one question spends at most a few calls.
+const askModelProviders = askableProviders(providerApiAccess);
+const askBudget = createAskBudget();
+const askModelExtension = askModelProviders.length
+  ? {
+      name: 'freepi-desktop-ask-model',
+      factory(pi) {
+        pi.on('before_agent_start', () => askBudget.reset());
+        pi.registerTool({
+          name: 'ask_model',
+          label: 'Ask Another Model',
+          description:
+            `Ask a model from another provider one plain question and read its answer as text. Providers you can ask: ${askModelProviders.join(', ')}. ` +
+            `Give the provider id and a model id that provider serves. At most ${askBudget.limit} calls per user question. ` +
+            'Use it for a second opinion or a specialist model; the model asked has no tools.',
+          promptSnippet: 'Ask another provider model a plain question',
+          parameters: {
+            type: 'object',
+            properties: {
+              provider: { type: 'string', enum: askModelProviders },
+              model: { type: 'string', description: 'A model id that this provider serves' },
+              prompt: { type: 'string', description: 'The complete question, with any context it needs' },
+            },
+            required: ['provider', 'model', 'prompt'],
+          },
+          async execute(_id, params) {
+            const fail = (text) => ({ content: [{ type: 'text', text }], details: { ok: false } });
+            const spent = askBudget.take();
+            if (!spent.ok) {
+              return fail(`ถามโมเดลอื่นครบ ${askBudget.limit} ครั้งสำหรับคำถามนี้แล้ว ตอบผู้ใช้ด้วยสิ่งที่มีอยู่`);
+            }
+            const provider = String(params?.provider || '');
+            const api = PROVIDER_APIS[provider];
+            // Ticked in Settings: a provider the user unticked is refused even though
+            // the tool was declared with it, and no ticks at all means none.
+            const ticked = typeof askModelAllowed === 'function' ? askModelAllowed() : null;
+            const open = Array.isArray(ticked) ? askModelProviders.filter((id) => ticked.includes(id)) : askModelProviders;
+            if (!open.includes(provider) || !api) {
+              return fail(`That provider is not available here: ${provider || 'none given'}.`);
+            }
+            const label = api.label || provider;
+            const result = await askWithProvider({
+              provider,
+              baseUrl: api.baseUrl,
+              apiKey: providerApiKeys[provider],
+              model: params?.model,
+              prompt: params?.prompt,
+              timeoutMs: ASK_MODEL_TIMEOUT_MS,
+            });
+            if (!result.ok) return fail(`${label} could not answer: ${result.error}`);
+            return {
+              content: [{ type: 'text', text: `${label} (${params.model}) answered:\n${result.text}` }],
+              details: { ok: true, provider, model: params.model },
+            };
+          },
+        });
+      },
+    }
+  : null;
 const providerApiExtension = providerApiAccess.length
   ? {
       name: 'freepi-desktop-provider-apis',
@@ -2440,15 +2844,24 @@ const providerApiExtension = providerApiAccess.length
   const browserToolAllowList = browserBridge ? allBrowserToolNames() : [];
   const systemToolAllowList = systemBridge ? Object.keys(SYSTEM_TOOLS) : [];
   const defaultTools = [
-    ...(plan.freePiTools ? [...SAFE_TOOLS, ...FREE_PI_TOOL_NAMES] : [...SAFE_TOOLS]),
+    // Every provider gets these: each one uses FreePi when connected and a
+    // provider key otherwise (see freePiReady in the tool bodies).
+    ...SAFE_TOOLS,
+    ...FREE_PI_TOOL_NAMES,
     ...browserToolAllowList,
     ...systemToolAllowList,
     // The checklist is registered in every session; missing from this list it is
     // never declared to the model, so the plan panel above the composer stays hidden.
     'todo',
+    // Local read tools: no FreePi backend, so every provider gets them.
+    'web_fetch',
+    'read_pdf',
+    // Other agent chats of this app: declared only when the window gave us the peers.
+    ...(agentPeersExtension ? ['agent_list', 'agent_message'] : []),
     // Only declared when the user switched a provider on; without it the tool
     // would be registered but never offered to the model.
     ...(providerApiExtension ? ['provider_call'] : []),
+    ...(askModelExtension ? ['ask_model'] : []),
   ];
 
   // Only what the user actually chose reaches the SDK; everything else keeps pi's
@@ -2479,41 +2892,53 @@ const providerApiExtension = providerApiAccess.length
     if (process.env.NTAPI_BOOT_TRACE) console.log(`[boot-sdk] ${label} ${ms}ms`);
   };
   const servicesStarted = Date.now();
-  const services = await sdk.createAgentSessionServices({
-    cwd,
-    // Passing the app's own root here is what makes skills resolve from
-    // `<DATA_ROOT>/skills` instead of `~/.free-pi/agent/skills`. Credentials and
-    // session files are handled explicitly elsewhere, so this only affects
-    // resources (skills / prompts / themes / extensions).
-    agentDir: skillsAgentDir || agentDir,
-    settingsManager,
-    resourceLoaderOptions: {
-      additionalSkillPaths: Array.isArray(extraSkillPaths) ? extraSkillPaths : [],
-      extensionFactories: [
-        // First, so a paused agent blocks before any approval dialog is shown.
-        pauseGate.extension,
-        // Ads and the FreePi-backed tools only exist when FreePi is registered.
-        ...(plan.ads ? [ads.extension] : []),
-        providerExtension,
-        ...(plan.freePiTools ? [visionExtension, ntfyExtension, extraToolsExtension] : []),
-        downloadsPolicyExtension,
-        realityPolicyExtension,
-        ...(browserBridge ? [browserExtension] : []),
-        ...(systemBridge ? [systemExtension] : []),
-        todoExtension,
-        ...(askUserExtension ? [askUserExtension] : []),
-        ...(providerApiExtension ? [providerApiExtension] : []),
-        // The CLI loads these as built-in extensions; an SDK session must add
-        // them explicitly. MCP is opt-in and reads the app's own `mcp.json`
-        // (not the SDK's hidden agent dir), so the config is easy to find.
-        ...(mcpEnabled && sdk.createMcpExtension
-          ? [sdk.createMcpExtension({ loadConfig: loadAppMcpConfig(mcpConfigDir || agentDir) })]
-          : []),
-        ...(sdk.createCodemodeExtension ? [sdk.createCodemodeExtension({ mode: 'on' })] : []),
-        ...(sdk.createToolSearchExtension ? [sdk.createToolSearchExtension()] : []),
-      ],
-    },
-  });
+  patchRegistrationBurst(sdk.ModelRuntime);
+  registrationBurst = true;
+  let services;
+  try {
+    services = await sdk.createAgentSessionServices({
+      cwd,
+      // Passing the app's own root here is what makes skills resolve from
+      // `<DATA_ROOT>/skills` instead of `~/.free-pi/agent/skills`. Credentials and
+      // session files are handled explicitly elsewhere, so this only affects
+      // resources (skills / prompts / themes / extensions).
+      agentDir: skillsAgentDir || agentDir,
+      settingsManager,
+      resourceLoaderOptions: {
+        additionalSkillPaths: Array.isArray(extraSkillPaths) ? extraSkillPaths : [],
+        extensionFactories: [
+          // First, so a paused agent blocks before any approval dialog is shown.
+          pauseGate.extension,
+          // Ads and the FreePi-backed tools only exist when FreePi is registered.
+          ...(plan.ads ? [ads.extension] : []),
+          providerExtension,
+          visionExtension,
+          ntfyExtension,
+          extraToolsExtension,
+          downloadsPolicyExtension,
+          realityPolicyExtension,
+          ...(browserBridge ? [browserExtension] : []),
+          ...(systemBridge ? [systemExtension] : []),
+          todoExtension,
+          localReadExtension,
+          ...(agentPeersExtension ? [agentPeersExtension] : []),
+          ...(askUserExtension ? [askUserExtension] : []),
+          ...(providerApiExtension ? [providerApiExtension] : []),
+          ...(askModelExtension ? [askModelExtension] : []),
+          // The CLI loads these as built-in extensions; an SDK session must add
+          // them explicitly. MCP is opt-in and reads the app's own `mcp.json`
+          // (not the SDK's hidden agent dir), so the config is easy to find.
+          ...(mcpEnabled && sdk.createMcpExtension
+            ? [sdk.createMcpExtension({ loadConfig: loadAppMcpConfig(mcpConfigDir || agentDir) })]
+            : []),
+          ...(sdk.createCodemodeExtension ? [sdk.createCodemodeExtension({ mode: 'on' })] : []),
+          ...(sdk.createToolSearchExtension ? [sdk.createToolSearchExtension()] : []),
+        ],
+      },
+    });
+  } finally {
+    registrationBurst = false;
+  }
 
   sdkTrace('createAgentSessionServices', Date.now() - servicesStarted);
   const sessionStarted = Date.now();
@@ -2577,6 +3002,7 @@ const providerApiExtension = providerApiAccess.length
     modelList = withVision(
       [
         ...freePiEntries,
+        ...(localChatPort() ? localChatModelEntries() : []),
         ...coarenaEntries,
         ...zroEntries,
         ...nvidiaEntries,
@@ -2615,6 +3041,8 @@ const providerApiExtension = providerApiAccess.length
         openai: openaiModels,
         grok: grokModels,
         pollinations: pollinationsModels,
+        // The eye in the picker: this one reads pictures too.
+        [LOCAL_CHAT_PROVIDER]: [{ id: LOCAL_CHAT_MODEL_ID, vision: true }],
       }
     );
     return modelList;
@@ -2894,6 +3322,22 @@ const providerApiExtension = providerApiAccess.length
     }
     googleEntries = googleModelEntries(models);
     return { ok: true, models: rebuildModelList() };
+  }
+
+  /**
+   * Add or drop the machine's own model after its server was started or stopped
+   * in Settings. The port is read now, so switching it on shows the row without
+   * reopening the tab.
+   */
+  function applyLocalChat() {
+    const port = localChatPort();
+    if (piApi) {
+      try {
+        piApi.unregisterProvider(LOCAL_CHAT_PROVIDER);
+      } catch {}
+      if (port) piApi.registerProvider(LOCAL_CHAT_PROVIDER, localChatProviderConfig({ port }));
+    }
+    return { ok: Boolean(port), port, models: rebuildModelList() };
   }
 
   /** Swap the z.ai key while the tab is open. */
@@ -3182,6 +3626,8 @@ const providerApiExtension = providerApiAccess.length
       ['anthropic', activeAnthropicKey, () => applyAnthropicKey(activeAnthropicKey)],
       ['google', activeGoogleKey, () => applyGoogleKey(activeGoogleKey)],
       ['zai', activeZaiKey, () => applyZaiKey(activeZaiKey)],
+      // No key: the row follows the local server in and out of existence.
+      ['local-chat', localChatPort(), () => applyLocalChat()],
       ['openrouter', activeOpenRouterKey, () => applyOpenRouterKey(activeOpenRouterKey)],
       ['kilo', activeKiloKey, () => applyKiloKey(activeKiloKey)],
       ['cloudflare', activeCloudflareKey, () => applyCloudflareKey(activeCloudflareKey)],
@@ -3246,6 +3692,7 @@ const providerApiExtension = providerApiAccess.length
     applyAnthropicKey,
     applyGoogleKey,
     applyZaiKey,
+    applyLocalChat,
     applyOpenRouterKey,
     applyKiloKey,
     applyCloudflareKey,
@@ -4186,6 +4633,42 @@ function mcpToolLabel(toolName) {
   const parts = name.split('__');
   if (parts[0] !== 'mcp' || parts.length < 3) return name;
   return `MCP \u00b7 ${parts[1]} / ${parts.slice(2).join('__')}`;
+}
+
+/**
+ * While session services are being built, each `registerProvider` call makes the
+ * SDK start its own full model refresh (one per provider, about 21 at startup),
+ * and those passes queue behind each other on the main thread. Services then
+ * ends with one awaited refresh of its own, so the per-provider ones add nothing
+ * to the final state. Measured on Linux: services 675 ms -> 260 ms, and the model
+ * list, providers and available models came out identical.
+ *
+ * Only the registrations made inside that window skip the refresh. A provider
+ * added later from Settings still refreshes as before.
+ */
+let registrationBurst = false;
+let registrationBurstPatched = false;
+function patchRegistrationBurst(modelRuntimeClass) {
+  if (registrationBurstPatched || !modelRuntimeClass) return;
+  const proto = modelRuntimeClass.prototype;
+  if (typeof proto.registerProvider !== 'function' || typeof proto.refresh !== 'function') return;
+  registrationBurstPatched = true;
+  const originalRegister = proto.registerProvider;
+  const originalRefresh = proto.refresh;
+  proto.registerProvider = function registerProviderInBurst(...args) {
+    this.__ntapiRegistering = true;
+    try {
+      return originalRegister.apply(this, args);
+    } finally {
+      this.__ntapiRegistering = false;
+    }
+  };
+  proto.refresh = function refreshUnlessInBurst(options = {}) {
+    if (registrationBurst && this.__ntapiRegistering) {
+      return Promise.resolve({ aborted: false, errors: new Map() });
+    }
+    return originalRefresh.call(this, options);
+  };
 }
 
 /**
