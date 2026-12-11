@@ -76,7 +76,16 @@ jobs:
           # is not news either (it reached a release page once, 2026-11-26).
           # The version bump itself is dropped too: the heading already says which
           # version this is.
-          $commits = @(& git log $range --no-merges --pretty=format:"%s") |
+          # A commit that only touched notes, tests or CI changed nothing a user
+          # can see, whatever its subject says.
+          $inside = '^(\.AGENT|PROVENANCE|\.github|app/scripts)/|\.md$'
+          $commits = @(& git log $range --no-merges --pretty=format:"%h %s") |
+            ForEach-Object {
+              $hash, $subject = $_ -split ' ', 2
+              $seen = @(& git show --name-only --pretty=format: $hash) |
+                Where-Object { $_ -and $_ -notmatch $inside }
+              if ($seen) { $subject }
+            } |
             Where-Object { $_ -and $_ -notmatch '^(ci|chore|test|docs|style|internal|provenance)\s*:' } |
             ForEach-Object { $_ -replace "^$([regex]::Escape($tag))\s*:\s*", '' } |
             ForEach-Object { "- $_" }
