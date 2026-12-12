@@ -5182,3 +5182,9 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - `renderer/app.js`: ปุ่ม `llm7GetKey` → `https://dash.llm7.io/?r=4Dv` (ลิงก์ผู้ใช้ให้มา) · ปุ่มเติมเครดิตยังชี้หน้าเดิม
 - สถานะ referral: FreePi · Token Harbor · z.ai · Kilo (`share.kilo.ai/mzZJQDC`) · LLM7 (`?r=4Dv`) ใส่ครบแล้ว · เหลือ Zro (ต้องล็อกอิน+แพ็กเสียเงิน) · ที่เหลือยืนยันแล้วว่าไม่มีโปรแกรม
 - npm test 140/140 · check:sara ok
+
+## 2026-12-12 — ปล่อย 0.9.19
+- bump 0.9.18→0.9.19 · commit 39fc157 · tag v0.9.19 · CI Release success · latest.yml 0.9.19 (230,098,883 bytes, sha256 11acca2a…)
+- รีลีสเหลือรุ่นเดียว · PROVENANCE record-release 576 + anchor + verify OK
+- เนื้อรุ่นมีแต่สิ่งที่ผู้ใช้เห็น (ไม่มีข้อมูลหลังบ้าน) · body เป็นบรรทัดเดียวเพราะ workflow ใช้ subject ของคอมมิต และ PATCH รีลีสไม่ได้ (โทเคนไม่มีสิทธิ์ใน NTAPI-releases)
+- referral ครบ 5 เจ้า (Freepi, Token Harbor, z.ai, Kilo, LLM7) เหลือ Zro

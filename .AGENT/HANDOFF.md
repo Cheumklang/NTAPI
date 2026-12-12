@@ -107,6 +107,12 @@
 
 # HANDOFF — ส่งต่องานไป session ถัดไป
 
+> **🚀 2026-12-12 (Ubuntu · pi) — ปล่อยรุ่น 0.9.19 แล้ว**
+> tag `v0.9.19` · commit `39fc157` (+PROVENANCE) · CI Release **success** · `latest.yml` ชี้ 0.9.19 · รีลีส/แท็กเหลือรุ่นเดียว · sha256 `11acca2a…` (230,098,883 bytes) · PROVENANCE release 576 + anchor + `verify` OK
+> **เนื้อรุ่น (เฉพาะที่ผู้ใช้เห็น):** เวลาส่ง/ตอบของทุกข้อความ + ชื่อ "คุณ" · ตัวเลขแจ้งเตือนแชทที่ทำงานเสร็จบนทาสก์บาร์ · ย่อบทสนทนาอัตโนมัติเมื่อบริบทใกล้เต็ม + สวิตช์ · ข้อความที่พิมพ์ค้างอยู่หลังปิดโปรแกรม · ปุ่มลบโมเดล llama.cpp · FreePi ใช้คีย์ API · TokenRouter บริบทยาวขึ้น · ขอใช้แท็บที่เปิดอยู่ได้จริง
+> **referral ที่ใส่ครบ:** FreePi (`?ref=3tygm5kd`) · Token Harbor (`?invite=TH-XRW7-TQCX`) · z.ai (`?ic=ILPKQMZON6`) · Kilo (`share.kilo.ai/mzZJQDC`) · LLM7 (`dash.llm7.io/?r=4Dv`) — เหลือ **Zro** (ต้องล็อกอิน+แพ็กเสียเงิน) · ที่เหลือยืนยันว่าไม่มีโปรแกรม
+> ⚠️ **ข้อจำกัดที่เจอ:** release body สร้างจาก *subject* ของคอมมิต (bullet ใน body ไม่ถูกใช้) และโทเคนใน `~/.git-credentials` PATCH รีลีสใน repo `NTAPI-releases` ไม่ได้ (404) ⇒ ถ้าอยากให้หน้า release อ่านง่าย ต้องตั้ง subject สั้น ๆ ตอนปล่อยรุ่น หรือแก้มือผ่านหน้าเว็บ
+
 > **🔑 2026-12-09 (Ubuntu · pi) — FreePi เปลี่ยนจาก login เป็น API key (ยังไม่คอมมิต)**
 > ผู้ใช้: "ระบบ FREEPI มี API แล้ว เปลี่ยนผู้ให้บริการจาก login เป็น API" · เอกสารจริง: base **`https://inference.freepi.ai/v1`**, `Authorization: Bearer <key>`, `GET /v1/models` (ไม่ต้องใช้คีย์ — ทดสอบแล้วได้ `deepseek-v4.1-flash`), first turn ต้องตอบ `I agree to continue`
 > **ทำ (key mode ชนะเสมอ, ไม่มี key = ใช้ login เดิม):** `src/freepi-bridge.js` — `INFERENCE_BASE_URL`, `fetchInferenceModels()`, `prettyModelName()` (+`BRAND_NAMES`), option `freepiKey` → `activeFreePiKey`, auth branch (ไม่มี guest/GitHub เมื่อมีคีย์), catalog จาก `/v1/models`, `providerBaseUrl`, ปิด ad stream, `applyFreePiKey()` + `freePiKeyMode()`
