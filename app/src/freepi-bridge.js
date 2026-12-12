@@ -119,7 +119,6 @@ const LOCAL_READ = require('./local-read');
 
 const DEFAULT_BASE_URL = 'https://api.freepi.ai';
 const PROVIDER_NAME = 'free-pi';
-const DEFENSE_PROVIDER_NAME = 'free-pi-defense';
 const CONTEXT_WINDOW = 200000;
 // 8,192 cut a whole-file `write` off mid-call and the turn ended with no answer
 // at all (2026-11-26). The ceiling was ours, not the backend's: a probe with
@@ -189,95 +188,13 @@ function currentClientVersion() {
 function getAgentDir() {
   return path.join(os.homedir(), FREE_PI_DIR_NAME, 'agent');
 }
-function getCredentialsPath(agentDir = getAgentDir()) {
-  return path.join(agentDir, 'credentials.json');
-}
 function resolveBaseUrl(env = process.env) {
   return env.FREEPI_BASE_URL || DEFAULT_BASE_URL;
-}
-
-async function loadJwt(credentialsPath) {
-  try {
-    const parsed = JSON.parse(await fs.promises.readFile(credentialsPath, 'utf8'));
-    return typeof parsed.token === 'string' && parsed.token.length > 0 ? parsed.token : null;
-  } catch {
-    return null;
-  }
-}
-
-async function saveJwt(credentialsPath, token) {
-  await fs.promises.mkdir(path.dirname(credentialsPath), { recursive: true });
-  await fs.promises.writeFile(credentialsPath, JSON.stringify({ token }), { mode: 0o600 });
 }
 
 function completionsBaseUrl(baseUrl) {
   const trimmed = baseUrl.replace(/\/+$/, '');
   return trimmed.endsWith('/v1') ? trimmed : `${trimmed}/v1`;
-}
-
-function deviceReport() {
-  // Keep this intentionally minimal; the CLI sends a fuller report.
-  return {};
-}
-
-/** Start a guest session (same endpoint the CLI uses when no token is stored). */
-async function startGuestSession(baseUrl) {
-  const res = await fetch(new URL('/auth/guest', baseUrl), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      // The backend validates this as a string; a number is rejected with
-      // "invalid body". "4" is the current terms version used by the CLI.
-      consent_version: '4',
-      client: { os: process.platform, cli_version: currentClientVersion() },
-      ...deviceReport(),
-    }),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    let code = null;
-    let message = '';
-    try {
-      const parsed = JSON.parse(text);
-      code = parsed.code || null;
-      message = parsed.message || '';
-    } catch {}
-    if (code === 'guest_unavailable' || code === 'guest_login_required') {
-      throw new Error(
-        'Guest access is turned off for this network. Sign in with GitHub (Settings → Sign in…) to keep using free-pi.'
-      );
-    }
-    throw new Error(`guest start failed: HTTP ${res.status} ${message || text.slice(0, 200)}`);
-  }
-  const parsed = await res.json();
-  if (!parsed || typeof parsed.token !== 'string') throw new Error('guest start returned no token');
-  return parsed;
-}
-
-async function fetchMe(baseUrl, jwt) {
-  // The same ceiling the catalog uses: a stalled request must not hold up
-  // opening a chat, and the guest fallback below already covers no answer.
-  const res = await fetch(new URL('/me', baseUrl), {
-    signal: AbortSignal.timeout(4000),
-    headers: { authorization: `Bearer ${jwt}`, 'x-freepi-features': 'choice-prompts' },
-  }).catch(() => null);
-  if (!res || !res.ok) return null;
-  return res.json().catch(() => null);
-}
-
-/** Same shape as the CLI's version check; only the model catalog is used here. */
-async function fetchCatalog(baseUrl, jwt) {
-  try {
-    const res = await fetch(new URL('/client-version', baseUrl), {
-      signal: AbortSignal.timeout(4000),
-      headers: jwt ? { authorization: `Bearer ${jwt}` } : undefined,
-    });
-    if (!res.ok) return { model: undefined, models: undefined };
-    const parsed = await res.json();
-    return { model: parsed.model, models: parsed.models };
-  } catch {
-    return { model: undefined, models: undefined };
-  }
 }
 
 function splitCatalogModels(models) {
@@ -309,10 +226,6 @@ function catalogModelsFor(models, catalogName) {
   const name = typeof catalogName === 'string' && catalogName.trim() ? catalogName.trim() : MODEL_ID;
   return [{ id: MODEL_ID, name }];
 }
-function defenseModelsFor(models) {
-  return splitCatalogModels(models || []).defense;
-}
-
 /**
  * One dropdown entry — the shape the renderer receives. `plan` and `planNote`
  * travel with it so the picker can separate the free routes from the ones that
@@ -354,99 +267,6 @@ function buildProviderConfig(baseUrl, jwt, sessionId, models, name = PROVIDER_NA
 /**
  * Resolve credentials, refreshing a guest token when the stored one is rejected.
  */
-/**
- * What the account looks like, remembered for a few minutes.
- *
- * `fetchMe` is a network round trip, and it ran on every chat opened — one of
- * the reasons "new chat" felt slow. A plan or guest state does not change
- * second to second, and only a real answer is remembered: `null` (401 or
- * offline) must be asked again next time.
- */
-const AUTH_TTL_MS = 5 * 60 * 1000;
-const authCache = new Map();
-
-async function cachedFetchMe(baseUrl, jwt) {
-  const hit = authCache.get(jwt);
-  if (hit && Date.now() - hit.at < AUTH_TTL_MS) return hit.me;
-  /*
-   * Kept on disk as well, for the same five minutes.
-   *
-   * This call is the single biggest thing standing between a launch and a
-   * window with a conversation in it — measured at 1.2 s against the real
-   * backend, on every restart of the program. The answer only says who the
-   * token belongs to (guest or not, plan, credits), and it is no more current
-   * here than the five minutes of memory cache above already accepts
-   * (2026-11-26).
-   */
-  return cachedCatalog(
-    'me',
-    `${baseUrl}|${jwt}`,
-    async () => {
-      const me = await fetchMe(baseUrl, jwt);
-      // A rejected or unreachable token is never written down: the caller has
-      // to see that failure and fall back to a guest session.
-      if (!me) throw new Error('no account for this token');
-      authCache.set(jwt, { at: Date.now(), me });
-      return me;
-    },
-    null,
-    AUTH_TTL_MS,
-    // Never an old answer: guest or not, and the credits left, must be current.
-    { stale: false }
-  );
-}
-
-/** The FreePi model catalog, remembered per token for the same reason. */
-const catalogByJwt = new Map();
-
-async function cachedFetchCatalog(baseUrl, jwt) {
-  const hit = catalogByJwt.get(jwt);
-  if (hit && Date.now() - hit.at < CATALOG_TTL_MS) return hit.value;
-  const value = await fetchCatalog(baseUrl, jwt);
-  if (value && value.models) catalogByJwt.set(jwt, { at: Date.now(), value });
-  return value;
-}
-
-async function resolveAuth(baseUrl, credentialsPath) {
-  let jwt = await loadJwt(credentialsPath);
-  if (!jwt) {
-    const guest = await startGuestSession(baseUrl);
-    await saveJwt(credentialsPath, guest.token);
-    jwt = guest.token;
-    return { jwt, guest: true, fresh: true };
-  }
-  const me = await cachedFetchMe(baseUrl, jwt);
-  if (me === null) {
-    // 401 or network issue: try a guest session before giving up.
-    try {
-      const guest = await startGuestSession(baseUrl);
-      await saveJwt(credentialsPath, guest.token);
-      return { jwt: guest.token, guest: true, fresh: true };
-    } catch {
-      return { jwt, guest: false, fresh: false };
-    }
-  }
-  return { jwt, guest: Boolean(me.guest), me, fresh: false };
-}
-
-/* ------------------------------- ads -------------------------------
- * free-pi is free because ads pay for it, and the backend enforces that:
- * a client that never asks for an ad and never reports the impression gets
- * `403 ads_required` on every completion, with no assistant text at all.
- * That is what the CLI's `pi-ads` extension prevents, so this mirrors it:
- *
- *   1. start a turn (a fresh uuid),
- *   2. GET /ads/next?slot=banner tagged with that turn id,
- *   3. show the ad to the user and report the impression,
- *   4. send the same turn id on the completion request.
- *
- * The ad is fetched before each user message (and once at session start), so
- * the turn the model answers always has an ad attached to it.
- */
-
-const TURN_HEADER = 'x-turn-id';
-const ADS_TIMEOUT_MS = 5000;
-const LAUNCH_AD_MAX_AGE_MS = 60 * 60000;
 /**
  * Providers cap images per request (Coarena: 8). Keep the newest four so a long
  * render-QC run cannot push the session over the limit and brick every turn.
@@ -491,214 +311,6 @@ function shrinkImageForModel(buf, mediaType) {
     }
   } catch {}
   return original;
-}
-
-function clientLocaleHeaders() {
-  try {
-    const o = Intl.DateTimeFormat().resolvedOptions();
-    return {
-      ...(o.timeZone ? { 'x-client-timezone': o.timeZone } : {}),
-      ...(o.locale ? { 'x-client-locale': o.locale } : {}),
-    };
-  } catch {
-    return {};
-  }
-}
-
-/** Only follow impression pixels that really belong to the ad network. */
-function isGravityImpUrl(raw) {
-  if (!raw) return false;
-  try {
-    const u = new URL(raw);
-    return u.protocol === 'https:' && /(^|\.)trygravity\.(ai|com)$/.test(u.hostname);
-  } catch {
-    return false;
-  }
-}
-
-function createAdsClient(options) {
-  const {
-    baseUrl,
-    getToken,
-    sessionId,
-    clientVersion = currentClientVersion(),
-    onAd = () => {},
-    log = () => {},
-  } = options;
-
-  let turnId = null;
-  let lastImpressionToken = null;
-  let launchTurnUnused = false;
-  let launchAdOk = false;
-  let launchPromise = null;
-  let launchAt = 0;
-  let launchToken = null;
-
-  const startTurn = () => {
-    turnId = crypto.randomUUID();
-    return turnId;
-  };
-  const currentTurnId = () => turnId;
-
-  async function adsFetch(pathname, init = {}) {
-    const token = await Promise.resolve(getToken());
-    const headers = {
-      ...(init.headers || {}),
-      authorization: `Bearer ${token}`,
-      'content-type': 'application/json',
-    };
-    if (sessionId) headers['x-session-id'] = sessionId;
-    if (pathname.startsWith('/ads/next')) {
-      if (turnId) headers[TURN_HEADER] = turnId;
-      if (clientVersion) headers['x-client-version'] = clientVersion;
-      headers['x-client-os'] = process.platform;
-      headers['x-client-arch'] = os.arch();
-      Object.assign(headers, clientLocaleHeaders());
-    }
-    return fetch(`${baseUrl}${pathname}`, {
-      ...init,
-      signal: AbortSignal.timeout(ADS_TIMEOUT_MS),
-      headers,
-    });
-  }
-
-  async function fetchAdNext(slot, trigger) {
-    try {
-      const res = await adsFetch(
-        `/ads/next?slot=${slot}`,
-        trigger ? { headers: { 'x-ad-trigger': trigger } } : undefined
-      );
-      if (res.status === 204 || !res.ok) return null;
-      return await res.json();
-    } catch {
-      return null;
-    }
-  }
-
-  function fireGravityImpression(ad) {
-    if (ad?.source !== 'gravity' || !isGravityImpUrl(ad.imp_url)) return false;
-    try {
-      Promise.resolve(fetch(ad.imp_url, { method: 'GET', signal: AbortSignal.timeout(3000) })).catch(
-        () => {}
-      );
-    } catch {}
-    return true;
-  }
-
-  async function postImpression(ad, impFired) {
-    try {
-      await adsFetch('/ads/impression', {
-        method: 'POST',
-        body: JSON.stringify({
-          ad_id: ad.ad_id,
-          click_token: ad.click_token,
-          ...(impFired ? { imp_fired: true } : {}),
-        }),
-      });
-    } catch {}
-  }
-
-  async function showAd(trigger) {
-    const turnAtStart = turnId;
-    const ad = await fetchAdNext('banner', trigger);
-    if (!ad) {
-      log('free-pi: no ad available right now');
-      return false;
-    }
-    // A new turn started while this ad was loading, so it belongs to the
-    // previous turn. Showing it (and reporting an impression for it) would
-    // attach the wrong ad to the new turn.
-    if (turnAtStart !== turnId) return false;
-    try {
-      onAd(ad);
-    } catch {}
-    if (lastImpressionToken !== ad.click_token) {
-      lastImpressionToken = ad.click_token;
-      const impFired = fireGravityImpression(ad);
-      await postImpression(ad, impFired);
-    }
-    return true;
-  }
-
-  /**
-   * Ad for the launch turn. Called once when the session opens so the banner is
-   * visible before the first message, and reused by that first message.
-   */
-  function prefetchLaunchAd() {
-    if (!launchPromise) {
-      startTurn();
-      launchTurnUnused = true;
-      launchAdOk = false;
-      launchAt = Date.now();
-      launchPromise = Promise.resolve(getToken())
-        .catch(() => null)
-        .then((token) => {
-          launchToken = token;
-          return showAd('launch');
-        })
-        .then((ok) => {
-          launchAdOk = Boolean(ok);
-          return launchAdOk;
-        });
-    }
-    return launchPromise;
-  }
-
-  const extension = {
-    name: 'freepi-desktop-ads',
-    factory(pi) {
-      // Every free-pi completion carries the turn id the ad was fetched for.
-      // A Coarena request has no ad behind it, so the header would be noise
-      // (and a lie) there.
-      pi.on('before_provider_headers', (event, ctx) => {
-        if (!turnId) return;
-        // Coarena has no ad behind it, so the header would be a lie there. An
-        // unknown provider keeps the FreePi behaviour rather than silently
-        // dropping the header a free-pi completion needs.
-        if (ctx?.getModel?.()?.provider === COARENA_PROVIDER) return;
-        event.headers[TURN_HEADER] = turnId;
-      });
-
-      /*
-       * No ad fetch on session_start.
-       *
-       * This handler used to `await prefetchLaunchAd()`, and pi awaits every
-       * session_start handler before the tab exists — so every restored tab, on
-       * every launch, waited 2–3 s for a banner ad before the window could show
-       * the conversation it already had on disk. The bridge asks for the same ad
-       * right after the tab is up (and the UI is told when it arrives), so the
-       * network is never in the way of opening a chat (2026-11-26).
-       */
-
-      pi.on('before_agent_start', async (event, ctx) => {
-        if (event.messageType !== 'user') return;
-        // Switching to a Coarena model must not fetch or require an ad.
-        if (ctx?.getModel?.()?.provider === COARENA_PROVIDER) return;
-        // The launch ad already covers the first message of a fresh session —
-        // but only if it actually arrived and is still fresh.
-        if (launchTurnUnused) {
-          launchTurnUnused = false;
-          if (launchPromise) await launchPromise.catch(() => false);
-          const token = await Promise.resolve(getToken()).catch(() => null);
-          if (launchAdOk && token === launchToken && Date.now() - launchAt < LAUNCH_AD_MAX_AGE_MS) return;
-        }
-        startTurn();
-        await showAd('user_message');
-      });
-    },
-  };
-
-  /**
-   * Ad for the current turn, fetched again while the window sits idle. This is
-   * for display only: the next user message still gets its own ad for its own
-   * turn, exactly like the terminal client.
-   */
-  async function rotateAd() {
-    if (!turnId) startTurn();
-    return showAd();
-  }
-
-  return { extension, startTurn, currentTurnId, prefetchLaunchAd, rotateAd };
 }
 
 /**
@@ -1015,12 +627,6 @@ async function createFreePiSession(options) {
      */
     askModelAllowed = null,
     /**
-     * Called with the ad the backend served for the upcoming turn, so the app
-     * can show it. Ads are what pay for free completions: without a visible ad
-     * and a reported impression the backend refuses to answer.
-     */
-    onAd = () => {},
-    /**
      * Coarena API key, or null. When set, Coarena is registered as a second
      * provider in the same session, so the model dropdown can switch without
      * reopening the tab.
@@ -1077,11 +683,6 @@ async function createFreePiSession(options) {
      * app data root; omitting it keeps the cache in memory only, as before.
      */
     catalogCachePath = null,
-    /**
-     * Injectable so tests can simulate "no FreePi login" without touching the
-     * real credentials file. Production uses the normal resolver.
-     */
-    resolveFreePiAuth = resolveAuth,
   } = options;
 
   let activeCoarenaKey = coarenaKey ? String(coarenaKey).trim() : null;
@@ -1089,8 +690,8 @@ async function createFreePiSession(options) {
   let activeNvidiaKey = nvidiaKey ? String(nvidiaKey).trim() : null;
   let activeTokenHarborKey = tokenharborKey ? String(tokenharborKey).trim() : null;
   let activeTokenRouterKey = tokenrouterKey ? String(tokenrouterKey).trim() : null;
-  // A key from freepi.ai/dashboard/api replaces the login entirely; empty keeps
-  // the old guest/GitHub path.
+  // A key from freepi.ai/dashboard/api is the account; empty means FreePi is
+  // not available and another provider must carry the session.
   let activeFreePiKey = freepiKey ? String(freepiKey).trim() : null;
   let activeLlm7Key = llm7Key ? String(llm7Key).trim() : null;
   let activeDeepseekKey = deepseekKey ? String(deepseekKey).trim() : null;
@@ -1115,55 +716,32 @@ async function createFreePiSession(options) {
 
   const baseUrl = resolveBaseUrl();
   // Where this session sends its completions: Freepi's inference API when a key
-  // was saved, the login host otherwise.
+  // was saved, the old host otherwise (kept for the fallback catalog).
   const providerBaseUrl = activeFreePiKey ? INFERENCE_BASE_URL : baseUrl;
   const agentDir = getAgentDir();
-  // Credentials live with the CLI's agent dir so an existing login keeps working;
-  // only the *skills* directory is repointed at the app data root. The SDK
+  // Only the *skills* directory is repointed at the app data root. The SDK
   // resolves skills as `<agentDir>/skills`, so the caller passes a dedicated
   // skillsAgentDir and we hand it to services separately below.
-  const credentialsPath = getCredentialsPath(agentDir);
 
   loadCatalogCache(catalogCachePath);
 
-  // FreePi is optional now: a failed login must not stop a Coarena session
-  // from opening. The reason is logged so "why am I on Coarena?" is answerable.
+  // FreePi is optional: no key must not stop a Coarena session from opening.
   // Coarena's catalog is a network call of its own and depends on nothing
   // above, so it starts here and is collected further down — one round trip
   // saved from the wait before a new chat appears.
   const coarenaCatalogPromise = coarenaKey
     ? cachedCatalog('coarena', coarenaKey, fetchCoarenaModels, { models: [], source: 'none' })
     : Promise.resolve({ models: [], source: 'none' });
-  let auth = null;
-  if (activeFreePiKey) {
-    // Key mode: no /me, no guest token, no GitHub. A rejected key must say so
-    // instead of quietly becoming a guest session — the user asked for their own
-    // key to be the account.
-    auth = { jwt: activeFreePiKey, guest: false, inference: true };
-  } else {
-    try {
-      auth = await resolveFreePiAuth(baseUrl, credentialsPath);
-    } catch (err) {
-      log(`free-pi auth unavailable: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-  if (auth && !auth.jwt) auth = null;
+  // Key only: a FreePi API key is the account — no login, no guest token.
+  const auth = activeFreePiKey ? { jwt: activeFreePiKey, inference: true } : null;
 
   const catalog = auth
-    ? activeFreePiKey
-      ? await cachedCatalog('freepi-api', activeFreePiKey, fetchInferenceModels, { models: [] })
-      : await cachedCatalog(
-          'freepi',
-          `${baseUrl}|${auth.jwt}`,
-          () => cachedFetchCatalog(baseUrl, auth.jwt),
-          { model: undefined, models: undefined }
-        )
-    : { model: undefined, models: undefined };
+    ? await cachedCatalog('freepi-api', activeFreePiKey, fetchInferenceModels, { models: [] })
+    : { models: [] };
   // Every model the account can reach is listed, free and paid alike, each one
   // tagged with its plan. A paid route spends FreePi credits at the multiplier
   // its `usage_x` names, so the row says the cost and the choice is the user's.
-  const models = auth ? tagPlans(catalogModelsFor(catalog.models, catalog.model)) : [];
-  const defense = auth ? tagPlans(defenseModelsFor(catalog.models)) : [];
+  const models = auth ? tagPlans(catalogModelsFor(catalog.models)) : [];
 
   // The catalog is fetched once per process (10-minute memory cache) and never
   // rejects: with no network it returns the verified fallback list.
@@ -1304,26 +882,6 @@ async function createFreePiSession(options) {
       `openai=${plan.openai ? openaiModels.length : 0}`
   );
 
-  // Ads: one per user turn, tagged with the turn id the completion carries.
-  // A Coarena-only session gets a stub so the rest of the handle stays uniform.
-  // Key mode talks to the inference API, which has no ad stream: nothing to fetch.
-  const ads = plan.ads && !activeFreePiKey
-    ? createAdsClient({
-        baseUrl,
-        getToken: () => auth.jwt,
-        sessionId,
-        clientVersion: currentClientVersion(),
-        onAd,
-        log,
-      })
-    : {
-        extension: null,
-        prefetchLaunchAd: async () => false,
-        rotateAd: async () => false,
-        startTurn: () => null,
-        currentTurnId: () => null,
-      };
-
   // Kept so the key can be swapped live: registerProvider/unregisterProvider
   // take effect immediately after the initial load phase.
   let piApi = null;
@@ -1347,12 +905,6 @@ async function createFreePiSession(options) {
           PROVIDER_NAME,
           buildProviderConfig(providerBaseUrl, auth.jwt, sessionId, models, PROVIDER_NAME)
         );
-        if (defense.length > 0) {
-          pi.registerProvider(
-            DEFENSE_PROVIDER_NAME,
-            buildProviderConfig(baseUrl, auth.jwt, sessionId, defense, DEFENSE_PROVIDER_NAME)
-          );
-        }
       }
       if (plan.coarena) {
         pi.registerProvider(
@@ -2976,8 +2528,6 @@ const providerApiExtension = providerApiAccess.length
         extensionFactories: [
           // First, so a paused agent blocks before any approval dialog is shown.
           pauseGate.extension,
-          // Ads and the FreePi-backed tools only exist when FreePi is registered.
-          ...(plan.ads ? [ads.extension] : []),
           providerExtension,
           visionExtension,
           ntfyExtension,
@@ -3031,16 +2581,8 @@ const providerApiExtension = providerApiAccess.length
   }
 
   sdkTrace('bindExtensions', Date.now() - bindStarted);
-  // Show a banner ad as soon as the session opens, so the window is never left
-  // without one while it waits for the first message.
-  if (plan.ads) ads.prefetchLaunchAd().catch(() => {});
 
-  const freePiEntries = plan.freePi
-    ? [
-        ...models.map((m) => modelEntry(PROVIDER_NAME, m)),
-        ...defense.map((m) => modelEntry(DEFENSE_PROVIDER_NAME, m)),
-      ]
-    : [];
+  const freePiEntries = plan.freePi ? models.map((m) => modelEntry(PROVIDER_NAME, m)) : [];
   let coarenaEntries = plan.coarena ? coarenaModelEntries(coarenaModels) : [];
   let zroEntries = plan.zro ? zroModelEntries() : [];
   let nvidiaEntries = plan.nvidia ? nvidiaModelEntries(nvidiaModels) : [];
@@ -3664,15 +3206,6 @@ const providerApiExtension = providerApiAccess.length
       log(`registerProvider after unregister failed: ${err?.message || err}`);
       throw err;
     }
-    if (defense.length > 0) {
-      try {
-        piApi.unregisterProvider(DEFENSE_PROVIDER_NAME);
-      } catch {}
-      piApi.registerProvider(
-        DEFENSE_PROVIDER_NAME,
-        buildProviderConfig(baseUrl, auth.jwt, sessionId, defense, DEFENSE_PROVIDER_NAME)
-      );
-    }
     log(`client version ${before} -> ${next} after upgrade_required`);
     return next;
   }
@@ -3780,9 +3313,6 @@ const providerApiExtension = providerApiAccess.length
     applyGrokKey,
     applyPollinationsKey,
     applyOpenaiKey,
-    /** Fetch and show a fresh banner ad without starting a new turn. */
-    rotateAd: () => ads.rotateAd(),
-
     /** Active tool names, so the UI can show what the agent can reach. */
     toolNames: () => {
       try {
@@ -4787,12 +4317,8 @@ module.exports = {
   realityPolicyExtension,
   realityPolicyRule,
   REALITY_SECTION,
-  adsClientFactory: createAdsClient,
-  resolveAuth,
   getAgentDir,
-  getCredentialsPath,
   resolveBaseUrl,
-  saveJwt,
   CLIENT_VERSION: FALLBACK_CLIENT_VERSION,
   currentClientVersion,
   SAFE_TOOLS,

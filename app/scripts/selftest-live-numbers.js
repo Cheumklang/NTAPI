@@ -192,11 +192,8 @@ function makeNode() {
 
   /* ------------------------------------------------------------- the sources */
 
-  const usage = body(app, 'applyUsageLabels');
-  check('credits count down, not jump', /paintNumber\(el\('usageCost'\), remaining/.test(usage));
-  check('the credits keep their denominator', /Math\.round\(v\)\.toLocaleString\(\)\} \/ \$\{allowance\.toLocaleString\(\)\}/.test(usage));
-  check('the usage percentage is counted too', /paintNumber\(el\('usagePct'\), usedPct, pctText\)/.test(usage));
-  check('a placeholder forgets the old number', /el\('usageCost'\)\.removeAttribute\('data-value'\)/.test(app));
+  check('the removed credit meter is not painted', !/el\('usageCost'\)/.test(app));
+  check('and the old usage percentage is gone', !/paintNumber\(el\('usagePct'\), usedPct/.test(app));
 
   const ctx = body(app, 'paintContext');
   check('the context pill is counted', /paintNumber\(pctEl, pct, pctText\)/.test(ctx));
@@ -239,7 +236,7 @@ function makeNode() {
   check('the flash changes colour without swelling', !/text-shadow/.test(body(css, 'num-pop') || css.slice(css.indexOf('@keyframes num-pop'), css.indexOf('@keyframes num-pop') + 220)));
   check(
     'a counting percentage cannot change width',
-    /#usagePct,\n#contextPct,\n#contextBarPct \{[^}]*min-width: 7ch;[^}]*text-align: right;/.test(css)
+    /#contextPct,\n#contextBarPct \{[^}]*min-width: 7ch;[^}]*text-align: right;/.test(css)
   );
   check(
     'reduced motion turns the flash off too',

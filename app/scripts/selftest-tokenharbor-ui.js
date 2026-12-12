@@ -132,9 +132,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 25000) {
     `(() => {
        const sel = document.getElementById('modelSelect');
        return {
-         adHidden: document.getElementById('adSlot').hidden,
          meterShown: !document.getElementById('providerUsage').hidden,
-         freePiHidden: document.getElementById('freePiUsage').hidden,
          provider: document.getElementById('providerName').textContent,
          meterLabel: document.getElementById('providerMeterLabel').textContent,
          meterText: document.getElementById('providerMeterText').textContent,
@@ -165,9 +163,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 25000) {
     optionPresent: Boolean(option),
     label: option?.label || '',
     labelOk: /^Token Harbor .* DeepSeek V4\.1 Flash/.test(option?.label || ''),
-    adHidden: switched.adHidden === true,
     meterShown: switched.meterShown === true,
-    freePiHidden: switched.freePiHidden === true,
     providerName: switched.provider,
     providerOk: switched.provider === 'Token Harbor',
     meterLabel: switched.meterLabel,
@@ -187,9 +183,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 25000) {
     report.applied &&
     report.optionPresent &&
     report.labelOk &&
-    report.adHidden &&
     report.meterShown &&
-    report.freePiHidden &&
     report.providerOk &&
     report.meterOk &&
     report.selectedTokenHarbor &&

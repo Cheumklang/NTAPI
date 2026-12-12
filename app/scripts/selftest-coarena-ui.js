@@ -133,9 +133,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
     `(() => {
        const sel = document.getElementById('modelSelect');
        return {
-         adHidden: document.getElementById('adSlot').hidden,
          meterShown: !document.getElementById('providerUsage').hidden,
-         freePiHidden: document.getElementById('freePiUsage').hidden,
          meterText: document.getElementById('providerMeterText').textContent,
          selected: sel.value,
          selectedLabel: sel.options[sel.selectedIndex]?.textContent || '',
@@ -164,9 +162,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
     applied: saved?.applied === 1,
     coarenaCount: coarenaOptions.length,
     labelPrefix: Boolean(first && first.label.startsWith('Coarena · ')),
-    adHidden: switched.adHidden === true,
     meterShown: switched.meterShown === true,
-    freePiHidden: switched.freePiHidden === true,
     meterText: switched.meterText,
     meterHasLimit: /\/min/.test(switched.meterText || ''),
     selectedCoarena: String(switched.selected).startsWith('coarena||'),
@@ -183,9 +179,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
     report.applied &&
     report.coarenaCount > 0 &&
     report.labelPrefix &&
-    report.adHidden &&
     report.meterShown &&
-    report.freePiHidden &&
     report.meterHasLimit &&
     report.selectedCoarena &&
     report.removedCount === 0 &&

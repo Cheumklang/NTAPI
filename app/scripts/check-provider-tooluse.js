@@ -137,8 +137,7 @@ async function openSession({ sdk, cwd, dir, keys }) {
     // Approved here and nowhere else: the probe may look at the machine, not
     // change it. Anything else is refused, which is also a result worth seeing.
     requestApproval: async (req) => ['bash', 'read', 'ls', 'find', 'grep'].includes(req.toolName),
-    // No FreePi login, no ads, no MCP, no browser: this measures the model alone.
-    resolveFreePiAuth: () => null,
+    // No FreePi key, no MCP, no browser: this measures the model alone.
     downloadsDir: path.join(cwd, 'downloads'),
     imagesDir: path.join(cwd, 'images'),
     thinkingLevel: 'off',

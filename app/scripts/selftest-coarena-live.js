@@ -71,8 +71,6 @@ const key = String(process.env.COARENA_KEY || '').trim();
     skillsAgentDir: skills,
     imagesDir: path.join(root, 'images'),
     downloadsDir: path.join(root, 'downloads'),
-    // The whole point: this machine has no usable FreePi login.
-    resolveFreePiAuth: async () => null,
   };
 
   if (noProviders) {
@@ -102,7 +100,6 @@ const key = String(process.env.COARENA_KEY || '').trim();
     check('standalone session uses Coarena', handle.session.model?.provider === 'coarena', handle.session.model?.provider);
     check('Coarena models are listed', handle.modelList.some((m) => m.provider === 'coarena'));
     check('no FreePi entries without auth', !handle.modelList.some((m) => m.provider === 'free-pi'));
-    check('no ads for Coarena', (await handle.rotateAd()) === false);
     const tools = handle.toolNames();
     check('FreePi tools are offered with fallbacks', tools.includes('look_at_image') && tools.includes('web_search'), tools.join(','));
 

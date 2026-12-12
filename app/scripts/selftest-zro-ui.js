@@ -128,9 +128,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
     `(() => {
        const sel = document.getElementById('modelSelect');
        return {
-         adHidden: document.getElementById('adSlot').hidden,
          meterShown: !document.getElementById('providerUsage').hidden,
-         freePiHidden: document.getElementById('freePiUsage').hidden,
          provider: document.getElementById('providerName').textContent,
          meterText: document.getElementById('providerMeterText').textContent,
          selected: sel.value,
@@ -159,9 +157,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
     optionPresent: Boolean(option),
     label: option?.label || '',
     labelOk: option?.label === 'Zro · DeepSeek V4.1 Flash',
-    adHidden: switched.adHidden === true,
     meterShown: switched.meterShown === true,
-    freePiHidden: switched.freePiHidden === true,
     providerName: switched.provider,
     providerOk: switched.provider === 'Zro',
     meterText: switched.meterText,
@@ -180,9 +176,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
     report.applied &&
     report.optionPresent &&
     report.labelOk &&
-    report.adHidden &&
     report.meterShown &&
-    report.freePiHidden &&
     report.providerOk &&
     report.meterOk &&
     report.selectedZro &&

@@ -125,9 +125,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 25000) {
     `(() => {
        const sel = document.getElementById('modelSelect');
        return {
-         adHidden: document.getElementById('adSlot').hidden,
          meterShown: !document.getElementById('providerUsage').hidden,
-         freePiHidden: document.getElementById('freePiUsage').hidden,
          provider: document.getElementById('providerName').textContent,
          meterLabel: document.getElementById('providerMeterLabel').textContent,
          meterText: document.getElementById('providerMeterText').textContent,
@@ -162,9 +160,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 25000) {
       .map((o) => String(o.value).split('||')[1]),
     label: option?.label || '',
     labelOk: /^NVIDIA .* (Nemotron|DeepSeek)/.test(option?.label || ''),
-    adHidden: switched.adHidden === true,
     meterShown: switched.meterShown === true,
-    freePiHidden: switched.freePiHidden === true,
     providerName: switched.provider,
     providerOk: switched.provider === 'NVIDIA',
     meterLabel: switched.meterLabel,
@@ -187,9 +183,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 25000) {
     report.models.some((id) => /nemotron-3-ultra/.test(id)) &&
     report.models.some((id) => /deepseek-v4/.test(id)) &&
     report.labelOk &&
-    report.adHidden &&
     report.meterShown &&
-    report.freePiHidden &&
     report.providerOk &&
     report.meterOk &&
     report.selectedNvidia &&

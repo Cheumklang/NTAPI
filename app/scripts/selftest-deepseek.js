@@ -189,7 +189,7 @@ async function main() {
   const alone = planProviders({ hasFreePiAuth: false, deepseekKey: 'k', deepseekModels: models });
   check('a DeepSeek key alone makes a session possible', alone.available === true && alone.deepseek === true);
   check('a DeepSeek-only session defaults to it', alone.defaultProvider === DEEPSEEK_PROVIDER);
-  check('it carries no ads and no FreePi tools', alone.ads === false && alone.freePiTools === false);
+  check('it carries no FreePi tools', alone.freePiTools === false);
 
   const withFree = planProviders({
     hasFreePiAuth: true,
@@ -220,8 +220,8 @@ async function main() {
 
   check('the provider reads as DeepSeek', providerLabel('deepseek') === 'DeepSeek');
   check('it has a bundled logo', providerLogoPath('deepseek') === 'assets/providers/deepseek.svg');
-  check('it shows its own meter, never ads', providerChrome({ provider: 'deepseek' }).meter === 'deepseek');
-  check('ads stay off', providerChrome({ provider: 'deepseek' }).showAds === false);
+  check('it shows its own meter', providerChrome({ provider: 'deepseek' }).meter === 'deepseek');
+  check('the chrome carries no ad flag', !('showAds' in providerChrome({ provider: 'deepseek' })));
 
   /* -------------------------------- the errors ------------------------------- */
 

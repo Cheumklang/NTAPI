@@ -65,7 +65,6 @@ async function main() {
     sessionManager: manager,
     sdk,
     requestApproval: async (req) => ['bash', 'read', 'ls', 'find', 'grep', 'todo'].includes(req.toolName),
-    resolveFreePiAuth: () => null,
     downloadsDir: path.join(cwd, 'downloads'),
     imagesDir: path.join(cwd, 'images'),
     thinkingLevel: 'off',

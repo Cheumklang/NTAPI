@@ -98,7 +98,7 @@ check(
 
 const bridge = fs.readFileSync(path.join(__dirname, '..', 'src', 'freepi-bridge.js'), 'utf8');
 check('the FreePi catalog is tagged', /tagPlans\(catalogModelsFor\(/.test(bridge));
-check('the defense catalog is tagged', /tagPlans\(defenseModelsFor\(/.test(bridge));
+check('there is no defense catalog left', !/defenseModelsFor|DEFENSE_PROVIDER_NAME/.test(bridge));
 
 // free-pi stopped publishing a model list (2026-12: `/client-version` returns 0
 // models and only a display name), so the one row it offers must keep a real id

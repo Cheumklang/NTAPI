@@ -70,22 +70,8 @@ async function evaluate(ws, expression, awaitPromise = false) {
 
   const preload = await evaluate(
     ws,
-    `({ onAd: typeof window.freepi?.onAd, openAd: typeof window.freepi?.openAd, sendPrompt: typeof window.freepi?.sendPrompt })`
+    `({ sendPrompt: typeof window.freepi?.sendPrompt, onAd: typeof window.freepi?.onAd, openAd: typeof window.freepi?.openAd })`
   );
-
-  // Wait for the restored session(s) to fetch their ad.
-  let ad = null;
-  for (let i = 0; i < 40; i += 1) {
-    ad = await evaluate(
-      ws,
-      `(() => { const s = document.getElementById('adSlot'); if (!s || s.hidden) return null;
-        return { headline: s.querySelector('.ad-headline').textContent,
-                 body: s.querySelector('.ad-text').textContent,
-                 cta: s.querySelector('.ad-cta').textContent }; })()`
-    );
-    if (ad) break;
-    await new Promise((r) => setTimeout(r, 500));
-  }
 
   const state = await evaluate(
     ws,
@@ -99,24 +85,11 @@ async function evaluate(ws, expression, awaitPromise = false) {
     })`
   );
 
-  // Live render checks that do not spend credits.
-  const render = await evaluate(
-    ws,
-    `(() => {
-       renderAd({ ad_id: 'x', click_url: 'https://example.com', creative: { headline: 'Test headline', body: 'Test body', cta: 'Try' } });
-       const s = document.getElementById('adSlot');
-       const shown = { hidden: s.hidden, headline: s.querySelector('.ad-headline').textContent };
-       s.hidden = true;
-       return shown;
-     })()`
-  );
-
-  // The ad click-through must refuse anything that is not https.
-  const guard = await evaluate(ws, `window.freepi.openAd('javascript:alert(1)')`, true);
-
-  console.log(JSON.stringify({ preload, ad, state, render, guard, consoleErrors }, null, 2));
+  console.log(JSON.stringify({ preload, state, consoleErrors }, null, 2));
   ws.close();
-  process.exit(ad && guard && guard.ok === false ? 0 : 1);
+  process.exit(
+    preload.sendPrompt === 'function' && consoleErrors.length === 0 ? 0 : 1
+  );
 })().catch((err) => {
   console.error('DRIVER FAIL:', err.message);
   process.exit(1);

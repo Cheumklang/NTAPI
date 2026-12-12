@@ -56,7 +56,6 @@ if (!key) {
     sdk,
     sessionManager: sdk.SessionManager.create(cwd, path.join(root, 'sessions')),
     coarenaKey: key,
-    resolveFreePiAuth: async () => null,
     skillsAgentDir: path.join(root, 'agent'),
     imagesDir: path.join(root, 'images'),
     downloadsDir: path.join(root, 'downloads'),
@@ -109,7 +108,6 @@ if (!key) {
     check('no assistant error', errored === null, errored);
     check('the steer changed the answer', /STEERED/.test(answer), answer.trim().slice(0, 200));
     console.log('answer:', answer.trim().slice(0, 200));
-    check('still no ads for Coarena', (await handle.rotateAd()) === false);
   } finally {
     handle.dispose();
     fs.rmSync(root, { recursive: true, force: true });

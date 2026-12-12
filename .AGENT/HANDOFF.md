@@ -1,3 +1,11 @@
+**2026-12-12 (Ubuntu) — ถอดระบบล็อกอิน FreePi + โฆษณาออกหมด เหลือใช้คีย์ API อย่างเดียว (ยังไม่คอมมิต)**
+- แก้บั๊ก `TypeError: Cannot read properties of null (reading 'builtin')`: ในโหมดคีย์ `plan.ads` ยังเป็น true แต่ `ads` เป็น stub ที่ `extension` เป็น null แล้วโค้ดเอาค่า null ใส่ `extensionFactories` ของ SDK — เปลี่ยนเป็น guard ที่ `ads.extension` (ต่อมาถอด ads ทั้งก้อน)
+- ถอด login/guest/GitHub sign-in, ads client + ad banner, usage เครดิตจาก `/me/stats`, ปุ่ม refresh/clear session ที่ผูกกับ login ออกทั้งชุด: `freepi-bridge.js`, `main.js`, `preload.js`, `renderer/app.js`, `index.html`, `styles.css`, `provider-plan.js`, `provider-ui.js`
+- FreePi เหลือทางเดียว: ใส่คีย์จาก freepi.ai/dashboard/api — ไม่มีคีย์และไม่มี provider อื่นจะขึ้น error "no AI provider" ตามเดิม
+- ลบ `src/session-reset.js`, `scripts/selftest-ads.js`, `scripts/selftest-ad-label.js`, `scripts/selftest-reset-session.js` และปรับเทสต์ที่อ้าง ads/login/usage ให้ตรงของจริง
+- `npm test` ผ่าน **138/138** · `npm run check:sara` ผ่าน · ไม่ขยับเวอร์ชัน (0.9.19) และยังไม่ commit
+- ขั้นถัดไป: ให้ผู้ใช้ลองเปิดแชทด้วยคีย์ FreePi (เคสที่เคยพัง) + ทดสอบฝั่ง Windows ด้วย `NTAPI.bat` · ถ้าผ่านแล้วถามว่าจะอัปเวอร์ชัน/ปล่อยรุ่นไหม
+
 **2026-12-12 (Ubuntu) — FreePi DeepSeek V4.1 Flash หลุดจากคำขอหลังใช้เครื่องมือ (ยังไม่คอมมิต)**
 - ตรวจประวัติจริงแล้วไม่มี compaction ในแชทนี้ โมเดลเริ่มตรวจภาพและค้นไฟล์ตามคำสั่ง แต่จบด้วยข้อความว่าไม่มีคำสั่ง พบ Kilo เป็นตัวที่แทนไฟล์โลโก้ในโปรเจกต์
 - `app/src/freepi-bridge.js` และ `app/src/compaction-memory.js` แนบคำขอปัจจุบันในผลเครื่องมือชุดท้ายเฉพาะ FreePi รุ่นนี้ ให้ทำต่อและสรุปสถานะจริง ข้อความย้ำอยู่ในคำขอออกเท่านั้น

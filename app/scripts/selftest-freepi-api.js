@@ -7,9 +7,8 @@
  * app *instead of* signing in, so the provider now has two modes and the key is
  * the one that wins.
  *
- * What must not regress: a saved key never falls back to a guest session, the
- * picker lists the API's own models (not the login host's dead catalog), and the
- * card has a field to paste the key into.
+ * What must not regress: the key is the only account, the picker lists the
+ * API's own models, and the card has a field to paste the key into.
  *
  * Run from app/:   node scripts/selftest-freepi-api.js
  */
@@ -70,23 +69,22 @@ if (pretty) {
 check('the key arrives as an option', /freepiKey = null,/.test(bridge));
 check('and is remembered per session', /let activeFreePiKey = freepiKey \? String\(freepiKey\)\.trim\(\) : null;/.test(bridge));
 check(
-  'a saved key replaces the login',
-  /if \(activeFreePiKey\) \{\n(?:.*\n){0,4}?\s*auth = \{ jwt: activeFreePiKey, guest: false, inference: true \};/.test(bridge)
+  'the key is the only account',
+  /const auth = activeFreePiKey \? \{ jwt: activeFreePiKey, inference: true \} : null;/.test(bridge)
 );
-check(
-  'the login resolver is only reached without a key',
-  /auth = \{ jwt: activeFreePiKey, guest: false, inference: true \};\n\s*\} else \{\n\s*try \{\n\s*auth = await resolveFreePiAuth\(/.test(bridge)
-);
+check('there is no login resolver left', !/resolveFreePiAuth|startGuestSession|loadJwt|saveJwt/.test(bridge));
+check('there is no guest session left', !/guest\s*:/.test(bridge));
 check(
   'the picker reads the API catalog in key mode',
-  /activeFreePiKey\n\s*\? await cachedCatalog\('freepi-api', activeFreePiKey, fetchInferenceModels/.test(bridge)
+  /cachedCatalog\('freepi-api', activeFreePiKey, fetchInferenceModels/.test(bridge)
 );
 check('a key session talks to the inference host', /const providerBaseUrl = activeFreePiKey \? INFERENCE_BASE_URL : baseUrl;/.test(bridge));
 check(
   'the provider is registered against that host',
   /buildProviderConfig\(providerBaseUrl, auth\.jwt, sessionId, models, PROVIDER_NAME\)/.test(bridge)
 );
-check('the ad stream is not fetched in key mode', /const ads = plan\.ads && !activeFreePiKey/.test(bridge));
+check('no ad client is built', !/createAdsClient|prefetchLaunchAd|ads\.extension/.test(bridge));
+check('the plan no longer carries an ad flag', !/ads: freePi/.test(fs.readFileSync(path.join(root, 'provider-plan.js'), 'utf8')));
 check('the row carries the API window when it publishes one', /Number\(m\.contextWindow\) > 0 \? Number\(m\.contextWindow\) : CONTEXT_WINDOW/.test(bridge));
 check('a key can be swapped on an open tab', /applyFreePiKey,\n/.test(bridge) && /freePiKeyMode: \(\) => Boolean\(activeFreePiKey\)/.test(bridge));
 

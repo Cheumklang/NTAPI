@@ -6,7 +6,7 @@
  * The bridge used to assume FreePi was always there: no credentials meant no
  * session at all. With Coarena added, a session has to work with either
  * provider, or with both, and the rest of the bridge decides from this one
- * plain object what to register, which tools to offer and whether ads exist.
+ * plain object what to register and which tools to offer.
  *
  * Pure on purpose: no SDK, no network, no fs. The tests pin down the states the
  * UI can be in (any combination of FreePi, Coarena, Zro, NVIDIA, Token Harbor,
@@ -52,7 +52,6 @@ const FREE_PI_TOOL_NAMES = ['web_search', 'docs_lookup', 'generate_image', 'free
  * @returns {{
  *   freePi: boolean,
  *   coarena: boolean,
- *   ads: boolean,
  *   freePiTools: boolean,
  *   defaultProvider: 'free-pi'|'coarena'|'zro'|'nvidia'|'tokenharbor'|'tokenrouter'|'llm7'|'deepseek'|'anthropic'|'google'|'zai'|'openrouter'|'kilo'|'cloudflare'|'openai'|null,
  *   defaultModel: string|null,
@@ -243,7 +242,6 @@ function planProviders({
     grok,
     pollinations,
     openai,
-    ads: freePi,
     freePiTools: freePi,
     defaultProvider,
     defaultModel,

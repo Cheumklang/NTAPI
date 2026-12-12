@@ -78,7 +78,6 @@ const { messagesBeforeCompaction } = require('./compacted-history');
 const { HISTORY_WINDOW, HISTORY_CHUNK, historyWindowStart, historyChunkStart } = require('./history-window');
 const { withoutTodoReminder } = require('./todo-nudge');
 const { createLlamaCpp } = require('./llamacpp');
-const { resetFreePiSession } = require('./session-reset');
 const {
   createBrowserBridge,
   EXTENSION_ID,
@@ -328,28 +327,6 @@ function fileToolTarget(toolName, args) {
   if (toolName !== 'edit' && toolName !== 'write') return null;
   const p = args?.path || args?.file_path || args?.filename;
   return typeof p === 'string' && p ? p : null;
-}
-
-/**
- * Locate the free-pi-cli entry script on this machine, if installed.
- * Returns null when the CLI is not present.
- */
-function findFreePiCli() {
-  const home = app.getPath('home');
-  const candidates = [
-    path.join(home, 'AppData', 'Local', 'npm-cache', '_npx'),
-    path.join(home, 'AppData', 'Roaming', 'npm', 'node_modules'),
-  ];
-  for (const base of candidates) {
-    if (!fs.existsSync(base)) continue;
-    try {
-      for (const dir of fs.readdirSync(base)) {
-        const p = path.join(base, dir, 'node_modules', 'free-pi-cli', 'dist', 'index.js');
-        if (fs.existsSync(p)) return p;
-      }
-    } catch {}
-  }
-  return null;
 }
 
 // pi SDK ships inside the free-pi-cli npx cache. Resolve it at runtime so the
@@ -3266,7 +3243,6 @@ function tabSummary(tabId) {
     name: s.sessionName || tab.fallbackName || null,
     model: s.model ? { provider: s.model.provider, id: s.model.id, name: s.model.name } : null,
     busy: tab.busy,
-    guest: Boolean(tab.handle.auth?.guest),
   };
 }
 
@@ -3377,10 +3353,8 @@ function tabState(tabId) {
   };
 }
 
-/** Ads and the usage meter belong to FreePi models only. */
 function tabIsFreePi(tab) {
-  const provider = tab?.handle?.session?.model?.provider || '';
-  return provider === 'free-pi' || provider === 'free-pi-defense';
+  return (tab?.handle?.session?.model?.provider || '') === 'free-pi';
 }
 
 /** Read optional handle data without letting one failure blank the whole state. */
@@ -3839,19 +3813,6 @@ async function attachTab(tabId, manager, cwd) {
         }),
     },
     downloadsDir: resolveFolder('downloads', cwd),
-    // One ad per turn is what unlocks free completions. Keep the last one so
-    // switching tabs does not blank the banner while the ad is still live.
-    onAd: (ad) => {
-      // Only the fields the window draws: the impression URL carries a signed
-      // token and has no business in the renderer.
-      const shown = { ad_id: ad.ad_id, creative: ad.creative, click_url: ad.click_url };
-      const current = tabs.get(tabId);
-      if (current) {
-        current.ad = shown;
-        current.adAt = Date.now();
-      }
-      sendTab(tabId, 'ads:show', { ad: shown });
-    },
     // Skills come from the app data root, so a portable copy carries its own
     // skills and never touches ~/.agents on someone else's machine.
     skillsAgentDir: DATA_ROOT,
@@ -3951,10 +3912,6 @@ async function attachTab(tabId, manager, cwd) {
     cwd,
     busy: false,
     fallbackName: null,
-    ad: null,
-    adAt: Date.now(),
-    adRotating: false,
-    adManualAt: 0,
     // Review panel: first version of each file this tab changed + what changed.
     fileBackup: new Map(),
     changes: [],
@@ -6704,23 +6661,6 @@ ipcMain.handle('tab:activate', async (_e, tabId) => {
   activeTabId = tabId;
   markRead(tabId);
   ntfyFollowActive();
-  if (!tabIsFreePi(tab)) {
-    // Coarena has no ads; clearing the slot also clears whatever the previous
-    // tab left there.
-    sendTab(tabId, 'ads:show', { ad: null });
-  } else if (tab.ad) {
-    sendTab(tabId, 'ads:show', { ad: tab.ad });
-  } else if (!tab.busy && !tab.adRotating) {
-    // The launch ad may have arrived before the window was ready to show it.
-    // Fetching one here keeps the sponsored bar from staying empty.
-    tab.adRotating = true;
-    tab.handle
-      .rotateAd()
-      .catch(() => {})
-      .finally(() => {
-        tab.adRotating = false;
-      });
-  }
   return tabState(tabId);
 });
 
@@ -7439,19 +7379,6 @@ ipcMain.handle('model:set', async (_e, { tabId, provider, id }) => {
     savePendingTurn(tab);
     scheduleContinuation(tid, tab);
   }
-
-  // Switching providers swaps the chrome: ads only exist under FreePi.
-  const freePi = tabIsFreePi(tab);
-  sendTab(tid, 'ads:show', { ad: freePi ? tab.ad : null });
-  if (freePi && !tab.ad && !tab.adRotating) {
-    tab.adRotating = true;
-    tab.handle
-      .rotateAd()
-      .catch(() => {})
-      .finally(() => {
-        tab.adRotating = false;
-      });
-  }
   return m;
 });
 
@@ -8097,406 +8024,12 @@ ipcMain.handle('question:respond', async (_e, { id, answer } = {}) => {
   return { ok: true };
 });
 
-/** Open an ad's click-through. Only https, and never inside the app window. */
-ipcMain.handle('ads:open', async (_e, url) => {
-  const u = String(url || '');
-  if (!/^https:\/\//i.test(u)) return { ok: false, error: 'Only https links are opened.' };
-  try {
-    await shell.openExternal(u);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-});
-
-/**
- * Rotate the sponsored banner.
- *
- * Auto rotation only happens while the window is focused and no turn is
- * running, and at most once a minute. Manual clicks get a short cooldown
- * instead. Every rotation asks the backend for a fresh ad and reports the
- * impression, because that is what displaying a new creative means.
- */
-ipcMain.handle('ads:rotate', async (_e, { tabId, auto = false } = {}) => {
-  const tab = tabs.get(tabId || activeTabId);
-  if (!tab || typeof tab.handle.rotateAd !== 'function') return { ok: false, reason: 'no-tab' };
-  // The ads backend is a FreePi endpoint; asking it while a Coarena model is
-  // active would fetch a banner that can never be attached to a turn.
-  if (!tabIsFreePi(tab)) return { ok: false, reason: 'provider' };
-  if (tab.busy) return { ok: false, reason: 'busy' };
-  if (!win || win.isDestroyed() || !win.isFocused() || win.isMinimized()) {
-    return { ok: false, reason: 'not-focused' };
-  }
-  if (tab.adRotating) return { ok: false, reason: 'rotating' };
-
-  const now = Date.now();
-  if (auto && tab.adAt && now - tab.adAt < 58_000) return { ok: false, reason: 'fresh' };
-  if (!auto && tab.adManualAt && now - tab.adManualAt < 8_000) {
-    return { ok: false, reason: 'cooldown' };
-  }
-
-  tab.adRotating = true;
-  if (!auto) tab.adManualAt = now;
-  try {
-    const shown = await tab.handle.rotateAd();
-    return { ok: Boolean(shown) };
-  } catch (err) {
-    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
-  } finally {
-    tab.adRotating = false;
-  }
-});
-
 /*
  * USD → THB for the cost line. Asked for only when a paid figure is about to be
  * shown, and memoised in fx-rate.js for six hours so opening the panel does not
  * turn into a heartbeat to a currency service.
  */
 ipcMain.handle('fx:usdThb', async () => fetchUsdThb());
-
-ipcMain.handle('usage:fetch', async () => {
-  // Same endpoint free-pi-cli's own usage tool calls: GET /me/stats
-  try {
-    const baseUrl = bridge.resolveBaseUrl();
-    const jwt = await fs.promises
-      .readFile(bridge.getCredentialsPath(), 'utf8')
-      .then((r) => JSON.parse(r).token);
-    const res = await fetch(`${baseUrl}/me/stats`, {
-      headers: { authorization: `Bearer ${jwt}` },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
-    return { ok: true, data: await res.json() };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-});
-
-/**
- * Who this machine is signed in as. Each computer keeps its own token in
- * ~/.free-pi/agent/credentials.json, so handing the folder to someone else
- * never shares an allowance — they sign in and use their own.
- */
-ipcMain.handle('account:status', async () => {
-  const credPath = bridge.getCredentialsPath();
-  let jwt = '';
-  try {
-    jwt = JSON.parse(await fs.promises.readFile(credPath, 'utf8')).token || '';
-  } catch {}
-
-  const result = {
-    credentialsPath: credPath,
-    credentialsDir: path.dirname(credPath),
-    home: os.homedir(),
-    hasToken: Boolean(jwt),
-    guest: null,
-    lane: null,
-    credits: null,
-    email: null,
-    error: null,
-  };
-
-  if (!jwt) return result;
-
-  try {
-    const baseUrl = bridge.resolveBaseUrl();
-    const res = await fetch(`${baseUrl}/me/stats`, {
-      headers: { authorization: `Bearer ${jwt}` },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) {
-      result.error = `HTTP ${res.status}`;
-      return result;
-    }
-    const data = await res.json();
-    result.guest = Boolean(data.guest);
-    result.lane = data.lane ?? null;
-    result.credits = data.remaining_credits_today ?? null;
-    result.email = data.email ?? data.user?.email ?? null;
-    result.allowance = data.allowance_credits ?? null;
-    result.bonus = data.bonus_wallet_credits ?? data.premium_credits ?? null;
-  } catch (err) {
-    result.error = err instanceof Error ? err.message : String(err);
-  }
-  return result;
-});
-
-/**
- * Free a stale session on the free-pi account — the same endpoint the CLI's
- * /close-other-session calls. Lets a user escape `concurrent_session` (the
- * account allows 4 running sessions; closed tabs still count server-side).
- */
-ipcMain.handle('account:resetSession', async () =>
-  resetFreePiSession({
-    credentialsPath: bridge.getCredentialsPath(),
-    baseUrl: bridge.resolveBaseUrl(),
-  })
-);
-
-/** Open a terminal so the user can run free-pi-cli's own sign-in flow. */
-ipcMain.handle('account:signIn', async () => {
-  // Already signed in? Refresh instead of opening a second terminal window.
-  try {
-    const jwt = JSON.parse(
-      await fs.promises.readFile(bridge.getCredentialsPath(), 'utf8')
-    ).token;
-    if (jwt) {
-      const res = await fetch(`${bridge.resolveBaseUrl()}/me`, {
-        headers: { authorization: `Bearer ${jwt}` },
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.ok) return { ok: true, alreadySignedIn: true };
-    }
-  } catch {}
-
-  try {
-    const cli = await findFreePiCli();
-    if (!cli) {
-      return {
-        ok: false,
-        error:
-          'free-pi-cli is not installed. Run: npm i -g free-pi-cli',
-      };
-    }
-    // Launch in a real terminal: the CLI needs a TTY for its login flow.
-    // Run it with node explicitly. Handing a .js file to `start` lets Windows
-    // open it with Windows Script Host, which fails with "Invalid character".
-    // `/c` (not `/k`) closes the console as soon as the CLI exits.
-    const cmd =
-      process.platform === 'win32'
-        ? `start "free-pi login" cmd /c node "${cli}"`
-        : `x-terminal-emulator -e node ${cli} || gnome-terminal -- node ${cli}`;
-    require('node:child_process').exec(cmd, { windowsHide: false }, () => {});
-    return { ok: true, cli };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-});
-
-/** Delete this machine's stored token so the next start signs in fresh. */
-ipcMain.handle('account:signOut', async () => {
-  const credPath = bridge.getCredentialsPath();
-  try {
-    await fs.promises.rm(credPath, { force: true });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-});
-
-/* --------------------------- browser sign-in ---------------------------
- * Same GitHub connect flow free-pi-cli uses, but rendered inside the window:
- *   POST /auth/connect/start -> confirm code + browser link
- *   POST /auth/connect/poll  -> pending / token
- * The token is saved straight to credentials.json and never sent to the
- * renderer. If this flow fails, "Use terminal instead" still works.
- */
-
-const AUTH_TIMEOUT_MS = 15000;
-const AUTH_CONSENT_VERSION = '4';
-let loginFlow = null;
-
-function sendAuthStatus(payload) {
-  send('auth:status', payload);
-}
-
-function clientReport() {
-  try {
-    const o = Intl.DateTimeFormat().resolvedOptions();
-    return {
-      ...(o.timeZone ? { timezone: o.timeZone } : {}),
-      ...(o.locale ? { locale: o.locale } : {}),
-    };
-  } catch {
-    return {};
-  }
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function authFailure(message, code = null) {
-  if (loginFlow) loginFlow = null;
-  sendAuthStatus({ status: 'error', message, code });
-}
-
-async function pollLoginFlow(flow) {
-  const baseUrl = bridge.resolveBaseUrl();
-  const credentialsPath = bridge.getCredentialsPath();
-  let waitSeconds = flow.interval;
-  let networkFailures = 0;
-
-  while (!flow.cancelled && Date.now() < flow.expiresAt) {
-    if (loginFlow !== flow) return;
-    let res;
-    try {
-      res = await fetch(`${baseUrl}/auth/connect/poll`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          session_id: flow.sessionId,
-          poll_secret: flow.pollSecret,
-          ...clientReport(),
-        }),
-        signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-      });
-      networkFailures = 0;
-    } catch {
-      networkFailures += 1;
-      if (networkFailures >= 6) {
-        authFailure('Could not reach free-pi. Check your connection.', 'network');
-        return;
-      }
-      await sleep(Math.max(waitSeconds, 5) * 1000);
-      continue;
-    }
-
-    if (loginFlow !== flow) return;
-    const body = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      if (res.status === 403 && body.code === 'denied') {
-        authFailure('Sign-in was denied in the browser.', 'denied');
-        return;
-      }
-      if (res.status === 410 && body.code === 'expired') {
-        authFailure('The sign-in code expired. Try again.', 'expired');
-        return;
-      }
-      if (body.code === 'consent_required') {
-        authFailure('free-pi needs consent. Use “Use terminal” once to finish signing in.', 'consent');
-        return;
-      }
-      authFailure(body.message || `Sign-in failed (HTTP ${res.status}).`);
-      return;
-    }
-
-    if (typeof body.token === 'string' && body.token) {
-      try {
-        await bridge.saveJwt(credentialsPath, body.token);
-      } catch {
-        authFailure('Signed in, but the token could not be saved.', 'save');
-        return;
-      }
-      if (loginFlow === flow) loginFlow = null;
-      sendAuthStatus({ status: 'done' });
-      return;
-    }
-
-    if (body.code === 'consent_required') {
-      authFailure('free-pi needs consent. Use “Use terminal” once to finish signing in.', 'consent');
-      return;
-    }
-
-    if (body.status === 'pending') {
-      sendAuthStatus({ status: 'pending', opened: body.opened === true });
-      if (typeof body.retry_after === 'number' && body.retry_after > waitSeconds) {
-        waitSeconds = body.retry_after;
-      }
-    }
-    await sleep(waitSeconds * 1000);
-  }
-
-  if (!flow.cancelled && loginFlow === flow) {
-    authFailure('The sign-in code expired. Try again.', 'expired');
-  }
-}
-
-ipcMain.handle('auth:start', async () => {
-  // Already signed in? Never start a second login.
-  try {
-    const jwt = JSON.parse(await fs.promises.readFile(bridge.getCredentialsPath(), 'utf8')).token;
-    if (jwt) {
-      const res = await fetch(`${bridge.resolveBaseUrl()}/me`, {
-        headers: { authorization: `Bearer ${jwt}` },
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.ok) return { ok: true, alreadySignedIn: true };
-    }
-  } catch {}
-
-  if (loginFlow) {
-    loginFlow.cancelled = true;
-    loginFlow = null;
-  }
-
-  let body;
-  try {
-    const res = await fetch(`${bridge.resolveBaseUrl()}/auth/connect/start`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-freepi-signin-exp': '1',
-      },
-      body: JSON.stringify({
-        consent_version: AUTH_CONSENT_VERSION,
-        client: { os: process.platform, cli_version: bridge.CLIENT_VERSION },
-      }),
-      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-    });
-    body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      return { ok: false, error: body.message || `Sign-in failed (HTTP ${res.status}).` };
-    }
-  } catch (err) {
-    return {
-      ok: false,
-      error: `Could not reach free-pi: ${err instanceof Error ? err.message : String(err)}`,
-    };
-  }
-
-  let connectUrl;
-  try {
-    connectUrl = new URL(String(body.connect_url || ''));
-  } catch {
-    return { ok: false, error: 'The sign-in service returned an invalid link.' };
-  }
-  if (connectUrl.protocol !== 'https:' || !body.session_id || !body.poll_secret || !body.confirm_code) {
-    return { ok: false, error: 'The sign-in service returned an incomplete response.' };
-  }
-
-  loginFlow = {
-    sessionId: String(body.session_id),
-    pollSecret: String(body.poll_secret),
-    confirmCode: String(body.confirm_code).slice(0, 32),
-    connectUrl: connectUrl.toString(),
-    interval: Math.max(2, Math.min(30, Number(body.interval) || 2)),
-    expiresAt: Date.now() + Math.max(60, Math.min(1800, Number(body.expires_in) || 600)) * 1000,
-    cancelled: false,
-  };
-
-  let browserOpened = false;
-  try {
-    await shell.openExternal(loginFlow.connectUrl);
-    browserOpened = true;
-  } catch {}
-
-  pollLoginFlow(loginFlow).catch(() => {});
-
-  return {
-    ok: true,
-    confirmCode: loginFlow.confirmCode,
-    expiresIn: Math.max(0, Math.round((loginFlow.expiresAt - Date.now()) / 1000)),
-    browserOpened,
-  };
-});
-
-ipcMain.handle('auth:openBrowser', async () => {
-  if (!loginFlow) return { ok: false, error: 'No sign-in is in progress.' };
-  try {
-    await shell.openExternal(loginFlow.connectUrl);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-});
-
-ipcMain.handle('auth:copyCode', async () => {
-  if (!loginFlow) return { ok: false };
-  clipboard.writeText(loginFlow.confirmCode);
-  return { ok: true };
-});
 
 /** Open a link from a reply in the user's browser. http(s) and mailto only. */
 /**
@@ -8662,14 +8195,6 @@ ipcMain.handle('app:copyText', async (_e, text) => {
   const value = typeof text === 'string' ? text.slice(0, 2_000_000) : '';
   if (!value) return { ok: false };
   clipboard.writeText(value);
-  return { ok: true };
-});
-
-ipcMain.handle('auth:cancel', async () => {
-  if (loginFlow) {
-    loginFlow.cancelled = true;
-    loginFlow = null;
-  }
   return { ok: true };
 });
 

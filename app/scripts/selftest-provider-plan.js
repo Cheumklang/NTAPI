@@ -28,7 +28,7 @@ const both = planProviders({ hasFreePiAuth: true, coarenaKey: 'k', freePiModels:
 console.log('both ->', JSON.stringify(both));
 check('both providers registered', both.freePi && both.coarena);
 check('free-pi stays the default', both.defaultProvider === 'free-pi' && both.defaultModel === PREFERRED_FREE_PI_MODEL);
-check('ads only with free-pi', both.ads === true);
+check('the plan has no ads flag', !('ads' in both));
 check('free-pi tools only with free-pi', both.freePiTools === true && FREE_PI_TOOL_NAMES.length === 6);
 
 const coOnly = planProviders({ hasFreePiAuth: false, coarenaKey: 'k', freePiModels: pi, coarenaModels: co });
@@ -38,7 +38,7 @@ check(
   'coarena-only defaults to coarena',
   coOnly.defaultProvider === 'coarena' && coOnly.defaultModel === 'claude-fable-5'
 );
-check('no ads and no free-pi tools', coOnly.ads === false && coOnly.freePiTools === false);
+check('no free-pi tools', coOnly.freePiTools === false);
 
 const emptyCoarena = planProviders({ hasFreePiAuth: true, coarenaKey: 'k', freePiModels: pi, coarenaModels: [] });
 check('empty catalog is not a provider', emptyCoarena.coarena === false);
@@ -245,7 +245,7 @@ check(
   'anthropic-only defaults to its first model',
   antOnly.defaultProvider === 'anthropic' && antOnly.defaultModel === 'claude-sonnet-4-5'
 );
-check('anthropic brings no ads and no free-pi tools', antOnly.ads === false && antOnly.freePiTools === false);
+check('anthropic brings no free-pi tools', antOnly.freePiTools === false);
 
 const gemOnly = planProviders({ googleKey: 'k', googleModels: gem });
 check('google-only works', gemOnly.available && gemOnly.google && !gemOnly.anthropic);

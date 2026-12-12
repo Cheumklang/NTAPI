@@ -205,7 +205,6 @@ contextBridge.exposeInMainWorld('freepi', {
   // Resume the turn that just stopped on a spent allowance, from the window.
   retryPrompt: (tabId) => ipcRenderer.invoke('prompt:retry', tabId),
   setModel: (tabId, provider, id) => ipcRenderer.invoke('model:set', { tabId, provider, id }),
-  fetchUsage: () => ipcRenderer.invoke('usage:fetch'),
   // USD → THB for the token panel's cost line (memoised for six hours).
   getUsdThb: () => ipcRenderer.invoke('fx:usdThb'),
 
@@ -259,9 +258,6 @@ contextBridge.exposeInMainWorld('freepi', {
   // A compaction that is still running: the bar stays until `running: false`.
   onCompaction: on('agent:compaction'),
   onError: on('agent:error'),
-  onAd: on('ads:show'),
-  openAd: (url) => ipcRenderer.invoke('ads:open', url),
-  rotateAd: (opts) => ipcRenderer.invoke('ads:rotate', opts),
   onSettled: on('agent:settled'),
   onRecovered: on('agent:recovered'),
   onTurnStart: on('agent:turnStart'),
@@ -291,22 +287,9 @@ contextBridge.exposeInMainWorld('freepi', {
   onSystemState: on('system:state'),
   onSystemStopped: on('system:stopped'),
   onLog: on('app:log'),
-
-  // Account on this machine (each computer signs in with its own allowance).
-  accountStatus: () => ipcRenderer.invoke('account:status'),
-  accountSignIn: () => ipcRenderer.invoke('account:signIn'),
-  accountSignOut: () => ipcRenderer.invoke('account:signOut'),
-  resetFreePiSession: () => ipcRenderer.invoke('account:resetSession'),
-
-  // In-app GitHub sign-in (browser connect flow).
-  authStart: () => ipcRenderer.invoke('auth:start'),
-  authCancel: () => ipcRenderer.invoke('auth:cancel'),
-  authOpenBrowser: () => ipcRenderer.invoke('auth:openBrowser'),
-  authCopyCode: () => ipcRenderer.invoke('auth:copyCode'),
   copyText: (text) => ipcRenderer.invoke('app:copyText', String(text ?? '')),
   // `/reload`: a fresh process, so new skills and pulled code are read.
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
-  onAuthStatus: on('auth:status'),
 
   // Custom frameless window controls.
   minimize: () => ipcRenderer.send('win:minimize'),

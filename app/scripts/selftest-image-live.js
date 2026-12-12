@@ -136,7 +136,7 @@ if (!key) {
   }
 
   // 1. Coarena alone: no FreePi tools, so the built-in read must carry the image.
-  const solo = await makeSession({ resolveFreePiAuth: async () => null });
+  const solo = await makeSession({});
   try {
     check('model declares image input', solo.session.model?.input?.includes('image'), solo.session.model?.input?.join(','));
     const out = await runPrompt(

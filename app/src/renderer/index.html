@@ -473,18 +473,6 @@
             >
               <span class="live-dot" aria-hidden="true"></span>
               <span class="status-group" id="statusFree">
-                <span class="usage-bar status-bar" aria-hidden="true"
-                  ><span id="usageBarFill" class="usage-bar-fill"></span></span
-                >
-                <span class="status-num" id="usagePct">—</span>
-                <!-- The cost pair is the first thing to go when the row is tight:
-                     the bar and the two percentages still answer "how much is left". -->
-                <span class="status-credits">
-                  <span class="status-sep" aria-hidden="true">·</span>
-                  <span class="status-label" data-i18n="credits">Credits</span>
-                  <span class="status-num mono" id="usageCost">—</span>
-                </span>
-                <span class="status-sep" aria-hidden="true">·</span>
                 <span class="status-label status-ctx" data-i18n="context">Context</span>
                 <span class="status-num mono" id="contextPct">—</span>
               </span>
@@ -504,20 +492,8 @@
             >
               <div class="status-pop-head">
                 <span class="usage-title"><span class="live-dot"></span><span data-i18n="status">Status</span></span>
-                <button id="refreshUsage" class="ghost small" data-i18n="refreshStatus">Refresh status</button>
               </div>
-              <div id="freePiUsage">
-                <p class="status-pop-note" id="usageUsed"></p>
-                <div class="usage-row"><span data-i18n="bonus">Bonus</span><span id="usageTokens" class="mono">—</span></div>
-                <div class="usage-row"><span data-i18n="lane">Lane</span><span id="usageContext" class="mono">—</span></div>
-                <div class="usage-row"><span data-i18n="resets">Resets</span><span id="usageResets" class="mono">—</span></div>
-              </div>
-              <!--
-                Context usage. Its bar lives outside #freePiUsage on purpose: that
-                block is hidden whenever the provider reports its own meter, and
-                the bar used to disappear with it while the percentage in the pill
-                kept counting — a 45% figure over an empty track.
-              -->
+              <!-- Context usage for the conversation on screen. -->
               <div class="ctx-usage" id="contextUsage">
                 <div class="usage-row">
                   <span data-i18n="context">Context</span>
@@ -766,19 +742,6 @@
             </div>
           </div>
         </header>
-
-        <!-- Ads pay for the free completions, so they stay visible while a session is open.
-             Plain text and a caption, no refresh control: the creative rotates on its
-             own, and a button in the middle of the conversation read as part of the
-             interface rather than as an ad. -->
-        <div id="adSlot" class="ad-slot" hidden role="complementary" data-i18n-aria="ariaSponsored" aria-label="Sponsored">
-          <span class="ad-tag" data-i18n="adFrom">โฆษณาจาก FREEPI.AI</span>
-          <div class="ad-copy">
-            <span class="ad-headline"></span>
-            <span class="ad-text"></span>
-          </div>
-          <button type="button" class="ad-cta"></button>
-        </div>
 
         <div class="transcript-wrap">
           <!--
@@ -1376,14 +1339,12 @@
 </div>
                 <div class="provider-detail" id="providerDetail">
 
-                  <!-- FreePi is an account rather than an API key, but it is one company
-                       among the others: its own tile, its own card. -->
+                  <!-- FreePi is one company among the others: its own tile and card. -->
                   <div class="provider-card" id="freepiRow" data-provider="freepi">
                     <div class="provider-card-head">
                       <img class="provider-logo" src="assets/providers/freepi.svg" alt="" aria-hidden="true" />
                       <div class="provider-info">
                         <span class="provider-name" data-i18n="freepiSection">FreePi</span>
-                        <p id="accountStatus" class="settings-hint">&mdash;</p>
                       </div>
                     </div>
                     <div class="provider-actions">
@@ -1393,12 +1354,7 @@
                       <input id="freepiKeyInput" class="settings-input mono" type="password" autocomplete="off" spellcheck="false" placeholder="fp_&hellip;" data-i18n-aria="keyAria" aria-label="Freepi API key" />
                       <button id="freepiSave" class="ghost small" data-i18n="freepiSaveKey">Save key</button>
                       <button id="freepiRemove" class="ghost small danger" data-i18n="coarenaRemove">Remove</button>
-                      <button id="accountSignIn" class="ghost small" data-i18n="signIn" hidden>Sign in...</button>
-                      <button id="accountResetSession" class="ghost small" data-i18n="resetOtherSession" hidden>Clear stuck session</button>
-                      <button id="accountFolder" class="ghost small" data-i18n="openFolder" hidden>Open</button>
-                      <button id="accountSignOut" class="ghost small danger" data-i18n="signOut" hidden>Sign out</button>
                     </div>
-                    <p id="accountTokenNote" class="settings-hint account-token-note"></p>
                     <p id="accountNote" class="settings-hint account-note" hidden></p>
                     <div class="provider-card-foot">
                       <button id="accountGetKey" class="link-btn" data-i18n="freepiGetApiKey">Get an API key at freepi.ai</button>
@@ -1956,45 +1912,6 @@
                nothing was accepted and nothing may keep running behind this card. -->
           <button id="termsDecline" class="ghost" data-i18n="termsDecline">ปฏิเสธและปิดโปรแกรม</button>
           <button id="termsAccept" class="primary-btn" data-i18n="termsAccept">ยอมรับและเริ่มใช้</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="loginOverlay" class="overlay" hidden>
-      <div class="dialog login-dialog" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
-        <h2 id="loginTitle" data-i18n="loginTitle">Sign in to free-pi</h2>
-        <p class="dialog-sub" data-i18n="loginSub">
-          Use your GitHub account. The browser opens automatically — confirm the code below.
-        </p>
-
-        <div class="login-step">
-          <span class="login-step-num">1</span>
-          <div class="login-step-body">
-            <div class="login-step-title" data-i18n="loginStepOpen">Open the GitHub sign-in page</div>
-            <button id="loginOpen" class="primary-btn" data-i18n="loginOpen">Open GitHub</button>
-          </div>
-        </div>
-
-        <div class="login-step">
-          <span class="login-step-num">2</span>
-          <div class="login-step-body">
-            <div class="login-step-title" data-i18n="loginStepCode">Confirm this code</div>
-            <div class="login-code-row">
-              <span id="loginCode" class="login-code mono">----</span>
-              <button id="loginCopy" class="ghost small" data-i18n="loginCopy">Copy</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="loginStatus" class="login-status">
-          <span class="s-spin"></span>
-          <span id="loginStatusText" data-i18n="loginWaiting">Waiting for you to approve in the browser…</span>
-        </div>
-        <p id="loginError" class="login-error" hidden></p>
-
-        <div class="dialog-actions">
-          <button id="loginTerminal" class="ghost" data-i18n="loginTerminal">Use terminal instead</button>
-          <button id="loginCancel" class="ghost" data-i18n="cancel">Cancel</button>
         </div>
       </div>
     </div>

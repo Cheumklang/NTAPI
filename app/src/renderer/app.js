@@ -44,17 +44,7 @@ function hideSkeleton() {
 // not sit there forever pretending to still be loading.
 setTimeout(hideSkeleton, 2500);
 const attachBar = el('attachments');
-const adSlot = el('adSlot');
 const slashMenu = el('slashMenu');
-const loginOverlay = el('loginOverlay');
-const loginCodeEl = el('loginCode');
-const loginStatus = el('loginStatus');
-const loginStatusText = el('loginStatusText');
-const loginError = el('loginError');
-const loginOpen = el('loginOpen');
-const loginCopy = el('loginCopy');
-const loginCancel = el('loginCancel');
-const loginTerminal = el('loginTerminal');
 
 /** free-pi allows 4 running sessions per account; restoring more just breaks sends. */
 const MAX_RESTORED_TABS = 4;
@@ -123,11 +113,7 @@ const STRINGS = {
     savedSessions: 'Saved sessions',
     new: '+ New',
     status: 'Status',
-    credits: 'Daily quota',
-    bonus: 'Bonus credits',
-    lane: 'Lane',
     resets: 'Resets',
-    refreshStatus: 'Refresh status',
     attach: 'Attach',
     stop: 'Stop',
     send: 'Send',
@@ -196,7 +182,6 @@ const STRINGS = {
     backgroundTooBig: 'That picture is over 20 MB — pick a smaller one.',
     backgroundUnsupported: 'That file is not an image this app can draw.',
     backgroundFailed: 'The picture could not be read.',
-    adFrom: 'Ad from FREEPI.AI',
     provider: 'Provider',
     coarenaSection: 'Coarena',
     coarenaKeyLabel: 'API key',
@@ -560,49 +545,11 @@ const STRINGS = {
     providersIntro: 'One card per company. Each key is only used by the service named on its card.',
     freepiSection: 'FreePi',
     freepiGetKey: 'Sign in at freepi.ai',
-    resetOtherSession: 'Clear stuck session',
-    resetSessionDone: 'Cleared the other session — start a new chat now.',
-    resetSessionNone: 'No other session was running.',
-    resetSessionFailed: 'Could not clear the stuck session — check your connection and try again.',
-    resetSessionSignedOut: 'Sign in to free-pi first — Settings → Sign in…',
     accountSettings: 'Account',
     ntapiSection: 'NTAPI',
     ntapiHint: 'Uses your NTAPI account (GitHub sign-in) instead of an API key.',
     dataLocations: 'Data Locations',
     resetAll: 'Reset All Settings',
-    accountSection: 'Your account',
-    accountKind: 'Signed in as',
-    accountCredits: 'Credits today',
-    accountLane: 'Lane',
-    accountFile: 'Login token',
-    accountTokenMissing: 'No token yet — created when you sign in.',
-    accountTokenNote:
-      'Stays on this computer and is shared with the terminal CLI. It never travels with the app folder.',
-    accountError: 'Could not read account',
-    acctNone: 'Not signed in',
-    acctGuest: 'Guest (limited free credits)',
-    acctMember: 'Your own account',
-    signIn: 'Sign in…',
-    refreshAccount: 'Refresh',
-    signedIn: 'Signed in — opening your chat…',
-    loginTitle: 'Sign in to FreePi',
-    loginSub: 'Use your GitHub account. The browser opens automatically — confirm the code below.',
-    loginStepOpen: 'Open the GitHub sign-in page',
-    loginOpen: 'Open GitHub',
-    loginOpenHint: 'Click “Open GitHub” to continue.',
-    loginStepCode: 'Confirm this code',
-    loginCopy: 'Copy',
-    loginCopied: 'Copied',
-    loginWaiting: 'Waiting for you to approve in the browser…',
-    loginOpened: 'Browser opened — waiting for approval…',
-    loginSuccess: 'Signed in — opening your chat…',
-    loginRetry: 'Try again',
-    loginError: 'Sign-in failed. Try again.',
-    loginTerminal: 'Use terminal instead',
-    signOut: 'Sign out',
-    signInOpened:
-      'A terminal window opened. Sign in with GitHub (type /login if it does not start by itself), then type /exit to close the window. Back here, press Sign in again to refresh.',
-    signOutConfirm: 'Sign out on this computer? The next start will create a new guest session.',
     defaultTag: 'default',
     chooseFolder: 'Choose…',
     openFolder: 'Open',
@@ -728,7 +675,6 @@ const STRINGS = {
     queueHeldSend: 'Send anyway',
     queueHeldSendTitle: 'Send the queued messages now, on top of the unfinished turn',
     pctUsed: '{n}% used',
-    spent: '{n} of {total} used',
     allowOnce: 'Allow',
     allowAlways: 'Always allow',
     approvalAlwaysDone: 'Approved from now on. The approval switch in the sidebar asks again.',
@@ -923,11 +869,7 @@ const STRINGS = {
     savedSessions: 'แชทที่บันทึกไว้',
     new: '+ ใหม่',
     status: 'สถานะ',
-    credits: 'โควตาวันนี้',
-    bonus: 'เครดิตโบนัส',
-    lane: 'เลน',
     resets: 'รีเซ็ตใน',
-    refreshStatus: 'อัปเดตสถานะ',
     attach: 'แนบไฟล์',
     stop: 'หยุด',
     send: 'ส่ง',
@@ -996,7 +938,6 @@ const STRINGS = {
     backgroundTooBig: 'รูปใหญ่เกิน 20 MB — เลือกรูปที่เล็กลง',
     backgroundUnsupported: 'ไฟล์นี้ไม่ใช่รูปที่โปรแกรมวาดได้',
     backgroundFailed: 'อ่านรูปไม่ได้',
-    adFrom: 'โฆษณาจาก FREEPI.AI',
     provider: 'ผู้ให้บริการ',
     coarenaSection: 'Coarena',
     coarenaKeyLabel: 'คีย์ API',
@@ -1358,44 +1299,6 @@ const STRINGS = {
     ntapiHint: 'ใช้บัญชี NTAPI (เข้าสู่ระบบด้วย GitHub) แทน API key',
     dataLocations: 'ตำแหน่งข้อมูล',
     resetAll: 'รีเซ็ตทั้งหมด',
-    accountSection: 'บัญชีของคุณ',
-    accountKind: 'ล็อกอินเป็น',
-    accountCredits: 'โควตาวันนี้',
-    accountLane: 'เลน',
-    accountFile: 'ไฟล์ล็อกอิน',
-    accountTokenMissing: 'ยังไม่มีไฟล์ — จะสร้างขึ้นเมื่อล็อกอิน',
-    accountTokenNote:
-      'เก็บไว้ในเครื่องนี้เท่านั้น และใช้ร่วมกับ terminal CLI — ไม่ติดไปกับโฟลเดอร์แอป',
-    accountError: 'อ่านบัญชีไม่ได้',
-    acctNone: 'ยังไม่ได้ล็อกอิน',
-    acctGuest: 'ผู้เยี่ยมชม (credits จำกัด)',
-    acctMember: 'บัญชีของคุณเอง',
-    signIn: 'เข้าสู่ระบบ…',
-    refreshAccount: 'รีเฟรช',
-    resetOtherSession: 'ปิดเซสชันที่ค้าง',
-    resetSessionDone: 'ปิดเซสชันอื่นที่ค้างแล้ว — เปิดแชทใหม่ได้เลย',
-    resetSessionNone: 'ไม่มีเซสชันอื่นค้างอยู่',
-    resetSessionFailed: 'ปิดเซสชันค้างไม่สำเร็จ — เช็คการเชื่อมต่อแล้วลองใหม่',
-    resetSessionSignedOut: 'เข้าสู่ระบบ free-pi ก่อน — การตั้งค่า → เข้าสู่ระบบ…',
-    signedIn: 'ล็อกอินแล้ว — กำลังเปิดแชทให้…',
-    loginTitle: 'เข้าสู่ระบบ FreePi',
-    loginSub: 'ใช้บัญชี GitHub ของคุณ — เบราว์เซอร์จะเปิดขึ้นอัตโนมัติ ยืนยันรหัสด้านล่าง',
-    loginStepOpen: 'เปิดหน้าเข้าสู่ระบบ GitHub',
-    loginOpen: 'เปิด GitHub',
-    loginOpenHint: 'กด “เปิด GitHub” เพื่อดำเนินการต่อ',
-    loginStepCode: 'ยืนยันรหัสนี้',
-    loginCopy: 'คัดลอก',
-    loginCopied: 'คัดลอกแล้ว',
-    loginWaiting: 'กำลังรอการยืนยันในเบราว์เซอร์…',
-    loginOpened: 'เปิดเบราว์เซอร์แล้ว — กำลังรอการยืนยัน…',
-    loginSuccess: 'เข้าสู่ระบบแล้ว — กำลังเปิดแชท…',
-    loginRetry: 'ลองใหม่',
-    loginError: 'เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง',
-    loginTerminal: 'ใช้ terminal แทน',
-    signOut: 'ออกจากระบบ',
-    signInOpened:
-      'เปิดหน้าต่าง terminal แล้ว ล็อกอิน GitHub (ถ้าไม่ขึ้นเองให้พิมพ์ /login) เสร็จแล้วพิมพ์ /exit เพื่อปิดหน้าต่าง กลับมากดปุ่มนี้อีกครั้งเพื่อรีเฟรช',
-    signOutConfirm: 'ออกจากระบบบนเครื่องนี้? ครั้งถัดไปจะสร้าง guest session ใหม่',
     defaultTag: 'ค่าเริ่มต้น',
     chooseFolder: 'เลือกโฟลเดอร์…',
     openFolder: 'เปิด',
@@ -1521,7 +1424,6 @@ const STRINGS = {
     queueHeldSend: 'ส่งเลย',
     queueHeldSendTitle: 'ส่งข้อความในคิวตอนนี้ ทั้งที่เทิร์นก่อนหน้ายังไม่จบ',
     pctUsed: 'ใช้ไป {n}%',
-    spent: 'ใช้ไป {n} จาก {total}',
     allowOnce: 'อนุญาต',
     allowAlways: 'อนุมัติเสมอ',
     approvalAlwaysDone: 'อนุมัติทุกครั้งไปแล้ว — เปิดให้ถามอีกครั้งได้ที่สวิตช์การอนุมัติในแถบข้าง',
@@ -1657,8 +1559,8 @@ let autoCompactOn = true;
 let appPrefs = {};
 // Title-bar identity (brand / owner / subtitle), loaded from prefs.
 let profile = {};
-// Last account snapshot shown in Settings.
-let accountData = null;
+// Last FreePi API-key snapshot shown in Settings.
+let freepiKeyStatus = null;
 // Sponsor strip config, as handed over by the main process. Null = no strip.
 let sponsor = null;
 
@@ -1767,8 +1669,6 @@ function applyLanguage() {
   }
   if (typeof renderBrowserChip === 'function') renderBrowserChip();
   if (typeof renderBrowserDialog === 'function') renderBrowserDialog();
-  // Re-render the status legend so "18% used" follows the language too.
-  if (lastUsage) applyUsageLabels(lastUsage);
   /*
    * Money follows the language: Thai reads baht. The rate is fetched once and
    * then reused, so this costs one request in a session; `ensureUsdThb` repaints
@@ -4753,9 +4653,7 @@ let coarenaStatusPromise = null;
  */
 function syncProviderChrome(view) {
   const chrome = FPProvider.providerChrome(view?.model);
-  const freePiUsage = el('freePiUsage');
   const providerUsage = el('providerUsage');
-  if (freePiUsage) freePiUsage.hidden = chrome.meter !== null;
   if (providerUsage) providerUsage.hidden = chrome.meter === null;
   // The pill follows the same split: FreePi's credit bar, or whichever provider
   // is paying and what it says about its own allowance.
@@ -4763,7 +4661,6 @@ function syncProviderChrome(view) {
   const stripProvider = el('statusProvider');
   if (stripFree) stripFree.hidden = chrome.meter !== null;
   if (stripProvider) stripProvider.hidden = chrome.meter === null;
-  if (!chrome.showAds) adSlot.hidden = true;
   paintProviderMeter(view);
   // The key can arrive while this tab is already open, so the meter fetches its
   // own status instead of relying on Settings having been opened.
@@ -6324,10 +6221,9 @@ let providerTileSelected = null;
 function providerStatusOf(id) {
   return (
     {
-      // FreePi has a session rather than a key: signed in is what "usable" means,
-      // the same thing the tile tick says for a readable key.
-      freepi: accountData
-        ? { configured: Boolean(accountData.hasToken), readable: Boolean(accountData.hasToken) }
+      // FreePi is usable when its API key is saved and can still be read.
+      freepi: freepiKeyStatus
+        ? { configured: Boolean(freepiKeyStatus.configured), readable: Boolean(freepiKeyStatus.readable) }
         : null,
       coarena: coarenaStatus,
       zro: zroStatus,
@@ -7420,17 +7316,6 @@ function showConfirmClear(tabId) {
     meta: t('clearMeta'),
     path: view.sessionFile || t('clearNoFile'),
     action: t('clearAction'),
-  });
-}
-
-/** Themed replacement for window.confirm on Sign out. */
-function showConfirmSignOut() {
-  showConfirmDialog({
-    kind: 'signOut',
-    title: t('signOutTitle'),
-    sub: t('signOutSub'),
-    target: t('signOutMeta'),
-    action: t('signOut'),
   });
 }
 
@@ -9109,223 +8994,12 @@ function paintPresence(s) {
 }
 
 // ---- account panel ----
-/**
- * The FreePi row: one status line and a row of buttons, exactly like the keyed
- * providers below it. The account details that used to sit in their own labelled
- * grid (kind, credits, lane, token path) are folded into that one line, so the
- * free lane stops looking more important than the paid ones.
- */
+/** The FreePi row: the API-key card only — there is no login any more. */
 async function renderAccount() {
-  const status = el('accountStatus');
-  if (!status) return;
   await paintFreePiKey();
-  const note = el('accountNote');
-  note.hidden = true;
-
-  const st = await api.accountStatus();
-  accountData = st;
-  // FreePi's tick comes from this answer, so the grid has to be painted again
-  // once it arrives — otherwise it stays wrong until the next repaint.
   paintProviderGrid();
-
-  // Reset sessions needs a sign-in: with no token it has nothing to clear.
-  const resetBtn = el('accountResetSession');
-  if (resetBtn) resetBtn.hidden = !st.hasToken;
-
-  const kind = !st.hasToken ? 'none' : st.guest ? 'guest' : 'member';
-  status.replaceChildren();
-  const kindSpan = document.createElement('span');
-  kindSpan.className = `acct-${kind}`;
-  kindSpan.textContent = t(kind === 'none' ? 'acctNone' : kind === 'guest' ? 'acctGuest' : 'acctMember');
-  status.appendChild(kindSpan);
-  if (st.credits !== null) status.append(` · ${t('accountCredits')} ${st.credits}`);
-  if (st.lane) status.append(` · ${t('accountLane')} ${st.lane}`);
-
-  const tokenDisplay = st.hasToken
-    ? st.credentialsPath.startsWith(st.home)
-      ? `%USERPROFILE%${st.credentialsPath.slice(st.home.length)}`
-      : st.credentialsPath
-    : t('accountTokenMissing');
-
-  // The token path keeps its place, just as a muted footnote with the full path
-  // in the tooltip instead of a row of its own.
-  const tokenNote = el('accountTokenNote');
-  tokenNote.textContent = t('accountTokenNote');
-  tokenNote.title = `${t('accountFile')}: ${tokenDisplay}`;
-
-  const folder = el('accountFolder');
-  folder.hidden = !(st.hasToken && st.credentialsDir);
-
-  el('accountSignOut').disabled = !st.hasToken;
-
-  const signInBtn = el('accountSignIn');
-  if (signInBtn) signInBtn.textContent = st.hasToken ? t('refreshAccount') : t('signIn');
-
-  if (st.error) {
-    note.hidden = false;
-    note.textContent = `${t('accountError')}: ${st.error}`;
-  }
 }
 
-/** After a sign-in, open the most recent chat if the window has no tab yet. */
-async function ensureSessionOpen() {
-  if (views.size > 0) {
-    showNotice(null);
-    return true;
-  }
-  const boot = await api.boot();
-  if (!boot.lastCwd) return false;
-  try {
-    const resumed = await api.resumeRecent(boot.lastCwd);
-    applyTabState(resumed.state);
-    showNotice(null);
-    return true;
-  } catch (err) {
-    showNotice(errorText(err));
-    return false;
-  }
-}
-
-/** Refresh the account panel and open the most recent chat. */
-async function refreshAccountAndOpen() {
-  await renderAccount();
-  const note = el('accountNote');
-  if (note) {
-    note.hidden = false;
-    note.textContent = t('signedIn');
-  }
-  const opened = await ensureSessionOpen();
-  if (opened) closeSettings();
-}
-
-let loginActive = false;
-
-function closeLoginModal() {
-  if (loginOverlay) loginOverlay.hidden = true;
-  loginActive = false;
-}
-
-async function startInAppLogin() {
-  if (loginActive) return;
-  const res = await api.authStart();
-  if (res?.alreadySignedIn) {
-    await refreshAccountAndOpen();
-    return;
-  }
-  if (!res?.ok) {
-    showNotice(res?.error || t('loginError'));
-    return;
-  }
-
-  loginActive = true;
-  if (loginError) {
-    loginError.hidden = true;
-    loginError.textContent = '';
-  }
-  if (loginStatus) loginStatus.hidden = false;
-  if (loginStatusText) {
-    loginStatusText.textContent = res.browserOpened ? t('loginWaiting') : t('loginOpenHint');
-  }
-  if (loginCodeEl) loginCodeEl.textContent = res.confirmCode || '----';
-  if (loginCopy) loginCopy.textContent = t('loginCopy');
-  if (loginOpen) {
-    loginOpen.textContent = t('loginOpen');
-    loginOpen.disabled = false;
-  }
-  loginOverlay.hidden = false;
-  // Keep the focus on the primary action; focusing Copy gives it a warning-like
-  // ring that reads as an error.
-  loginOpen?.focus();
-}
-
-el('accountSignIn').addEventListener('click', async () => {
-  const st = await api.accountStatus();
-  if (st.hasToken) {
-    await refreshAccountAndOpen();
-    return;
-  }
-  await startInAppLogin();
-});
-
-el('accountResetSession')?.addEventListener('click', async () => {
-  const res = await api.resetFreePiSession();
-  if (!res?.ok) {
-    showNotice(t(res?.code === 'signed_out' ? 'resetSessionSignedOut' : 'resetSessionFailed'), 5000);
-    return;
-  }
-  showNotice(t(res.released ? 'resetSessionDone' : 'resetSessionNone'), 5000);
-});
-
-loginOpen?.addEventListener('click', async () => {
-  if (!loginActive) {
-    await startInAppLogin();
-    return;
-  }
-  const res = await api.authOpenBrowser();
-  if (res?.ok && loginStatusText) loginStatusText.textContent = t('loginOpened');
-});
-
-loginCopy?.addEventListener('click', async () => {
-  const res = await api.authCopyCode();
-  if (res?.ok) {
-    loginCopy.textContent = t('loginCopied');
-    setTimeout(() => {
-      if (loginCopy) loginCopy.textContent = t('loginCopy');
-    }, 1500);
-  }
-});
-
-loginCancel?.addEventListener('click', async () => {
-  await api.authCancel();
-  closeLoginModal();
-});
-
-loginTerminal?.addEventListener('click', async () => {
-  await api.authCancel();
-  closeLoginModal();
-  const res = await api.accountSignIn();
-  if (res?.ok && res.alreadySignedIn) {
-    await refreshAccountAndOpen();
-    return;
-  }
-  const note = el('accountNote');
-  if (note) {
-    note.hidden = false;
-    note.textContent = res?.ok ? t('signInOpened') : res?.error || t('loginError');
-  }
-});
-
-api.onAuthStatus(async (p) => {
-  if (!p) return;
-  if (p.status === 'pending') {
-    if (loginStatusText) {
-      loginStatusText.textContent = p.opened ? t('loginOpened') : t('loginWaiting');
-    }
-    return;
-  }
-  if (p.status === 'done') {
-    closeLoginModal();
-    await refreshAccountAndOpen();
-    showNotice(t('loginSuccess'));
-    return;
-  }
-  if (p.status === 'error') {
-    loginActive = false;
-    if (loginStatus) loginStatus.hidden = true;
-    if (loginError) {
-      loginError.hidden = false;
-      loginError.textContent = p.message || t('loginError');
-    }
-    if (loginOpen) loginOpen.textContent = t('loginRetry');
-  }
-});
-
-el('accountSignOut').addEventListener('click', () => {
-  showConfirmSignOut();
-});
-
-// "Open" reveals the folder holding the login token; "Sign in at freepi.ai" is
-// the link-style row the other providers use for their key pages.
 /**
  * The Freepi Inference API key row (2026-12).
  *
@@ -9342,6 +9016,7 @@ async function paintFreePiKey() {
   try {
     st = await api.freepiStatus();
   } catch {}
+  freepiKeyStatus = st;
   // `readable` is false when the stored key cannot be decrypted, so "saved"
   // means both fields: something is configured and it can still be read.
   const saved = Boolean(st?.configured && st?.readable);
@@ -9375,10 +9050,6 @@ el('freepiRemove')?.addEventListener('click', async () => {
   paintProviderGrid();
 });
 
-el('accountFolder')?.addEventListener('click', () => {
-  const dir = accountData?.credentialsDir;
-  if (dir) api.revealPath(dir);
-});
 el('accountGetKey')?.addEventListener('click', () => {
   // The owner's referral link (2026-12-12): the button credits the account it
   // was set up with, then the dashboard's API page is one click away.
@@ -9416,12 +9087,6 @@ el('confirmDelete').addEventListener('click', async () => {
 
   if (state.kind === 'llamacppRemove') {
     await llamaCppCall(() => api.llamacppRemove());
-    return;
-  }
-
-  if (state.kind === 'signOut') {
-    await api.accountSignOut();
-    await renderAccount();
     return;
   }
 
@@ -10635,12 +10300,6 @@ const SLASH_COMMANDS = [
       const view = activeView();
       if (view?.busy) api.abort(view.tabId);
     },
-  },
-  {
-    name: '/usage',
-    en: 'Refresh credits and status',
-    th: 'อัปเดตเครดิตและสถานะ',
-    run: () => el('refreshUsage').click(),
   },
   {
     name: '/reload',
@@ -12670,46 +12329,6 @@ stopBtn.addEventListener('click', async () => {
   setPaused(false);
 });
 
-/* ----------------------------- status panel ----------------------------- */
-
-/**
- * Status is polled in the background so the user always sees a live credit
- * balance and a countdown to the refill. Countdown ticks every 15s locally
- * (no network), the numbers refresh every 90s and right after each turn.
- */
-let usageRefillAt = null;
-let usageTimer = null;
-/** Last successful /me/stats payload — reused to re-render labels on language change. */
-let lastUsage = null;
-
-function setResets(text, title) {
-  const node = el('usageResets');
-  if (!node) return;
-  node.textContent = text;
-  node.title = title || '';
-}
-
-/** Recompute "Resets in ..." from the cached timestamp — no network call. */
-function tickResets() {
-  if (!usageRefillAt || Number.isNaN(usageRefillAt.getTime())) {
-    setResets('—');
-    return;
-  }
-  const diffMs = usageRefillAt.getTime() - Date.now();
-  if (diffMs <= 0) {
-    setResets(lang === 'th' ? 'ตอนนี้' : 'now');
-    return;
-  }
-
-  // Same formatter as the tool cards, in countdown mode: under a minute used to
-  // read "0 นาที", which looks like the reset already happened.
-  const countdown = formatSpan(diffMs, { decimals: 0 });
-
-  // Show the wall-clock moment too, so "8 h" is actionable: "| 13/11 10:00".
-  const when = formatShortDateTime(usageRefillAt);
-  setResets(`${countdown} | ${when}`, usageRefillAt.toLocaleString());
-}
-
 /**
  * Wall-clock time the way the app writes it: a colon between hours and minutes
  * in both languages, 24-hour for Thai (`14:21 น.`) and 12-hour with AM/PM for
@@ -12836,97 +12455,6 @@ function paintNumber(node, target, format = (v) => String(Math.round(v)), option
   };
   numberTweens.set(node, requestAnimationFrame(step));
 }
-
-/** Paint the credits / percentage / bar from a /me/stats payload. */
-function applyUsageLabels(d) {
-  const remaining = d.remaining_credits_today;
-  const allowance = d.allowance_credits;
-  const bonus = d.bonus_wallet_credits ?? d.premium_credits;
-
-  if (typeof remaining === 'number' && typeof allowance === 'number' && allowance > 0) {
-    paintNumber(el('usageCost'), remaining, (v) => `${Math.round(v).toLocaleString()} / ${allowance.toLocaleString()}`);
-    const usedPct = Math.max(0, Math.min(100, Math.round((1 - remaining / allowance) * 100)));
-    el('usageCost').title = `${usedPct}%`;
-
-    const fill = el('usageBarFill');
-    fill.style.width = `${usedPct}%`;
-    // Green while comfortable, amber when getting low, red when nearly gone.
-    fill.className = 'usage-bar-fill' + (usedPct >= 90 ? ' danger' : usedPct >= 70 ? ' warn' : '');
-    paintNumber(el('usagePct'), usedPct, pctText);
-    el('usageUsed').textContent = t('spent', {
-      n: (allowance - remaining).toLocaleString(),
-      total: allowance.toLocaleString(),
-    });
-  } else {
-    el('usageBarFill').style.width = '0%';
-    el('usagePct').textContent = '—';
-    el('usageUsed').textContent = '';
-    if (typeof remaining === 'number') {
-      paintNumber(el('usageCost'), remaining, (v) => Math.round(v).toLocaleString());
-    } else {
-      el('usageCost').textContent = '—';
-      el('usageCost').removeAttribute('data-value');
-    }
-  }
-
-  el('usageTokens').textContent =
-    typeof bonus === 'number' && bonus > 0 ? `+${bonus.toLocaleString()}` : '0';
-  el('usageContext').textContent = d.lane || d.tier || '—';
-
-  usageRefillAt =
-    typeof d.refill_at === 'string' && !Number.isNaN(new Date(d.refill_at).getTime())
-      ? new Date(d.refill_at)
-      : null;
-  tickResets();
-}
-
-async function refreshUsage({ silent = false } = {}) {
-  if (!silent) {
-    el('usageCost').textContent = '…';
-    el('usageCost').removeAttribute('data-value');
-  }
-  let res;
-  try {
-    res = await api.fetchUsage();
-  } catch (err) {
-    res = { ok: false, error: err?.message || String(err) };
-  }
-
-  if (!res || !res.ok) {
-    lastUsage = null;
-    el('usageCost').textContent = 'n/a';
-    el('usageCost').removeAttribute('data-value');
-    el('usageCost').title = res?.error || '';
-    el('usageTokens').textContent = '—';
-    el('usageContext').textContent = '—';
-    el('usageBarFill').style.width = '0%';
-    el('usagePct').textContent = '—';
-    el('usageUsed').textContent = '';
-    usageRefillAt = null;
-    setResets('—');
-    return;
-  }
-
-  lastUsage = res.data || {};
-  applyUsageLabels(lastUsage);
-}
-
-function startUsagePolling() {
-  stopUsagePolling();
-  refreshUsage({ silent: true });
-  // Numbers every 90s, countdown every 15s.
-  usageTimer = setInterval(() => refreshUsage({ silent: true }), 90000);
-  setInterval(tickResets, 15000);
-}
-
-function stopUsagePolling() {
-  if (usageTimer) {
-    clearInterval(usageTimer);
-    usageTimer = null;
-  }
-}
-
-el('refreshUsage').addEventListener('click', () => refreshUsage());
 
 /* ------------------------- status pill (topbar) ------------------------- */
 
@@ -13613,10 +13141,6 @@ el('activityStop').addEventListener('click', async () => {
   clearActivity();
   await api.browserAutopilot(false).catch(() => null);
 });
-
-
-// Refresh the balance as soon as a turn ends — it just spent credits.
-api.onSettled(() => refreshUsage({ silent: true }));
 
 // Keyboard shortcuts for tabs.
 window.addEventListener('keydown', (e) => {
@@ -14539,71 +14063,6 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('focus', () => reconcileBusy());
 
-/* ------------------------------ ads ------------------------------ */
-
-/**
- * Ads keep free-pi free — the backend refuses completions for a client that
- * never shows one. Render whatever the bridge fetched for this turn, and open
- * the click-through in the real browser (never in this window).
- */
-let currentAd = null;
-
-function renderAd(ad) {
-  if (!adSlot) return;
-  if (!ad || !ad.creative) {
-    adSlot.hidden = true;
-    return;
-  }
-  currentAd = ad;
-  const brand = ad.creative.brand_name ? ` · ${ad.creative.brand_name}` : '';
-  adSlot.querySelector('.ad-headline').textContent = `${ad.creative.headline || 'Sponsored'}${brand}`;
-  const body = adSlot.querySelector('.ad-text');
-  body.textContent = ad.creative.body || '';
-  body.hidden = !ad.creative.body;
-  adSlot.querySelector('.ad-cta').textContent = ad.creative.cta || 'Open';
-  adSlot.title = t('adFrom');
-  adSlot.hidden = false;
-}
-
-function openCurrentAd() {
-  if (!currentAd?.click_url) return;
-  api.openAd(currentAd.click_url).catch(() => {});
-}
-
-if (adSlot) {
-  adSlot.addEventListener('click', openCurrentAd);
-  adSlot.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openCurrentAd();
-    }
-  });
-  adSlot.tabIndex = 0;
-  adSlot.querySelector('.ad-cta')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    openCurrentAd();
-  });
-}
-
-// The main process decides whether a rotation is due: focused window, idle tab,
-// and at least a minute since the current creative was shown. Auto-rotation is
-// always on — the renderer only polls; main enforces the one-minute minimum.
-const AD_ROTATE_POLL_MS = 60 * 1000;
-setInterval(() => {
-  if (document.visibilityState !== 'visible') return;
-  if (!activeTabId) return;
-  const view = views.get(activeTabId);
-  if (!view || view.busy) return;
-  api.rotateAd({ tabId: activeTabId, auto: true }).catch(() => {});
-}, AD_ROTATE_POLL_MS);
-
-api.onAd((p) => {
-  // A stray ad must never paint over a Coarena turn.
-  const view = activeView();
-  if (view && !FPProvider.isFreePiProvider(view.model?.provider)) return;
-  renderAd(p?.ad);
-});
-
 api.onModelChanged((p) => {
   const view = viewFor(p);
   if (!view) return;
@@ -14616,10 +14075,6 @@ api.onModelChanged((p) => {
     syncModelMenuSelection();
     syncProviderChrome(view);
     if (p.model?.provider === 'coarena') ensureCoarenaStatus(true).catch(() => {});
-  }
-  // Coming back to FreePi needs a banner; main decides whether one is due.
-  if (FPProvider.isFreePiProvider(p.model?.provider)) {
-    api.rotateAd({ tabId: view.tabId, auto: true }).catch(() => {});
   }
 });
 
@@ -15007,14 +14462,6 @@ for (const radio of approvalRadios()) {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (!el('loginOverlay').hidden) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      api.authCancel().catch(() => {});
-      closeLoginModal();
-    }
-    return;
-  }
   if (!el('settingsOverlay').hidden) {
     if (e.key === 'Escape') closeSettings();
     return;
@@ -15064,8 +14511,6 @@ boot()
   // A boot that throws must not leave the window blank with the splash gone.
   .catch((err) => console.error('[boot]', err && err.stack ? err.stack : err))
   .then(signalUiReady);
-startUsagePolling();
-window.addEventListener('beforeunload', stopUsagePolling);
 
 
 /* ===================================================================== */
@@ -15268,7 +14713,6 @@ Object.assign(STRINGS.en, {
   settingsItem: 'Settings',
   searchItem: 'Search conversation',
   attachItem: 'Attach image',
-  usageItem: 'Refresh credits',
   languageItem: 'Switch language',
   stopItem: 'Stop the running turn',
 });
@@ -15466,7 +14910,6 @@ Object.assign(STRINGS.th, {
   settingsItem: 'ตั้งค่า',
   searchItem: 'ค้นหาในบทสนทนา',
   attachItem: 'แนบรูป',
-  usageItem: 'อัปเดตเครดิต',
   languageItem: 'สลับภาษา',
   stopItem: 'หยุดงานที่กำลังรัน',
 });
@@ -15787,7 +15230,6 @@ function paletteActions() {
     { id: 'redo', label: t('redo'), hint: '', run: () => redoLastMessage() },
     { id: 'compact', label: t('compact'), hint: '/compact', run: () => compactConversation() },
     { id: 'export', label: t('export'), hint: '/export', run: () => exportConversation() },
-    { id: 'usage', label: t('usageItem'), hint: '/usage', run: () => el('refreshUsage').click() },
     { id: 'attach', label: t('attachItem'), hint: '', run: () => el('attachBtn').click() },
     {
       id: 'lang',

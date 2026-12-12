@@ -5188,3 +5188,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - รีลีสเหลือรุ่นเดียว · PROVENANCE record-release 576 + anchor + verify OK
 - เนื้อรุ่นมีแต่สิ่งที่ผู้ใช้เห็น (ไม่มีข้อมูลหลังบ้าน) · body เป็นบรรทัดเดียวเพราะ workflow ใช้ subject ของคอมมิต และ PATCH รีลีสไม่ได้ (โทเคนไม่มีสิทธิ์ใน NTAPI-releases)
 - referral ครบ 5 เจ้า (Freepi, Token Harbor, z.ai, Kilo, LLM7) เหลือ Zro
+
+## 2026-12-12 — ถอดล็อกอิน FreePi และโฆษณา (ใช้คีย์ API อย่างเดียว)
+- แก้บั๊ก null ad extension ในโหมดคีย์ (`.builtin` ของ null) แล้วถอด ads ทั้งก้อน
+- ลบ login/guest/GitHub auth IPC + preload + overlay + i18n + CSS; ลบ usage เครดิตที่มาจาก `/me/stats`; ลบ `session-reset.js`
+- FreePi ใช้คีย์จาก dashboard เท่านั้น; provider อื่นยังทำงานด้วยคีย์ของตัวเอง
+- ปรับเทสต์: ลบ 3 สคริปต์ (ads, ad-label, reset-session) และแก้ที่อ้างถึง ads/login/usage
+- npm test 138/138 · check:sara ok · ยังไม่ bump/commit

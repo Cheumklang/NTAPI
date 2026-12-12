@@ -1,12 +1,12 @@
 /**
  * Nothing waits on the network before a chat can be drawn.
  *
- * Three things made a launch slow enough to be reported as "loading chats is
- * very slow" (2026-11-26): every restored tab awaited a banner-ad fetch inside
- * `session_start`, the tabs were opened one after another, and every launch
- * re-asked each provider for its model list. Each is checked here in the source,
- * because all three hides inside a big function where a later edit puts the
- * wait back without anything failing.
+ * Two things made a launch slow enough to be reported as "loading chats is
+ * very slow" (2026-11-26): the tabs were opened one after another, and every
+ * launch re-asked each provider for its model list. Each is checked here in the
+ * source, because both hide inside a big function where a later edit puts the
+ * wait back without anything failing. (The banner-ad fetch that used to be the
+ * third is gone: there are no ads any more.)
  *
  * Run from app/:   node scripts/selftest-startup-speed.js
  */
@@ -29,15 +29,11 @@ function check(name, ok, detail) {
   }
 }
 
-/* 1. A banner ad must never be on the path of opening a tab. */
+/* 1. No ad code is left on the path of opening a tab. */
 check(
-  'ads: session_start does not await the ad fetch',
-  !/pi\.on\(\s*['"]session_start['"][\s\S]{0,200}?prefetchLaunchAd/.test(bridge),
-  'a session_start handler still calls prefetchLaunchAd()'
-);
-check(
-  'ads: the ad is still requested, off the critical path',
-  /prefetchLaunchAd\(\)\.catch/.test(bridge) && /void prefetchLaunchAd|prefetchLaunchAd\(\)\.catch/.test(bridge)
+  'no ad fetch waits inside its own retry loop',
+  !/prefetchLaunchAd|createAdsClient|ads\.extension/.test(bridge),
+  'ad code is still in the bridge'
 );
 
 /* 2. Only the conversation the window was on is built before it can be shown. */

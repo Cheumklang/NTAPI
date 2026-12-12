@@ -55,7 +55,6 @@ if (!key) {
     sdk,
     sessionManager: sdk.SessionManager.create(cwd, path.join(root, 'sessions')),
     tokenharborKey: key,
-    resolveFreePiAuth: async () => null,
     skillsAgentDir: path.join(root, 'agent'),
     imagesDir: path.join(root, 'images'),
     downloadsDir: path.join(root, 'downloads'),
@@ -74,7 +73,6 @@ if (!key) {
       JSON.stringify(handle.modelList)
     );
     check('no FreePi entries without auth', !handle.modelList.some((m) => m.provider === 'free-pi'));
-    check('no ads for Token Harbor', (await handle.rotateAd()) === false);
 
     let settled = false;
     let answer = '';

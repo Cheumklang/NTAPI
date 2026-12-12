@@ -7,15 +7,14 @@
  * scripts/selftest-provider-ui.js).
  *
  * Any number of providers can be registered in one session: FreePi
- * (`free-pi`, `free-pi-defense`), Coarena, Zro, NVIDIA, Token Harbor, LLM7.io,
- * DeepSeek, Claude, Gemini, z.ai, OpenRouter and Cloudflare. Ads and the FreePi
- * usage meter belong to FreePi; the keyed providers show their own meter
- * instead.
+ * (`free-pi`), Coarena, Zro, NVIDIA, Token Harbor, LLM7.io, DeepSeek, Claude,
+ * Gemini, z.ai, OpenRouter and Cloudflare. FreePi shows its usage meter; the
+ * keyed providers show their own meter instead.
  */
 (function (root) {
   'use strict';
 
-  const FREE_PI_PROVIDERS = new Set(['free-pi', 'free-pi-defense']);
+  const FREE_PI_PROVIDERS = new Set(['free-pi']);
   const COARENA_PROVIDER = 'coarena';
   const ZRO_PROVIDER = 'zro';
   const NVIDIA_PROVIDER = 'nvidia';
@@ -38,7 +37,6 @@
   /** Bundled marks, resolved relative to the renderer page. */
   const PROVIDER_LOGOS = {
     'free-pi': 'assets/providers/freepi.svg',
-    'free-pi-defense': 'assets/providers/freepi.svg',
     coarena: 'assets/providers/coarena.svg',
     zro: 'assets/providers/zro.svg',
     nvidia: 'assets/providers/nvidia.svg',
@@ -178,25 +176,25 @@
   /** Which provider-specific chrome is visible for the active model. */
   function providerChrome(model) {
     const provider = model?.provider;
-    if (isFreePiProvider(provider)) return { showAds: true, meter: null };
-    if (provider === COARENA_PROVIDER) return { showAds: false, meter: 'coarena' };
-    if (provider === ZRO_PROVIDER) return { showAds: false, meter: 'zro' };
-    if (provider === NVIDIA_PROVIDER) return { showAds: false, meter: 'nvidia' };
-    if (provider === TOKENHARBOR_PROVIDER) return { showAds: false, meter: 'tokenharbor' };
-    if (provider === TOKENROUTER_PROVIDER) return { showAds: false, meter: 'tokenrouter' };
-    if (provider === LLM7_PROVIDER) return { showAds: false, meter: 'llm7' };
-    if (provider === DEEPSEEK_PROVIDER) return { showAds: false, meter: 'deepseek' };
-    if (provider === ANTHROPIC_PROVIDER) return { showAds: false, meter: 'anthropic' };
-    if (provider === GOOGLE_PROVIDER) return { showAds: false, meter: 'google' };
-    if (provider === ZAI_PROVIDER) return { showAds: false, meter: 'zai' };
-    if (provider === OPENROUTER_PROVIDER) return { showAds: false, meter: 'openrouter' };
-    if (provider === KILO_PROVIDER) return { showAds: false, meter: 'kilo' };
-    if (provider === CLOUDFLARE_PROVIDER) return { showAds: false, meter: 'cloudflare' };
-    if (provider === MISTRAL_PROVIDER) return { showAds: false, meter: 'mistral' };
-    if (provider === GROK_PROVIDER) return { showAds: false, meter: 'grok' };
-    if (provider === POLLINATIONS_PROVIDER) return { showAds: false, meter: 'pollinations' };
-    if (provider === OPENAI_PROVIDER) return { showAds: false, meter: 'openai' };
-    return { showAds: false, meter: null };
+    if (isFreePiProvider(provider)) return { meter: null };
+    if (provider === COARENA_PROVIDER) return { meter: 'coarena' };
+    if (provider === ZRO_PROVIDER) return { meter: 'zro' };
+    if (provider === NVIDIA_PROVIDER) return { meter: 'nvidia' };
+    if (provider === TOKENHARBOR_PROVIDER) return { meter: 'tokenharbor' };
+    if (provider === TOKENROUTER_PROVIDER) return { meter: 'tokenrouter' };
+    if (provider === LLM7_PROVIDER) return { meter: 'llm7' };
+    if (provider === DEEPSEEK_PROVIDER) return { meter: 'deepseek' };
+    if (provider === ANTHROPIC_PROVIDER) return { meter: 'anthropic' };
+    if (provider === GOOGLE_PROVIDER) return { meter: 'google' };
+    if (provider === ZAI_PROVIDER) return { meter: 'zai' };
+    if (provider === OPENROUTER_PROVIDER) return { meter: 'openrouter' };
+    if (provider === KILO_PROVIDER) return { meter: 'kilo' };
+    if (provider === CLOUDFLARE_PROVIDER) return { meter: 'cloudflare' };
+    if (provider === MISTRAL_PROVIDER) return { meter: 'mistral' };
+    if (provider === GROK_PROVIDER) return { meter: 'grok' };
+    if (provider === POLLINATIONS_PROVIDER) return { meter: 'pollinations' };
+    if (provider === OPENAI_PROVIDER) return { meter: 'openai' };
+    return { meter: null };
   }
 
   /** Compact limits line: `30/min · 2 at once · 4 today`. */

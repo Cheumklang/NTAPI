@@ -61,7 +61,6 @@ const image =
   const sessionDir = path.join(os.tmpdir(), 'freepi-selftest-sessions');
   fs.mkdirSync(sessionDir, { recursive: true });
 
-  let lastAd = null;
   const handle = await bridge.createFreePiSession({
     cwd,
     sessionManager: sdk.SessionManager.create(cwd, sessionDir),
@@ -71,10 +70,6 @@ const image =
     skillsAgentDir: 'C:\\NTAPI',
     imagesDir: path.join(os.tmpdir(), 'freepi-selftest-images'),
     downloadsDir: path.join(os.tmpdir(), 'freepi-selftest-downloads'),
-    onAd: (ad) => {
-      lastAd = ad;
-      console.log('ad:', ad.creative?.headline);
-    },
   });
 
   let settled = false;
@@ -104,7 +99,6 @@ const image =
     );
   }
   console.log('image:', image || '(none)');
-  console.log('ad present:', Boolean(lastAd));
 
   const started = Date.now();
   await handle.session.prompt(parts.join('\n\n'));

@@ -71,10 +71,11 @@ check('the pill sits in the topbar, between the name and the controls', () => {
   assert.ok(strip < controls, 'the pill is after the model controls — not the same row the user asked for');
 });
 
-check('the pill carries the three glanceable values', () => {
-  for (const id of ['usageBarFill', 'usagePct', 'usageCost', 'contextPct']) {
-    assert.ok(pillMarkup.includes(`id="${id}"`), `${id} is not in the pill`);
-  }
+check('the pill carries the context value', () => {
+  // Credits belonged to the login. The key is the account now, so the pill has
+  // one glanceable number left: how full the context window is.
+  assert.ok(pillMarkup.includes('id="contextPct"'), 'contextPct is not in the pill');
+  assert.ok(!pillMarkup.includes('id="usageCost"'), 'the removed credit line is back');
 });
 
 check('the popover carries everything else', () => {
@@ -82,12 +83,7 @@ check('the popover carries everything else', () => {
   assert.ok(at > -1, 'no popover');
   const pop = pillMarkup.slice(at);
   for (const id of [
-    'usageUsed',
-    'usageTokens',
-    'usageContext',
-    'usageResets',
     'contextFill',
-    'refreshUsage',
     'providerUsage',
     'providerName',
     'providerMeterText',
@@ -185,12 +181,12 @@ check('the pill changes what it shows for a non-FreePi provider', () => {
   assert.match(app, /function paintProviderMeter[\s\S]{0,9000}?mirror\(\);[\s\S]{0,40}?\n\}/);
 });
 
-check('the pill percentage is bare, the sentence moved to the popover', () => {
+check('the context percentage is bare, the bar lives in the popover', () => {
   // The percentage is counted up now rather than written in one go, so the
   // number on screen animates — the label is still the bare percentage.
-  assert.match(app, /paintNumber\(el\('usagePct'\), usedPct, pctText\)/);
-  // The popover keeps the long form, which is where the allowance is spelled out.
-  assert.match(app, /el\('usageUsed'\)\.textContent = t\('spent'/);
+  assert.match(app, /const pctEl = el\('contextPct'\)/);
+  assert.match(app, /paintNumber\(pctEl, pct, pctText\)/);
+  assert.match(app, /const barPct = el\('contextBarPct'\)/);
 });
 
 check('toggling the popover updates aria-expanded', () => {
@@ -237,14 +233,14 @@ check('a click outside closes it, on pointerdown so it cannot reopen itself', ()
 });
 
 check('every label the pill and popover show is translated in both languages', () => {
-  for (const key of ['status', 'credits', 'bonus', 'lane', 'resets', 'context', 'refreshStatus', 'provider']) {
+  for (const key of ['status', 'resets', 'context', 'provider']) {
     const hits = app.match(new RegExp(`\\n\\s*${key}:`, 'g')) || [];
     assert.ok(hits.length >= 2, `${key} is missing from one of the two languages`);
   }
 });
 
-check('the command palette entry still reaches the refresh control', () => {
-  assert.match(app, /run: \(\) => el\('refreshUsage'\)\.click\(\)/);
+check('the command palette no longer offers a credits refresh', () => {
+  assert.doesNotMatch(app, /el\('refreshUsage'\)\.click\(\)/);
 });
 
 check('a model name too long for the tab ends in an ellipsis', () => {

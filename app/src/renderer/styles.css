@@ -655,10 +655,7 @@ body {
 .usage-row { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .usage-row .mono { color: var(--text); font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 
-/* The meter swaps with the provider: free-pi shows usage, Coarena shows limits.
-   `display: contents` keeps the wrapper out of the flex layout. */
-#freePiUsage { display: contents; }
-#freePiUsage[hidden] { display: none; }
+/* The meter swaps with the provider: every keyed provider shows its own limits. */
 #providerUsage { display: flex; flex-direction: column; gap: 4px; }
 #providerUsage[hidden] { display: none; }
 
@@ -981,7 +978,6 @@ button { font-family: inherit; }
 .status-group[hidden] { display: none; }
 .status-num { color: var(--text); font-variant-numeric: tabular-nums; }
 .status-num.mono { font-family: var(--mono); }
-.status-sep { color: #3a4356; }
 
 /* The bar carried by the pill. Same colours as the panel's bar, a third of the
  * height: at 30px tall a 6px bar reads as a stripe, not a meter. */
@@ -2141,75 +2137,6 @@ mark.tx-hit.is-current {
   padding: 11px 14px;
   overflow-wrap: anywhere;
 }
-
-/* ---------------- ad banner ---------------- */
-
-.ad-slot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 8px 16px 0;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--accent);
-  background: var(--bg-2);
-  border-radius: 9px;
-  cursor: pointer;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  width: auto;
-}
-.ad-slot:hover { border-color: #3b4257; border-left-color: var(--accent); background: var(--bg-3); }
-.ad-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ad-slot[hidden] { display: none; }
-
-/* The caption names the source instead of shouting "AD": two words and a domain
- * say who is paying, which is the part a reader actually wants to know. It is a
- * label, not a chip — no border, no letterspacing, or it starts competing with
- * the headline next to it. */
-.ad-tag {
-  flex: 0 0 auto;
-  max-width: 132px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: .2px;
-  text-transform: uppercase;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ad-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.ad-headline {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ad-text {
-  font-size: 12.5px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ad-cta {
-  flex: 0 0 auto;
-  border: 1px solid var(--accent);
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-size: 12.5px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.ad-cta:hover { background: rgba(124, 92, 255, .14); }
 
 /* ---------------- composer ---------------- */
 
@@ -4275,60 +4202,6 @@ html[data-theme='light'] .provider-tile[data-provider='openrouter'] .provider-ti
   margin-bottom: 10px;
 }
 
-/* ---------------- in-app sign-in ---------------- */
-
-.login-dialog { width: min(460px, 92vw); }
-.login-dialog button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.login-step { display: flex; gap: 12px; margin: 14px 0; }
-.login-step-num {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--accent);
-  background: rgba(124, 92, 255, .14);
-  border: 1px solid rgba(124, 92, 255, .35);
-}
-.login-step-body { flex: 1; min-width: 0; }
-.login-step-title { font-size: 13px; color: var(--text); margin-bottom: 8px; }
-
-.login-code-row { display: flex; align-items: center; gap: 10px; }
-.login-code {
-  font-size: 24px;
-  letter-spacing: 3px;
-  font-weight: 600;
-  color: var(--accent-2);
-  background: var(--bg-3);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 6px 12px;
-  user-select: all;
-}
-
-.login-status {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  font-size: 13px;
-  color: var(--muted);
-  margin: 16px 0 4px;
-}
-.login-error {
-  margin: 10px 0 4px;
-  padding: 8px 10px;
-  color: var(--danger);
-  font-size: 13px;
-  border: 1px solid rgba(255, 95, 109, .3);
-  background: rgba(255, 95, 109, .08);
-  border-radius: 8px;
-}
-
 /* ---------------- settings: profile fields ---------------- */
 
 .settings-hint {
@@ -4436,22 +4309,8 @@ html[data-theme='light'] .provider-tile[data-provider='openrouter'] .provider-ti
 
 /* ---------------- settings: account panel ---------------- */
 
-/* The FreePi row is laid out like every other provider row, so the account
-   details live on the one status line and the styles here cover just the colour
-   of the account kind plus the two muted footnotes. */
-.acct-member { color: var(--accent-2); }
-.acct-guest { color: var(--warn); }
-.acct-none { color: var(--muted); }
-
 .account-note {
   margin-top: 8px;
-}
-
-.account-token-note {
-  font-size: 12.5px;
-  color: var(--muted);
-  line-height: 1.45;
-  margin: 2px 0 6px;
 }
 
 button.ghost.danger { color: #ff8a94; border-color: rgba(255, 95, 109, .32); }
@@ -5728,11 +5587,6 @@ html[lang="th"] .about-name-th {
   .model-picker-plan { display: none; }
   .model-picker-btn { padding-right: 6px; }
 }
-@media (max-width: 860px) {
-  .status-group#statusFree .status-sep,
-  .status-group#statusFree #usagePct { display: none; }
-}
-
 /* --------------------------- desktop control ---------------------------
  *
  * One chip on the workspace row, one panel behind it, and a strip at the foot
@@ -6109,8 +5963,6 @@ textarea.ntfy-input { resize: vertical; min-height: 44px; line-height: 1.4; }
  * frame of the count. Tabular figures give every digit the same width, so the
  * number moves only when its value does.
  */
-#usagePct,
-#usageCost,
 #contextPct,
 #contextBarPct {
   font-variant-numeric: tabular-nums;
@@ -6175,7 +6027,6 @@ textarea.ntfy-input { resize: vertical; min-height: 44px; line-height: 1.4; }
  * (`100.0%`, six characters) and right-aligning inside it keeps the box still
  * while the digits still move.
  */
-#usagePct,
 #contextPct,
 #contextBarPct {
   display: inline-block;
