@@ -1,3 +1,17 @@
+**2026-12-12 (Ubuntu) — FreePi DeepSeek V4.1 Flash หลุดจากคำขอหลังใช้เครื่องมือ (ยังไม่คอมมิต)**
+- ตรวจประวัติจริงแล้วไม่มี compaction ในแชทนี้ โมเดลเริ่มตรวจภาพและค้นไฟล์ตามคำสั่ง แต่จบด้วยข้อความว่าไม่มีคำสั่ง พบ Kilo เป็นตัวที่แทนไฟล์โลโก้ในโปรเจกต์
+- `app/src/freepi-bridge.js` และ `app/src/compaction-memory.js` แนบคำขอปัจจุบันในผลเครื่องมือชุดท้ายเฉพาะ FreePi รุ่นนี้ ให้ทำต่อและสรุปสถานะจริง ข้อความย้ำอยู่ในคำขอออกเท่านั้น
+- `app/scripts/selftest-compaction-memory.js` เพิ่มเช็คความถูกต้องของคำขอ ผลเครื่องมือ และการจำกัดเฉพาะโมเดล ทดสอบ FreePi จริงกับไฟล์ชั่วคราวอ่าน 3 ครั้ง พบข้อความย้ำครบ 3 คำขอและตอบรหัสครบ ชุดเต็มผ่าน 139/139 ยังอยู่ 0.9.18 รออนุญาตปล่อยรุ่น
+- รอบนี้แบ่งคำสั่งอ่านหลายรอบเพื่อปรับการทดสอบตามข้อมูลที่พบ ครั้งต่อไปรวมการอ่าน API ของ SDK กับการอ่านตัวทดสอบที่เกี่ยวข้องในชุดเดียว
+
+> **📜 2026-12-11 (Ubuntu · Claude Code) — ส่งต่อ session: อ่านบล็อกนี้ก่อน**
+> **สถานะ:** v0.9.18 ปล่อยแล้ว (tag `aed6b0c`) · `master` push ถึง `750e508` · CI Windows ผ่าน · `npm test` 139/139 · ไม่มีงานโค้ดค้าง (ที่ยังไม่ commit มีแค่บันทึกส่งต่อนี้ + PROVENANCE)
+> **งานที่ทำวันนี้:** compaction แนบข้อความผู้ใช้คำต่อคำ (`app/src/compaction-memory.js` · hook `context` ใน `freepi-bridge.js`) · free-pi 426 บน Linux (`client-version.js`, floor 0.6.28) · notices/เทสต์ · `release.yml` กรองคอมมิตหลังบ้าน
+> **รอผู้ใช้ (ห้ามทำเอง):** (1) ลองอัปเดต 0.9.18 บน Windows: แชทที่เคย compact, เคอร์เซอร์หมุนตอนเปิด, ฟีเจอร์ใหม่ (2) เลือกอัป dependency: pi-coding-agent 1.2.0→1.9.1, Electron 38→45, pdfjs-dist 4→6, ws 8.23.0→8.23.2 (แนะนำ ws ก่อน ที่เหลือทีละตัว) (3) ตัวติดตั้ง 173→230 MB จะลดไหม — สันนิษฐานว่า pdfjs-dist/canvas ยังไม่ตรวจ
+> **ข้อสังเกต:** deepseek บน free-pi บางครั้งตอบเหมือนไม่เห็นบทสรุป แม้ดักคำขอแล้วว่าส่งครบ
+> **เทคนิค:** อ่านผล CI ไม่ต้องล็อกอิน → `api.github.com/repos/Cheumklang/NTAPI/check-runs/<job id>/annotations` · ทดสอบแอปจริงโดยไม่แตะตัวที่ผู้ใช้เปิด → คัดลอก data root ไป scratchpad แล้วรัน `NTAPI_DATA_DIR=<สำเนา> electron --password-store=basic . --user-data-dir=<ใหม่> --remote-debugging-port=9333` (ลบสำเนาหลังเสร็จ มีคีย์เข้ารหัส)
+> **อย่าแตะ:** `/home/nt/NT-ALL/term24hr` มี session อื่นของผู้ใช้ทำอยู่ ไม่เกี่ยวกับงานนี้
+
 > **📜 2026-12-11 (Ubuntu · Claude Code) — ปล่อย v0.9.18 แล้ว**
 > Release CI เขียว · `NTAPI-releases` เหลือ v0.9.18 รุ่นเดียว (latest.yml + ตัวติดตั้ง 230 MB) · CI บน Windows ผ่านหลังแก้ `selftest-composer-draft` (พาธแบบ Linux ในเทสต์)
 > **เพิ่ม:** `release.yml` ตัดคอมมิตที่แตะแต่บันทึก/เทสต์/CI ออกจากหน้า release · `run-unit-tests.js` พิมพ์ annotation ชื่อเทสต์ที่ล้มบน CI
@@ -92,6 +106,14 @@
 > **รอผู้ใช้:** ยังไม่ได้ทำ "รายการ ทั้งหมด / ยังไม่อ่าน" แบบ OpenBot
 
 # HANDOFF — ส่งต่องานไป session ถัดไป
+
+> **🔑 2026-12-09 (Ubuntu · pi) — FreePi เปลี่ยนจาก login เป็น API key (ยังไม่คอมมิต)**
+> ผู้ใช้: "ระบบ FREEPI มี API แล้ว เปลี่ยนผู้ให้บริการจาก login เป็น API" · เอกสารจริง: base **`https://inference.freepi.ai/v1`**, `Authorization: Bearer <key>`, `GET /v1/models` (ไม่ต้องใช้คีย์ — ทดสอบแล้วได้ `deepseek-v4.1-flash`), first turn ต้องตอบ `I agree to continue`
+> **ทำ (key mode ชนะเสมอ, ไม่มี key = ใช้ login เดิม):** `src/freepi-bridge.js` — `INFERENCE_BASE_URL`, `fetchInferenceModels()`, `prettyModelName()` (+`BRAND_NAMES`), option `freepiKey` → `activeFreePiKey`, auth branch (ไม่มี guest/GitHub เมื่อมีคีย์), catalog จาก `/v1/models`, `providerBaseUrl`, ปิด ad stream, `applyFreePiKey()` + `freePiKeyMode()`
+> **main:** key store `freepi.json` (createProviderKeyStore) + ส่ง `freepiKey` ทุก session + IPC `freepi:status|setKey|clearKey` (+`applyFreePiKey` กับทุกแท็บ) + settings payload `freepi: 'https://inference.freepi.ai'`
+> **UI:** การ์ด FreePi มีช่องคีย์ + บันทึก/ลบ (ปุ่ม login เดิมซ่อนไว้) · `paintFreePiKey()` (saved = `configured && readable`, โชว์ 4 ตัวท้าย) · ลิงก์เปลี่ยนเป็น `freepi.ai/dashboard/api` · i18n 4 คีย์ 2 ภาษา (รวมคำเตือน consent)
+> **เทสต์:** ใหม่ `selftest-freepi-api.js` (26 เช็ค) + ลงทะเบียน · `npm test` **140/140** · `check:sara` ok
+> **ค้าง:** ยังไม่ commit (tree มีไฟล์ของ session อื่น: `compaction-memory.js`, `selftest-compaction-memory.js`) · ไม่ bump/ปล่อย · **ต้องรีสตาร์ตแอป** แล้ววางคีย์ใน Settings → Providers → FreePi · ยังไม่ทดสอบแชทจริง (ต้องมีคีย์ของผู้ใช้) · โมเดลที่ได้ตอนนี้มีตัวเดียว `DeepSeek V4.1 Flash` (window 131,072 ตามเอกสาร, maxTokens 32,768 เป็นค่าที่เราตั้ง)
 
 > **🗑️ 2026-12-06 (Ubuntu · pi) — ปุ่ม "ลบโมเดล" ของ llama.cpp ในหน้าตั้งค่า (ยังไม่คอมมิต)**
 > ผู้ใช้: "ในตั้งค่าไม่มีให้ลบ llama.cpp" — เดิมมีแค่สวิตช์เปิด/ปิด (หยุดเซิร์ฟเวอร์ แต่ไฟล์ 5.8 GB ยังอยู่) ไม่มีทางเอาพื้นที่คืน

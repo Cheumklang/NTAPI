@@ -1387,15 +1387,21 @@
                       </div>
                     </div>
                     <div class="provider-actions">
-                      <button id="accountSignIn" class="ghost small" data-i18n="signIn">Sign in...</button>
+                      <!-- Freepi's Inference API (2026-12): a dashboard key instead of
+                           a login. Kept as the first row so the card reads "paste the
+                           key" before anything else. -->
+                      <input id="freepiKeyInput" class="settings-input mono" type="password" autocomplete="off" spellcheck="false" placeholder="fp_&hellip;" data-i18n-aria="keyAria" aria-label="Freepi API key" />
+                      <button id="freepiSave" class="ghost small" data-i18n="freepiSaveKey">Save key</button>
+                      <button id="freepiRemove" class="ghost small danger" data-i18n="coarenaRemove">Remove</button>
+                      <button id="accountSignIn" class="ghost small" data-i18n="signIn" hidden>Sign in...</button>
                       <button id="accountResetSession" class="ghost small" data-i18n="resetOtherSession" hidden>Clear stuck session</button>
                       <button id="accountFolder" class="ghost small" data-i18n="openFolder" hidden>Open</button>
-                      <button id="accountSignOut" class="ghost small danger" data-i18n="signOut">Sign out</button>
+                      <button id="accountSignOut" class="ghost small danger" data-i18n="signOut" hidden>Sign out</button>
                     </div>
                     <p id="accountTokenNote" class="settings-hint account-token-note"></p>
                     <p id="accountNote" class="settings-hint account-note" hidden></p>
                     <div class="provider-card-foot">
-                      <button id="accountGetKey" class="link-btn" data-i18n="freepiGetKey">Sign in at freepi.ai</button>
+                      <button id="accountGetKey" class="link-btn" data-i18n="freepiGetApiKey">Get an API key at freepi.ai</button>
                     </div>
                   </div>
 

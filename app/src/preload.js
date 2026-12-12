@@ -155,6 +155,9 @@ contextBridge.exposeInMainWorld('freepi', {
   onNtfyEvent: on('ntfy:event'),
   // The local vision model (llama.cpp). Setup downloads ~5.8 GB and reports
   // progress on `onLlamaCppProgress`, so the window can paint a real bar.
+  freepiStatus: () => ipcRenderer.invoke('freepi:status'),
+  freepiSetKey: (key) => ipcRenderer.invoke('freepi:setKey', { key }),
+  freepiClearKey: () => ipcRenderer.invoke('freepi:clearKey'),
   llamacppStatus: () => ipcRenderer.invoke('llamacpp:status'),
   llamacppSetup: () => ipcRenderer.invoke('llamacpp:setup'),
   llamacppCancel: () => ipcRenderer.invoke('llamacpp:cancel'),

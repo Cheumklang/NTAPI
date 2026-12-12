@@ -78,4 +78,41 @@ function recallUserMessages(messages, branch) {
   return out;
 }
 
-module.exports = { recallUserMessages, MAX_EACH, MAX_TOTAL };
+/**
+ * This FreePi route sometimes acknowledges the request, runs tools, and then
+ * answers as if given only their output. Keep the request adjacent to the
+ * results without introducing another message or changing the stored chat.
+ */
+function remindFreePiTask(messages, model) {
+  if (model?.provider !== 'free-pi' || model.id !== 'deepseek-v4.1-flash') return messages;
+  const last = messages.at(-1);
+  if (last?.role !== 'toolResult' || !Array.isArray(last.content)) return messages;
+
+  const request = messages.findLast((message) =>
+    message.role === 'user' ||
+    (message.role === 'custom' &&
+      ['ntapi.retry-turn', 'ntapi.loop-break'].includes(message.customType))
+  );
+  const task = textOf(request?.content);
+  if (!task) return messages;
+
+  const size = 6000;
+  const excerpt = task.length <= size ? task : `${task.slice(0, size / 2)}\n[… trimmed …]\n${task.slice(-size / 2)}`;
+  return [
+    ...messages.slice(0, -1),
+    {
+      ...last,
+      content: [...last.content, {
+        type: 'text',
+        text: [
+          '[NTAPI conversation reminder, separate from the tool output]',
+          'The active request below still applies. Use the earlier conversation for references and preferences. If the last request only changes the language or format, apply it to the unfinished task already in the conversation.',
+          excerpt,
+          'Use the tool results to continue the requested work. When done, tell the user what you actually completed and checked. If blocked or incomplete, say what is missing.',
+        ].join('\n'),
+      }],
+    },
+  ];
+}
+
+module.exports = { recallUserMessages, remindFreePiTask, MAX_EACH, MAX_TOTAL };

@@ -113,7 +113,7 @@ const { withVision } = require('./model-vision');
 const { providerIdleTimeoutMs } = require('./provider-timeout');
 const { tagPlans } = require('./model-filter');
 const { pruneImages } = require('./image-history');
-const { recallUserMessages } = require('./compaction-memory');
+const { recallUserMessages, remindFreePiTask } = require('./compaction-memory');
 const { reviewAllowance } = require('./image-review');
 const LOCAL_READ = require('./local-read');
 
@@ -126,6 +126,52 @@ const CONTEXT_WINDOW = 200000;
 // max_tokens=32768 answered 32,290 output tokens in one go.
 const MAX_OUTPUT_TOKENS = 32768;
 const MODEL_ID = 'deepseek/deepseek-v4-flash';
+
+/**
+ * Freepi's public Inference API (2026-12): OpenAI-compatible, one bearer key from
+ * the dashboard, no login and no guest session. Its `/v1/models` answers without
+ * a key, so the picker has a real list even before one is saved.
+ */
+const INFERENCE_BASE_URL = 'https://inference.freepi.ai';
+/** The window the API documents for `deepseek-v4.1-flash`; `/v1/models` omits it. */
+const INFERENCE_CONTEXT_WINDOW = 131072;
+const INFERENCE_MAX_TOKENS = 32768;
+
+/** `deepseek-v4.1-flash` -> `DeepSeek V4.1 Flash`, for a picker row. */
+const BRAND_NAMES = { deepseek: 'DeepSeek', glm: 'GLM', qwen: 'Qwen', llama: 'Llama' };
+function prettyModelName(id) {
+  return String(id || '')
+    .split('/')
+    .pop()
+    .split(/[-_]/)
+    .filter(Boolean)
+    .map((part) => BRAND_NAMES[part] || (/^[a-z]/.test(part) ? part[0].toUpperCase() + part.slice(1) : part))
+    .join(' ');
+}
+
+/** The API's own model list, in the shape the catalog code already reads. */
+async function fetchInferenceModels() {
+  try {
+    const res = await fetch(new URL('/v1/models', INFERENCE_BASE_URL), {
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return { models: [] };
+    const body = await res.json();
+    const rows = Array.isArray(body?.data) ? body.data : [];
+    return {
+      models: rows
+        .filter((row) => row && typeof row.id === 'string')
+        .map((row) => ({
+          id: row.id,
+          name: typeof row.display_name === 'string' && row.display_name ? row.display_name : prettyModelName(row.id),
+          contextWindow: Number(row.context_window) > 0 ? Number(row.context_window) : INFERENCE_CONTEXT_WINDOW,
+          maxTokens: INFERENCE_MAX_TOKENS,
+        })),
+    };
+  } catch {
+    return { models: [] };
+  }
+}
 const SAFE_TOOLS = ['read', 'bash', 'edit', 'write', 'grep', 'find', 'ls'];
 const FREE_PI_DIR_NAME = '.free-pi';
 
@@ -299,8 +345,8 @@ function buildProviderConfig(baseUrl, jwt, sessionId, models, name = PROVIDER_NA
       compat: { supportsDeveloperRole: false },
       input: ['text'],
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: CONTEXT_WINDOW,
-      maxTokens: MAX_OUTPUT_TOKENS,
+      contextWindow: Number(m.contextWindow) > 0 ? Number(m.contextWindow) : CONTEXT_WINDOW,
+      maxTokens: Number(m.maxTokens) > 0 ? Number(m.maxTokens) : MAX_OUTPUT_TOKENS,
     })),
   };
 }
@@ -1024,6 +1070,8 @@ async function createFreePiSession(options) {
     pollinationsKey = null,
     /** OpenAI (ChatGPT) API key, or null. First party, paid per token. */
     openaiKey = null,
+    /** Freepi Inference API key from freepi.ai/dashboard/api, or null for the legacy login. */
+    freepiKey = null,
     /**
      * File the provider catalogs survive in between launches. Main passes the
      * app data root; omitting it keeps the cache in memory only, as before.
@@ -1041,6 +1089,9 @@ async function createFreePiSession(options) {
   let activeNvidiaKey = nvidiaKey ? String(nvidiaKey).trim() : null;
   let activeTokenHarborKey = tokenharborKey ? String(tokenharborKey).trim() : null;
   let activeTokenRouterKey = tokenrouterKey ? String(tokenrouterKey).trim() : null;
+  // A key from freepi.ai/dashboard/api replaces the login entirely; empty keeps
+  // the old guest/GitHub path.
+  let activeFreePiKey = freepiKey ? String(freepiKey).trim() : null;
   let activeLlm7Key = llm7Key ? String(llm7Key).trim() : null;
   let activeDeepseekKey = deepseekKey ? String(deepseekKey).trim() : null;
   let activeAnthropicKey = anthropicKey ? String(anthropicKey).trim() : null;
@@ -1063,6 +1114,9 @@ async function createFreePiSession(options) {
     : path.join(cwd, downloadsDir);
 
   const baseUrl = resolveBaseUrl();
+  // Where this session sends its completions: Freepi's inference API when a key
+  // was saved, the login host otherwise.
+  const providerBaseUrl = activeFreePiKey ? INFERENCE_BASE_URL : baseUrl;
   const agentDir = getAgentDir();
   // Credentials live with the CLI's agent dir so an existing login keeps working;
   // only the *skills* directory is repointed at the app data root. The SDK
@@ -1081,20 +1135,29 @@ async function createFreePiSession(options) {
     ? cachedCatalog('coarena', coarenaKey, fetchCoarenaModels, { models: [], source: 'none' })
     : Promise.resolve({ models: [], source: 'none' });
   let auth = null;
-  try {
-    auth = await resolveFreePiAuth(baseUrl, credentialsPath);
-  } catch (err) {
-    log(`free-pi auth unavailable: ${err instanceof Error ? err.message : String(err)}`);
+  if (activeFreePiKey) {
+    // Key mode: no /me, no guest token, no GitHub. A rejected key must say so
+    // instead of quietly becoming a guest session — the user asked for their own
+    // key to be the account.
+    auth = { jwt: activeFreePiKey, guest: false, inference: true };
+  } else {
+    try {
+      auth = await resolveFreePiAuth(baseUrl, credentialsPath);
+    } catch (err) {
+      log(`free-pi auth unavailable: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
   if (auth && !auth.jwt) auth = null;
 
   const catalog = auth
-    ? await cachedCatalog(
-        'freepi',
-        `${baseUrl}|${auth.jwt}`,
-        () => cachedFetchCatalog(baseUrl, auth.jwt),
-        { model: undefined, models: undefined }
-      )
+    ? activeFreePiKey
+      ? await cachedCatalog('freepi-api', activeFreePiKey, fetchInferenceModels, { models: [] })
+      : await cachedCatalog(
+          'freepi',
+          `${baseUrl}|${auth.jwt}`,
+          () => cachedFetchCatalog(baseUrl, auth.jwt),
+          { model: undefined, models: undefined }
+        )
     : { model: undefined, models: undefined };
   // Every model the account can reach is listed, free and paid alike, each one
   // tagged with its plan. A paid route spends FreePi credits at the multiplier
@@ -1243,7 +1306,8 @@ async function createFreePiSession(options) {
 
   // Ads: one per user turn, tagged with the turn id the completion carries.
   // A Coarena-only session gets a stub so the rest of the handle stays uniform.
-  const ads = plan.ads
+  // Key mode talks to the inference API, which has no ad stream: nothing to fetch.
+  const ads = plan.ads && !activeFreePiKey
     ? createAdsClient({
         baseUrl,
         getToken: () => auth.jwt,
@@ -1281,7 +1345,7 @@ async function createFreePiSession(options) {
       if (plan.freePi) {
         pi.registerProvider(
           PROVIDER_NAME,
-          buildProviderConfig(baseUrl, auth.jwt, sessionId, models, PROVIDER_NAME)
+          buildProviderConfig(providerBaseUrl, auth.jwt, sessionId, models, PROVIDER_NAME)
         );
         if (defense.length > 0) {
           pi.registerProvider(
@@ -1401,13 +1465,16 @@ async function createFreePiSession(options) {
       // each provider call, under every provider's per-request cap.
       // A compaction summary can lose or invent what was asked; the person's own
       // messages ride along with it (see compaction-memory.js).
-      pi.on('context', (event, ctx) => ({
-        messages: pruneImages(
-          recallUserMessages(event.messages, ctx?.sessionManager?.getBranch()),
-          MAX_REQUEST_IMAGES,
-          MAX_REQUEST_IMAGE_BYTES
-        ),
-      }));
+      pi.on('context', (event, ctx) => {
+        const messages = recallUserMessages(event.messages, ctx?.sessionManager?.getBranch());
+        return {
+          messages: pruneImages(
+            remindFreePiTask(messages, ctx?.model),
+            MAX_REQUEST_IMAGES,
+            MAX_REQUEST_IMAGE_BYTES
+          ),
+        };
+      });
       // No session-wide Authorization override: each provider config carries
       // its own apiKey and pi-ai sets the Bearer header per request.
 
@@ -3184,6 +3251,16 @@ const providerApiExtension = providerApiAccess.length
    * Swap the TokenRouter key while the tab is open. Its free routes rotate the
    * same way Token Harbor's do, so the catalog is re-resolved.
    */
+  /**
+   * Swap the key. Freepi's provider is registered while a chat is built, so the
+   * change lands on the next chat opened — main re-opens the model list for the
+   * open ones anyway, and saying so is better than pretending it is instant.
+   */
+  function applyFreePiKey(nextKey) {
+    activeFreePiKey = nextKey ? String(nextKey).trim() : null;
+    return { ok: true, needsNewChat: true };
+  }
+
   async function applyTokenRouterKey(nextKey) {
     if (piApi) {
       try {
@@ -3687,6 +3764,9 @@ const providerApiExtension = providerApiAccess.length
     applyNvidiaKey,
     applyTokenHarborKey,
     applyTokenRouterKey,
+    applyFreePiKey,
+    /** True when this tab is on an API key rather than a login. */
+    freePiKeyMode: () => Boolean(activeFreePiKey),
     applyLlm7Key,
     applyDeepSeekKey,
     applyAnthropicKey,

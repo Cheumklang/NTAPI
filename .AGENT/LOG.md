@@ -5155,3 +5155,30 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 
 ## 2026-12-11 — ปล่อย v0.9.18
 - แก้เทสต์ข้อความร่างให้ผ่านบน Windows · กรองคอมมิตหลังบ้านออกจากหน้า release · tag v0.9.18 · Release CI เขียว · ลบรุ่นเก่าอัตโนมัติ
+
+## 2026-12-11 — บันทึกส่งต่อ session
+- เขียนบล็อกส่งต่อบนสุดของ HANDOFF หลังปล่อย v0.9.18
+
+- 2026-12-12 · Ubuntu · FreePi DeepSeek V4.1 Flash ตอบว่าไม่มีคำสั่งหลังใช้เครื่องมือในแชทที่ไม่มี compaction เพิ่มคำขอเดิมท้ายผลเครื่องมือในคำขอออก ทดสอบจริงอ่าน 3 ไฟล์และสรุปรหัสครบ · 139/139 · ยังไม่คอมมิต
+
+## 2026-12-09 — FreePi: ใช้ API key แทน login
+- เอกสารจริง: base https://inference.freepi.ai/v1 · Bearer key · GET /v1/models ไม่ต้องคีย์ (ได้ deepseek-v4.1-flash) · first turn ต้องตอบ "I agree to continue"
+- bridge: freepiKey option → activeFreePiKey, auth key-mode (ไม่แตะ guest/GitHub), catalog จาก /v1/models, providerBaseUrl, ปิด ads, applyFreePiKey/freePiKeyMode, prettyModelName+BRAND_NAMES
+- main: freepi.json key store + IPC status/setKey/clearKey + settings payload
+- UI: ช่องคีย์+บันทึก/ลบใน card FreePi, paintFreePiKey (configured&&readable), ลิงก์ dashboard/api, i18n 2 ภาษา
+- เทสต์ใหม่ selftest-freepi-api (26) · npm test 140/140 · check:sara ok · ค้าง: ไม่ commit, ต้องรีสตาร์ต, ยังไม่ทดสอบแชทจริง
+
+## 2026-12-12 — ปุ่ม "ขอคีย์ API" ใช้ลิงก์ referral ของเจ้าของ
+- `renderer/app.js`: `accountGetKey` → `https://freepi.ai/?ref=3tygm5kd` (เดิม dashboard/api ตรง ๆ) ตามที่ผู้ใช้สั่ง
+- `selftest-freepi-api`: เปลี่ยนเช็คให้ยืนยันลิงก์ referral · npm test ผ่านทั้งชุด · check:sara ok
+- หมายเหตุ: ปุ่มนี้พาไปหน้าแรก (มี ref) ไม่ใช่หน้า dashboard/api ตรง ๆ — ถ้าอยากให้ลงหน้า API พร้อม ref บอกได้ (`/dashboard/api?ref=…`)
+
+## 2026-12-12 — ปุ่มขอคีย์ Kilo ใช้ลิงก์ referral + สรุปตรวจ referral รายเจ้า
+- `renderer/app.js`: `kiloGetKey` → `https://share.kilo.ai/mzZJQDC` (ลิงก์ผู้ใช้ให้มา; Kilo Pass referral โบนัส 50%)
+- ตรวจสดใน Chrome (ผู้ใช้ล็อกอินให้): Kilo ✅ มี Refer & earn · TokenRouter ❌ ไม่มีใน console · xAI console ❌ ไม่มี · Pollinations ❌ ไม่มี (มีแต่ Earnings/Quests) · LLM7 มี route `#/referral` แต่แท็บผมยังติดหน้า sign-in · Zro ✅ "$5/$5" แต่ต้องล็อกอิน+แพ็กเสียเงิน
+- npm test 140/140 · check:sara ok
+
+## 2026-12-12 — เพิ่มลิงก์ referral LLM7
+- `renderer/app.js`: ปุ่ม `llm7GetKey` → `https://dash.llm7.io/?r=4Dv` (ลิงก์ผู้ใช้ให้มา) · ปุ่มเติมเครดิตยังชี้หน้าเดิม
+- สถานะ referral: FreePi · Token Harbor · z.ai · Kilo (`share.kilo.ai/mzZJQDC`) · LLM7 (`?r=4Dv`) ใส่ครบแล้ว · เหลือ Zro (ต้องล็อกอิน+แพ็กเสียเงิน) · ที่เหลือยืนยันแล้วว่าไม่มีโปรแกรม
+- npm test 140/140 · check:sara ok

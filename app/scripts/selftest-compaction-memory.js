@@ -6,7 +6,7 @@
  */
 
 const assert = require('assert');
-const { recallUserMessages, MAX_TOTAL } = require('../src/compaction-memory');
+const { recallUserMessages, remindFreePiTask, MAX_TOTAL } = require('../src/compaction-memory');
 
 const user = (id, text) => ({
   type: 'message',
@@ -41,4 +41,22 @@ assert.match(big, /msg0 /);
 assert.match(big, /msg99 /);
 assert.match(big, /older messages not listed/);
 
-console.log('PASS compaction memory');
+const route = { provider: 'free-pi', id: 'deepseek-v4.1-flash' };
+const request = user('latest', 'เปลี่ยนโลโก้ PromptPay').message;
+const result = { role: 'toolResult', toolCallId: 'read-1', toolName: 'read', content: [{ type: 'text', text: 'file contents' }] };
+const pending = [user('earlier', 'older task').message, request, { role: 'assistant' }, result];
+const reinforced = remindFreePiTask(pending, route);
+assert.equal(reinforced.length, pending.length);
+assert.equal(reinforced[1], request);
+assert.equal(reinforced.at(-1).toolCallId, result.toolCallId);
+assert.equal(reinforced.at(-1).content[0], result.content[0]);
+assert.match(reinforced.at(-1).content[1].text, /เปลี่ยนโลโก้ PromptPay/);
+assert.doesNotMatch(reinforced.at(-1).content[1].text, /older task/);
+assert.equal(result.content.length, 1);
+assert.equal(remindFreePiTask(pending, { ...route, provider: 'kilo' }), pending);
+assert.equal(remindFreePiTask(pending, { ...route, id: 'another' }), pending);
+const firstCall = [request];
+assert.equal(remindFreePiTask(firstCall, route), firstCall);
+const retry = { role: 'custom', customType: 'ntapi.retry-turn', content: 'continue prior work' };
+assert.match(remindFreePiTask([request, retry, result], route).at(-1).content[1].text, /continue prior work/);
+console.log('PASS compaction memory and FreePi tool follow-up');

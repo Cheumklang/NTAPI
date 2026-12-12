@@ -158,6 +158,7 @@ const TESTS = [
   'selftest-update-channel.js',
   'selftest-unread-badge.js',
   'selftest-composer-draft.js',
+  'selftest-freepi-api.js',
 ];
 
 const scriptsDir = __dirname;

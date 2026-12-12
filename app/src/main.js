@@ -564,6 +564,11 @@ const tokenharborKeys = createProviderKeyStore({
   safeStorage,
   fileName: 'tokenharbor.json',
 });
+const freepiKeys = createProviderKeyStore({
+  dir: DATA_ROOT,
+  safeStorage,
+  fileName: 'freepi.json',
+});
 const tokenrouterKeys = createProviderKeyStore({
   dir: DATA_ROOT,
   safeStorage,
@@ -3912,6 +3917,8 @@ async function attachTab(tabId, manager, cwd) {
     tokenharborKey: tokenharborKeys.read(),
     // TokenRouter's free routes rotate too; re-resolved against /v1/models.
     tokenrouterKey: tokenrouterKeys.read(),
+    // Freepi Inference API: a dashboard key replaces the login entirely.
+    freepiKey: freepiKeys.read(),
     // LLM7's catalog is public, so one token reaches its free-turbo models and
     // the paid pro ones alike; re-resolved per session.
     llm7Key: llm7Keys.read(),
@@ -5068,6 +5075,7 @@ function summarizeTarget(tabId) {
     nvidia: NVIDIA_BASE_URL,
     tokenharbor: TOKENHARBOR_BASE_URL,
     tokenrouter: TOKENROUTER_BASE_URL,
+    freepi: 'https://inference.freepi.ai',
     zro: ZRO_BASE_URL,
     anthropic: ANTHROPIC_BASE_URL,
     google: GOOGLE_BASE_URL,
@@ -5362,6 +5370,7 @@ function keyHealth() {
     { provider: 'zro', status: zroKeys.status() },
     { provider: 'nvidia', status: nvidiaKeys.status() },
     { provider: 'tokenharbor', status: tokenharborKeys.status() },
+    { provider: 'freepi', status: freepiKeys.status() },
     { provider: 'tokenrouter', status: tokenrouterKeys.status() },
     { provider: 'llm7', status: llm7Keys.status() },
     { provider: 'deepseek', status: deepseekKeys.status() },
@@ -5536,6 +5545,47 @@ ipcMain.handle('tokenharbor:status', async () => tokenharborStatus());
 async function tokenrouterStatus() {
   return tokenrouterKeys.status();
 }
+
+ipcMain.handle('freepi:status', async () => freepiKeys.status());
+
+/**
+ * Freepi Inference API key (freepi.ai/dashboard/api).
+ *
+ * The public `/v1/models` needs no key, so a key cannot be "verified" by listing
+ * models. It is verified by the first real call instead; saving it here is the
+ * whole switch, and every chat opened afterwards uses it.
+ */
+ipcMain.handle('freepi:setKey', async (_e, { key } = {}) => {
+  const raw = String(key || '').trim();
+  if (!raw || /\s/.test(raw)) {
+    return { ok: false, status: freepiKeys.status(), error: 'Paste the API key from freepi.ai/dashboard/api first.' };
+  }
+  try {
+    freepiKeys.save(raw);
+  } catch (err) {
+    return { ok: false, status: freepiKeys.status(), error: err instanceof Error ? err.message : String(err) };
+  }
+  for (const [, tab] of tabs) {
+    try {
+      tab.handle?.applyFreePiKey?.(raw);
+    } catch {}
+  }
+  return { ok: true, status: freepiKeys.status(), needsNewChat: true };
+});
+
+ipcMain.handle('freepi:clearKey', async () => {
+  try {
+    freepiKeys.clear();
+  } catch (err) {
+    return { ok: false, status: freepiKeys.status(), error: err instanceof Error ? err.message : String(err) };
+  }
+  for (const [, tab] of tabs) {
+    try {
+      tab.handle?.applyFreePiKey?.(null);
+    } catch {}
+  }
+  return { ok: true, status: freepiKeys.status(), needsNewChat: true };
+});
 
 ipcMain.handle('tokenrouter:status', async () => tokenrouterStatus());
 

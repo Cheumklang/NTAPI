@@ -492,6 +492,12 @@ const STRINGS = {
       'Runs on your own computer: pictures stay here, and it is also chat model “This machine” in the picker.',
     modelCollapseAll: 'Collapse all',
     llamacppInstall: 'Install',
+    freepiSaveKey: 'Save key',
+    freepiGetApiKey: 'Get an API key at freepi.ai',
+    freepiKeySaved: 'API key saved — every chat you open from now uses it',
+    freepiKeyMissing: 'No API key yet — paste the one from freepi.ai/dashboard/api',
+    freepiKeyHint:
+      'Freepi now serves an OpenAI-compatible API: a key replaces the login. The first message of a new chat must also agree to their terms — reply "I agree to continue" when asked.',
     llamacppRemove: 'Remove model',
     llamacppRemoveTitle: 'Remove the local model?',
     llamacppRemoveSub:
@@ -1279,6 +1285,12 @@ const STRINGS = {
     llamacppLocalNote: 'ทำงานบนเครื่องคุณเอง ภาพไม่ต้องส่งออก และใช้แชทได้ด้วย (โมเดล “This machine” ในรายการ)',
     modelCollapseAll: 'ย่อทั้งหมด',
     llamacppInstall: 'ติดตั้ง',
+    freepiSaveKey: 'บันทึกคีย์',
+    freepiGetApiKey: 'ขอคีย์ API ที่ freepi.ai',
+    freepiKeySaved: 'บันทึกคีย์แล้ว — แชทที่เปิดต่อจากนี้ใช้คีย์นี้',
+    freepiKeyMissing: 'ยังไม่มีคีย์ — วางคีย์จาก freepi.ai/dashboard/api',
+    freepiKeyHint:
+      'Freepi เปิด API แบบ OpenAI-compatible แล้ว ใช้คีย์แทนการ login · ข้อความแรกของแชทใหม่ต้องตอบยอมรับเงื่อนไขก่อน — พิมพ์ "I agree to continue" เมื่อระบบถาม',
     llamacppRemove: 'ลบโมเดล',
     llamacppRemoveTitle: 'ลบโมเดลบนเครื่องนี้?',
     llamacppRemoveSub:
@@ -8378,7 +8390,8 @@ el('llm7Remove')?.addEventListener('click', () => {
 });
 
 el('llm7GetKey')?.addEventListener('click', () => {
-  api.openExternal('https://dash.llm7.io/').catch(() => {});
+  // The owner's referral link (2026-12-12): signing up through it credits them.
+  api.openExternal('https://dash.llm7.io/?r=4Dv').catch(() => {});
 });
 
 el('llm7Buy')?.addEventListener('click', () => {
@@ -8633,7 +8646,9 @@ el('kiloRemove')?.addEventListener('click', () => {
 });
 
 el('kiloGetKey')?.addEventListener('click', () => {
-  api.openExternal('https://app.kilo.ai/').catch(() => {});
+  // The owner's referral link (2026-12-12): signing up through it earns the
+  // Kilo Pass bonus described on app.kilo.ai/subscriptions/kilo-pass/refer.
+  api.openExternal('https://share.kilo.ai/mzZJQDC').catch(() => {});
 });
 el('kiloBuy')?.addEventListener('click', () => {
   api.openExternal('https://app.kilo.ai/').catch(() => {});
@@ -9103,6 +9118,7 @@ function paintPresence(s) {
 async function renderAccount() {
   const status = el('accountStatus');
   if (!status) return;
+  await paintFreePiKey();
   const note = el('accountNote');
   note.hidden = true;
 
@@ -9310,11 +9326,62 @@ el('accountSignOut').addEventListener('click', () => {
 
 // "Open" reveals the folder holding the login token; "Sign in at freepi.ai" is
 // the link-style row the other providers use for their key pages.
+/**
+ * The Freepi Inference API key row (2026-12).
+ *
+ * A saved key is the account: the bridge stops asking for a login and points the
+ * provider at inference.freepi.ai instead. The key is only checked by the first
+ * real call, so the card says what it knows instead of claiming "verified".
+ */
+async function paintFreePiKey() {
+  const hint = el('accountNote');
+  const input = el('freepiKeyInput');
+  const remove = el('freepiRemove');
+  if (!input) return;
+  let st = null;
+  try {
+    st = await api.freepiStatus();
+  } catch {}
+  // `readable` is false when the stored key cannot be decrypted, so "saved"
+  // means both fields: something is configured and it can still be read.
+  const saved = Boolean(st?.configured && st?.readable);
+  if (remove) remove.hidden = !saved;
+  input.placeholder = saved ? `••••${st?.hint ? ` ${st.hint}` : ''}` : 'fp_…';
+  if (hint) {
+    hint.hidden = false;
+    hint.textContent = saved ? t('freepiKeySaved') : `${t('freepiKeyMissing')} · ${t('freepiKeyHint')}`;
+  }
+}
+
+el('freepiSave')?.addEventListener('click', async () => {
+  const input = el('freepiKeyInput');
+  const key = String(input?.value || '').trim();
+  const res = await api.freepiSetKey(key).catch((err) => ({ ok: false, error: errorText(err) }));
+  if (!res?.ok) {
+    showNotice(res?.error || t('freepiKeyMissing'));
+    return;
+  }
+  if (input) input.value = '';
+  showNotice(t('freepiKeySaved'), 3000);
+  await renderAccount();
+  paintProviderGrid();
+});
+
+el('freepiRemove')?.addEventListener('click', async () => {
+  await api.freepiClearKey().catch(() => {});
+  const input = el('freepiKeyInput');
+  if (input) input.value = '';
+  await renderAccount();
+  paintProviderGrid();
+});
+
 el('accountFolder')?.addEventListener('click', () => {
   const dir = accountData?.credentialsDir;
   if (dir) api.revealPath(dir);
 });
 el('accountGetKey')?.addEventListener('click', () => {
+  // The owner's referral link (2026-12-12): the button credits the account it
+  // was set up with, then the dashboard's API page is one click away.
   api.openExternal('https://freepi.ai/?ref=3tygm5kd').catch(() => {});
 });
 
