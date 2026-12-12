@@ -5195,3 +5195,8 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - FreePi ใช้คีย์จาก dashboard เท่านั้น; provider อื่นยังทำงานด้วยคีย์ของตัวเอง
 - ปรับเทสต์: ลบ 3 สคริปต์ (ads, ad-label, reset-session) และแก้ที่อ้างถึง ads/login/usage
 - npm test 138/138 · check:sara ok · ยังไม่ bump/commit
+
+## 2026-12-12 — ปล่อย 0.9.20 (แก้คีย์ FreePi ทำแอปพัง)
+- bump 0.9.19→0.9.20 · commit a09371e · tag v0.9.20 · push master + tag · hook ทำ PROVENANCE f16a9c1
+- Release CI success (48946338489) · CI master success · latest.yml 0.9.20 · exe 230,033,592 bytes sha256 9368358f… · เหลือรุ่นเดียว
+- provenance record-release 581 + anchor + verify OK

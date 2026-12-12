@@ -1,3 +1,9 @@
+> **📜 2026-12-12 (Ubuntu) — ปล่อย v0.9.20 แล้ว (แก้บั๊กคีย์ FreePi ทำให้แอปเปิดแท็บไม่ได้)**
+> commit `a09371e` + PROVENANCE `f16a9c1` · tag `v0.9.20` · Release CI success (run 48946338489) · CI master success
+> `NTAPI-releases` เหลือ v0.9.20 รุ่นเดียว · `NTAPI-Setup-0.9.20.exe` 230,033,592 bytes · sha256 `9368358f…`
+> เนื้อรุ่น: FreePi ใช้คีย์ API อย่างเดียว ถอดล็อกอิน/โฆษณา/เครดิตที่ผูกกับ login · `npm test` 138/138
+> PROVENANCE: record-release 581 + anchor + verify OK
+
 **2026-12-12 (Ubuntu) — ถอดระบบล็อกอิน FreePi + โฆษณาออกหมด เหลือใช้คีย์ API อย่างเดียว (ยังไม่คอมมิต)**
 - แก้บั๊ก `TypeError: Cannot read properties of null (reading 'builtin')`: ในโหมดคีย์ `plan.ads` ยังเป็น true แต่ `ads` เป็น stub ที่ `extension` เป็น null แล้วโค้ดเอาค่า null ใส่ `extensionFactories` ของ SDK — เปลี่ยนเป็น guard ที่ `ads.extension` (ต่อมาถอด ads ทั้งก้อน)
 - ถอด login/guest/GitHub sign-in, ads client + ad banner, usage เครดิตจาก `/me/stats`, ปุ่ม refresh/clear session ที่ผูกกับ login ออกทั้งชุด: `freepi-bridge.js`, `main.js`, `preload.js`, `renderer/app.js`, `index.html`, `styles.css`, `provider-plan.js`, `provider-ui.js`

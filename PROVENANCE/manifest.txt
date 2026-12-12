@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-12T04:36:43.295Z
-entries 576
-head_hash 7bcfd93b2e8ad2e86119afbce91b092070c4ccbee24f8fbd3ab5880d8c25db39
-git c6a44334dbc24715037375306042872ebb5f681d
+updated 2026-12-12T07:23:31.489Z
+entries 581
+head_hash a36d478d02e734d161488ef58deed2061fb833d445fac8472038d321d18f99bb
+git f16a9c1679ccea11f93c33c32e25f63f1f6974b4
 
 latest entries:
-  #569 2026-12-11T12:17:34.184Z session — บันทึกส่งต่อ session หลังปล่อย v0.9.18
-  #570 2026-12-11T18:50:31.497Z session — แก้ FreePi DeepSeek V4.1 Flash หลุดจากคำขอหลังใช้เครื่องมือ
-  #571 2026-12-12T03:17:33.845Z session — สลับ FreePi จาก login เป็น API key (inference.freepi.ai) พร้อมช่องคีย์ในหน้าตั้งค่าและเทสต์
-  #572 2026-12-12T03:51:08.909Z session — ปุ่มขอคีย์ API ใช้ลิงก์ referral ของเจ้าของ
-  #573 2026-12-12T04:17:22.408Z session — ใส่ลิงก์ referral ของ Kilo ในปุ่มขอคีย์ และสรุปผลตรวจ referral ของผู้ให้บริการรายเจ้า
   #574 2026-12-12T04:22:49.180Z session — ใส่ลิงก์ referral ของ LLM7 ในปุ่มขอโทเคน
   #575 2026-12-12T04:30:13.189Z commit — แชทบอกเวลา · แจ้งเตือน session ที่ทำงานเสร็จ · ย่อบทสนทนาอัตโนมัติ · ข้อความที่พิมพ์ค้างไม่หาย · ลบโมเดลบนเครื่องได้ · FreePi ใช้คีย์ API
   #576 2026-12-12T04:36:43.152Z release — Released version 0.9.19
+  #577 2026-12-12T04:37:52.268Z session — ปล่อยรุ่น 0.9.19 พร้อมบันทึก release/provenance และสรุป referral
+  #578 2026-12-12T04:37:52.553Z commit — internal: บันทึกการปล่อย 0.9.19
+  #579 2026-12-12T07:10:41.126Z session — ถอดระบบล็อกอิน FreePi และโฆษณา เหลือใช้คีย์ API อย่างเดียว; แก้บั๊ก null ad extension; npm test 138/138
+  #580 2026-12-12T07:19:43.910Z commit — FreePi ใช้คีย์ API อย่างเดียว ถอดล็อกอินและโฆษณาออก
+  #581 2026-12-12T07:23:31.347Z release — Released version 0.9.20
