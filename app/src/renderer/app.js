@@ -4412,7 +4412,7 @@ function renderActiveTab() {
     return;
   }
 
-  sessionTitle.value = view.name || '';
+  sessionTitle.value = view.titleDraft ?? view.name ?? '';
   el('sessionDot').hidden = false;
   sessionTitle.placeholder = view.sessionId
     ? `Session ${String(view.sessionId).slice(0, 8)}`
@@ -7128,7 +7128,9 @@ async function renderSessionsNow(cwd) {
     if (s.pinned) btn.classList.add('pinned');
 
     const busy = open?.[1]?.busy;
-    const title = s.name || s.firstMessage || t('untitled');
+    const title = open?.[1]?.titleDraft !== undefined
+      ? open[1].titleDraft.trim() || t('untitled')
+      : s.name || s.firstMessage || t('untitled');
     // The active chat has its own badge. Background work belongs beside the
     // date so it doesn't compete with the title or replace the pin.
     if (busy) btn.classList.add('busy');
@@ -10580,14 +10582,52 @@ el('newSession').addEventListener('click', async () => {
   }
 });
 
+// Preview only the matching row; typing must not rebuild a streaming chat.
+function paintSessionName(view) {
+  const title = view.titleDraft !== undefined
+    ? view.titleDraft.trim() || t('untitled')
+    : view.name || view.label || t('untitled');
+  for (const row of el('sessionList').querySelectorAll('.session-item')) {
+    if (row.dataset.sessionId !== view.sessionId) continue;
+    const label = row.querySelector('.s-title');
+    if (label) label.textContent = title;
+    row.title = view.tabId === activeTabId
+      ? `${title} \u2014 ${t('currentBadge')}` : title;
+  }
+}
+
+sessionTitle.addEventListener('input', () => {
+  const view = activeView();
+  if (!view) return;
+  view.titleDraft = sessionTitle.value;
+  view.titleRevision = (view.titleRevision || 0) + 1;
+  paintSessionName(view);
+});
+
 sessionTitle.addEventListener('change', async () => {
   const view = activeView();
   if (!view) return;
   const name = sessionTitle.value.trim() || null;
-  const summary = await api.renameSession(view.tabId, name);
-  if (summary) {
-    view.name = summary.name;
-    view.label = summary.name || view.label;
+  const revision = view.titleRevision;
+  // Keep rapid commits in order, even when an earlier IPC reply is slow.
+  const save = (view.titleSave || Promise.resolve()).catch(() => {}).then(() =>
+    api.renameSession(view.tabId, name));
+  view.titleSave = save;
+  try {
+    const summary = await save;
+    if (summary) {
+      view.name = summary.name;
+      view.label = summary.name || view.label;
+    }
+  } catch (err) {
+    showNotice(errorText(err));
+  } finally {
+    if (view.titleRevision === revision) {
+      delete view.titleDraft;
+      if (activeView() === view) sessionTitle.value = view.name || '';
+    }
+    paintSessionName(view);
+    await renderSessions(lastWorkspace || view.cwd);
   }
 });
 
@@ -14652,7 +14692,10 @@ api.onSessionName((p) => {
   if (!view) return;
   view.name = p.name;
   if (p.name) view.label = p.name;
-  if (payloadTabIsActive(view)) sessionTitle.value = p.name || '';
+  if (payloadTabIsActive(view) && view.titleDraft === undefined) {
+    sessionTitle.value = p.name || '';
+  }
+  paintSessionName(view);
 });
 
 api.onApprovalRequest((p) => showApproval(p));
