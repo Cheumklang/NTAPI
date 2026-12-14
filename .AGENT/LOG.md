@@ -5230,3 +5230,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - `npm test` 145/145 · bump 0.9.20 → 0.9.21 · commit `9eb1bf9` tag `v0.9.21` push แล้ว
 - CI Release success: `NTAPI-Setup-0.9.21.exe` + `latest.yml` บน NTAPI-releases (รุ่นเดียว) · provenance record-release/anchor seq 597
 - แก้: ลบแชทที่ยังไม่ได้พิมพ์แล้วโฟลเดอร์แชทค้าง (session:delete)
+- เพิ่มโปรไฟล์ผู้ใช้ (ชื่อ คำทักทาย น้ำเสียง การใช้งาน ตัวอย่างคำถาม รูปในแชท)
+
+## 2026-12-14 — ปล่อย v0.9.22
+- แก้: ลบแชทที่ยังไม่ได้พิมพ์แล้วโฟลเดอร์ `chat-…` ค้าง (`session:delete` เรียก `discardUnusedChatFolder` กับแท็บที่ปิด)
+- `npm test` 145/145 · `check:sara` ผ่าน · bump 0.9.21 → 0.9.22 · commit `e071531` tag `v0.9.22` push แล้ว
+- CI Release success (run 49279965498): `NTAPI-Setup-0.9.22.exe` (230,134,772 ไบต์) + `latest.yml` + blockmap อยู่บน `Cheumklang/NTAPI-releases` เหลือรุ่นเดียว · `latest.yml` ชี้ 0.9.22
+- provenance record-release seq 603 + anchor; sha256 ของไฟล์ที่โหลดมาทับ: `a26835f6…20447548`

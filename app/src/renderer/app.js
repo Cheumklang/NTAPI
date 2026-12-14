@@ -763,6 +763,48 @@ const STRINGS = {
     deny: 'Deny',
     approvalTitle: 'Allow this command?',
     errorPickModel: 'Choose another model',
+    profileSection: 'Your profile',
+    profilePictureHead: 'Profile picture',
+    profilePicturePick: 'Choose a picture',
+    profilePictureRemove: 'Remove',
+    profilePictureHint: 'Shown next to your messages. It stays on this computer and is not sent to any model.',
+    profilePictureFailed: 'That picture could not be opened.',
+    profileNameHead: 'What should we call you?',
+    profileGreetLabel: 'Greet me by name',
+    profileToneHead: 'How should answers sound?',
+    toneDefault: 'Default',
+    toneCasual: 'Casual',
+    tonePolite: 'Polite',
+    toneConcise: 'Short and direct',
+    toneDetailed: 'Detailed, step by step',
+    profileUseHead: 'What do you use the app for?',
+    useAny: 'A bit of everything',
+    useCode: 'Writing software',
+    useDocs: 'Documents and writing',
+    useStudy: 'Studying',
+    useBusiness: 'Business or online shop',
+    useContent: 'Creating content',
+    profileStartersLabel: 'Show example questions in a new chat',
+    profileSentHint: 'Your name and these choices are sent to the model provider along with your messages.',
+    greetName: 'Hello, {name}',
+    askAny1: 'What can you help me with?',
+    askAny2: 'Help me plan my day',
+    askAny3: 'Summarise a file for me',
+    askCode1: 'Explain the code in this folder',
+    askCode2: 'Find and fix a bug',
+    askCode3: 'Build me a simple web page',
+    askDocs1: 'Draft a polite email',
+    askDocs2: 'Summarise this document',
+    askDocs3: 'Check my writing for mistakes',
+    askStudy1: 'Explain a topic simply',
+    askStudy2: 'Quiz me on what I just read',
+    askStudy3: 'Make me a study plan',
+    askBusiness1: 'Write a product description',
+    askBusiness2: 'Draft a reply to a customer',
+    askBusiness3: 'Help me work out a price',
+    askContent1: 'Give me ten video ideas',
+    askContent2: 'Write a short clip script',
+    askContent3: 'Write a caption for my post',
     recommendedBadge: 'Recommended',
     recommendedTip: 'Tested to work with the app on a free account',
     outsideTitle: 'Let this chat use another folder?',
@@ -1566,6 +1608,48 @@ const STRINGS = {
     deny: 'ปฏิเสธ',
     approvalTitle: 'อนุญาตให้รันคำสั่งนี้ไหม?',
     errorPickModel: 'เลือกโมเดลอื่น',
+    profileSection: 'โปรไฟล์ของคุณ',
+    profilePictureHead: 'รูปโปรไฟล์',
+    profilePicturePick: 'เลือกรูป',
+    profilePictureRemove: 'ลบรูป',
+    profilePictureHint: 'ขึ้นข้างข้อความของคุณ เก็บไว้ในเครื่องนี้ ไม่ส่งให้โมเดล',
+    profilePictureFailed: 'เปิดรูปนี้ไม่ได้',
+    profileNameHead: 'อยากให้เรียกคุณว่าอะไร',
+    profileGreetLabel: 'ทักทายโดยเรียกชื่อ',
+    profileToneHead: 'น้ำเสียงการตอบ',
+    toneDefault: 'ค่าเริ่มต้น',
+    toneCasual: 'กันเอง',
+    tonePolite: 'สุภาพ',
+    toneConcise: 'กระชับ ตรงประเด็น',
+    toneDetailed: 'ละเอียด สอนทีละขั้น',
+    profileUseHead: 'ใช้โปรแกรมทำอะไร',
+    useAny: 'หลายอย่าง',
+    useCode: 'เขียนโปรแกรม',
+    useDocs: 'เอกสารและงานเขียน',
+    useStudy: 'เรียน',
+    useBusiness: 'ธุรกิจ / ร้านออนไลน์',
+    useContent: 'ทำคอนเทนต์',
+    profileStartersLabel: 'แสดงตัวอย่างคำถามในแชทใหม่',
+    profileSentHint: 'ชื่อและตัวเลือกเหล่านี้จะถูกส่งไปให้ผู้ให้บริการโมเดลพร้อมข้อความของคุณ',
+    greetName: 'สวัสดีคุณ{name}',
+    askAny1: 'ช่วยอะไรฉันได้บ้าง',
+    askAny2: 'ช่วยวางแผนวันนี้',
+    askAny3: 'สรุปไฟล์ให้หน่อย',
+    askCode1: 'อธิบายโค้ดในโฟลเดอร์นี้',
+    askCode2: 'หาบั๊กแล้วแก้ให้หน่อย',
+    askCode3: 'สร้างหน้าเว็บง่าย ๆ ให้หน่อย',
+    askDocs1: 'ร่างอีเมลสุภาพให้หน่อย',
+    askDocs2: 'สรุปเอกสารนี้',
+    askDocs3: 'ตรวจคำผิดในงานเขียนของฉัน',
+    askStudy1: 'อธิบายเรื่องยากให้เข้าใจง่าย',
+    askStudy2: 'ออกคำถามทบทวนจากที่เพิ่งอ่าน',
+    askStudy3: 'ช่วยจัดตารางอ่านหนังสือ',
+    askBusiness1: 'เขียนคำอธิบายสินค้า',
+    askBusiness2: 'ร่างข้อความตอบลูกค้า',
+    askBusiness3: 'ช่วยคิดราคาขาย',
+    askContent1: 'ขอไอเดียคลิป 10 เรื่อง',
+    askContent2: 'เขียนบทคลิปสั้น',
+    askContent3: 'เขียนแคปชันโพสต์',
     recommendedBadge: 'แนะนำ',
     recommendedTip: 'ทดสอบแล้วว่าใช้กับโปรแกรมได้บนบัญชีฟรี',
     outsideTitle: 'ให้แชทนี้เข้าโฟลเดอร์อื่นไหม?',
@@ -1737,6 +1821,8 @@ function applyLanguage() {
   for (const node of document.querySelectorAll('[data-i18n-ph]')) {
     node.placeholder = t(node.getAttribute('data-i18n-ph'));
   }
+  // Built in JS (greeting, example questions, your name), so repainted here.
+  paintProfile();
   const btn = el('langBtn');
   if (btn) {
     btn.textContent = lang === 'en' ? 'EN' : 'TH';
@@ -2958,6 +3044,114 @@ function clockLabel(ts) {
   return d.toLocaleString(lang === 'th' ? 'th-TH' : undefined, opts);
 }
 
+/* ------------------------------ your profile ------------------------------ */
+
+let userProfile = { name: '', greet: true, tone: '', use: '', starters: true, picture: '' };
+
+/** Example questions per use, as translation keys. */
+const STARTERS = {
+  '': ['askAny1', 'askAny2', 'askAny3'],
+  code: ['askCode1', 'askCode2', 'askCode3'],
+  docs: ['askDocs1', 'askDocs2', 'askDocs3'],
+  study: ['askStudy1', 'askStudy2', 'askStudy3'],
+  business: ['askBusiness1', 'askBusiness2', 'askBusiness3'],
+  content: ['askContent1', 'askContent2', 'askContent3'],
+};
+
+/** The picture and name above your own message; the time after them is kept. */
+function paintUserName(role) {
+  for (const node of role.querySelectorAll('.msg-avatar, .msg-who')) node.remove();
+  const who = document.createElement('span');
+  who.className = 'msg-who';
+  who.textContent = userProfile.name || t('you');
+  role.prepend(who);
+  if (userProfile.picture) {
+    const img = document.createElement('img');
+    img.className = 'msg-avatar';
+    img.alt = '';
+    img.src = userProfile.picture;
+    role.prepend(img);
+  }
+}
+
+function paintProfile() {
+  for (const role of document.querySelectorAll('.msg.user .role')) paintUserName(role);
+
+  const greeting = el('emptyGreeting');
+  greeting.hidden = !(userProfile.greet && userProfile.name);
+  greeting.textContent = greeting.hidden ? '' : t('greetName', { name: userProfile.name });
+
+  const starters = el('emptyStarters');
+  starters.hidden = !userProfile.starters;
+  starters.replaceChildren(
+    ...(STARTERS[userProfile.use] || STARTERS['']).map((key) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ghost small';
+      button.textContent = t(key);
+      // Fills the box only: the person reads it and presses send.
+      button.addEventListener('click', () => {
+        input.value = t(key);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+      });
+      return button;
+    })
+  );
+
+  el('profileName').value = userProfile.name;
+  el('profileGreet').checked = userProfile.greet;
+  el('profileTone').value = userProfile.tone;
+  el('profileUse').value = userProfile.use;
+  el('profileStarters').checked = userProfile.starters;
+  const preview = el('profilePicturePreview');
+  preview.hidden = !userProfile.picture;
+  if (userProfile.picture) preview.src = userProfile.picture;
+  el('profilePictureRemove').hidden = !userProfile.picture;
+}
+
+async function saveProfile(patch) {
+  userProfile = await api.profileSet(patch);
+  paintProfile();
+}
+
+/** Centre-crop to a small square PNG, so any photo stays a few kilobytes. */
+async function squarePicture(file) {
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  canvas
+    .getContext('2d')
+    .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 128, 128);
+  bitmap.close();
+  return canvas.toDataURL('image/png');
+}
+
+async function initProfile() {
+  el('profileName').addEventListener('change', (e) => saveProfile({ name: e.target.value }));
+  for (const [id, key] of [['profileGreet', 'greet'], ['profileStarters', 'starters']]) {
+    el(id).addEventListener('change', (e) => saveProfile({ [key]: e.target.checked }));
+  }
+  for (const [id, key] of [['profileTone', 'tone'], ['profileUse', 'use']]) {
+    el(id).addEventListener('change', (e) => saveProfile({ [key]: e.target.value }));
+  }
+  el('profilePicturePick').addEventListener('click', () => el('profilePictureFile').click());
+  el('profilePictureRemove').addEventListener('click', () => saveProfile({ picture: '' }));
+  el('profilePictureFile').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      await saveProfile({ picture: await squarePicture(file) });
+    } catch {
+      showNotice(t('profilePictureFailed'));
+    }
+  });
+  userProfile = await api.profileGet();
+  paintProfile();
+}
+
 function addMessage(kind, ts, model = null) {
   emptyState.hidden = true;
   const wrap = document.createElement('div');
@@ -2967,8 +3161,8 @@ function addMessage(kind, ts, model = null) {
 
   const role = document.createElement('div');
   role.className = 'role';
-  role.textContent =
-    kind === 'user' ? t('you') : kind === 'system' ? t('system') : messageAuthorFor(model);
+  if (kind === 'user') paintUserName(role);
+  else role.textContent = kind === 'system' ? t('system') : messageAuthorFor(model);
   // When the message went out, or the answer came in. A replayed message keeps
   // the time it was stored with; a live one is stamped as it is drawn, which is
   // the moment it appeared on screen.
@@ -10399,6 +10593,7 @@ async function boot() {
   theme = info.theme === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = theme;
   paintThemeButton();
+  await initProfile();
   applyChatBackground(info.chatBackground);
   if (typeof refreshBrowserStatus === 'function') refreshBrowserStatus();
   applyLanguage();

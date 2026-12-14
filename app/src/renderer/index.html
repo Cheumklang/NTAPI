@@ -787,6 +787,7 @@
           -->
           <section id="transcript" class="transcript">
           <div id="emptyState" class="empty">
+            <p id="emptyGreeting" class="empty-greeting" hidden></p>
             <h1 data-i18n="emptyTitle">What are we building?</h1>
             <p data-i18n="emptySub">Pick a folder on the left, then describe a task. NTAPI runs the agent here — no terminal.</p>
             <div class="empty-actions">
@@ -794,6 +795,7 @@
               <button id="emptyNewChat" class="ghost small" data-i18n="emptyNewChat">New chat</button>
               <button id="emptySettings" class="ghost small" data-i18n="emptySettings">Settings</button>
             </div>
+            <div id="emptyStarters" class="empty-starters" hidden></div>
             <p class="empty-note" data-i18n="emptyWhere">Generated files and downloads go in the folder you pick.</p>
           </div>
         </section>
@@ -1136,6 +1138,15 @@
 
         <div class="settings-body">
           <nav class="settings-nav" role="tablist" data-i18n-aria="ariaSections" aria-label="Settings sections" aria-orientation="vertical">
+            <button type="button" class="settings-nav-item" data-section="profile" role="tab" id="settingsTabProfile" aria-controls="settingsPanelProfile">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.7" />
+                  <path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+              </span>
+              <span class="settings-nav-label" data-i18n="profileSection">Your profile</span>
+            </button>
             <button type="button" class="settings-nav-item" data-section="workspace" role="tab" id="settingsTabWorkspace" aria-controls="settingsPanelWorkspace">
               <span class="settings-nav-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -1197,6 +1208,56 @@
 
           <div class="settings-panels">
             <!-- Workspace & Output Folders -->
+            <section class="settings-panel" data-section="profile" id="settingsPanelProfile" role="tabpanel" aria-labelledby="settingsTabProfile">
+              <div class="settings-group">
+                <div class="settings-head" data-i18n="profilePictureHead">Profile picture</div>
+                <div class="profile-picture-row">
+                  <img id="profilePicturePreview" class="profile-picture" alt="" hidden />
+                  <input id="profilePictureFile" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                  <button id="profilePicturePick" type="button" class="ghost small" data-i18n="profilePicturePick">Choose a picture</button>
+                  <button id="profilePictureRemove" type="button" class="ghost small" data-i18n="profilePictureRemove" hidden>Remove</button>
+                </div>
+                <p class="settings-hint" data-i18n="profilePictureHint">Shown next to your messages. It stays on this computer and is not sent to any model.</p>
+              </div>
+
+              <div class="settings-group">
+                <label class="settings-head" for="profileName" data-i18n="profileNameHead">What should we call you?</label>
+                <input id="profileName" class="profile-field" type="text" maxlength="40" autocomplete="off" />
+                <label class="slide-switch">
+                  <input id="profileGreet" type="checkbox" />
+                  <span data-i18n="profileGreetLabel">Greet me by name</span>
+                </label>
+              </div>
+
+              <div class="settings-group">
+                <label class="settings-head" for="profileTone" data-i18n="profileToneHead">How should answers sound?</label>
+                <select id="profileTone" class="profile-field">
+                  <option value="" data-i18n="toneDefault">Default</option>
+                  <option value="casual" data-i18n="toneCasual">Casual</option>
+                  <option value="polite" data-i18n="tonePolite">Polite</option>
+                  <option value="concise" data-i18n="toneConcise">Short and direct</option>
+                  <option value="detailed" data-i18n="toneDetailed">Detailed, step by step</option>
+                </select>
+              </div>
+
+              <div class="settings-group">
+                <label class="settings-head" for="profileUse" data-i18n="profileUseHead">What do you use the app for?</label>
+                <select id="profileUse" class="profile-field">
+                  <option value="" data-i18n="useAny">A bit of everything</option>
+                  <option value="code" data-i18n="useCode">Writing software</option>
+                  <option value="docs" data-i18n="useDocs">Documents and writing</option>
+                  <option value="study" data-i18n="useStudy">Studying</option>
+                  <option value="business" data-i18n="useBusiness">Business or online shop</option>
+                  <option value="content" data-i18n="useContent">Creating content</option>
+                </select>
+                <label class="slide-switch">
+                  <input id="profileStarters" type="checkbox" />
+                  <span data-i18n="profileStartersLabel">Show example questions in a new chat</span>
+                </label>
+                <p class="settings-hint" data-i18n="profileSentHint">Your name and these choices are sent to the model provider along with your messages.</p>
+              </div>
+            </section>
+
             <section class="settings-panel" data-section="workspace" id="settingsPanelWorkspace" role="tabpanel" aria-labelledby="settingsTabWorkspace">
               <div class="settings-group">
                 <div class="settings-head" data-i18n="folderSettings">Folder Settings</div>

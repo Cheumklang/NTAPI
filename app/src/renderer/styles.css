@@ -8802,3 +8802,17 @@ html[data-theme='light'] {
 @media (prefers-reduced-motion: reduce) {
   .session-item, .settings-nav-item { transition: none; }
 }
+
+/* Your profile: the picture beside your messages, the greeting and its settings. */
+.msg.user .role { align-items: center; gap: 6px; }
+.msg.user .role .msg-time { margin-left: 0; }
+.msg-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+.profile-picture-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.profile-picture { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.profile-field {
+  width: 100%; margin: 6px 0; padding: 8px 10px; font: inherit; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+}
+.empty-greeting { font-size: 1.15rem; color: var(--text); margin: 0 0 4px; }
+.empty-starters { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.empty-starters[hidden] { display: none; }

@@ -189,6 +189,7 @@ const applySessionMark = (marks, sessionPath, patch) => applyMark(marks, session
 const sortSessionsByMark = (marks, sessions) => sortByMark(marks, sessions);
 
 const { friendlyProviderError, isDeadEndReply } = require('./provider-errors');
+const userProfile = require('./user-profile');
 const chatFolder = require('./chat-folder');
 const { createChatGuard } = require('./chat-guard');
 const { isUpgradeRequired: isUpgradeRequiredText, resolveClientVersionFloor, shouldAttemptUpgradeRetry } = require('./client-version');
@@ -763,6 +764,7 @@ function ensureWorkspaceFolders(cwd) {
  * what the app remembers, instead of hunting through %APPDATA%.
  */
 const prefsPath = () => path.join(DATA_ROOT, 'prefs.json');
+const profilePath = () => path.join(DATA_ROOT, 'profile.json');
 
 /**
  * Which language the window opens in on a machine that has never chosen one.
@@ -3941,6 +3943,7 @@ async function attachTab(tabId, manager, cwd) {
     // chat on the model list it already knows instead of asking six providers
     // again before the window can draw.
     catalogCachePath: path.join(DATA_ROOT, 'catalogs.json'),
+    userProfile: () => userProfile.readProfile(profilePath()),
     extraSkillPaths: (() => {
       // Every existing root, plus the folder that holds each skill the palette
       // found. The SDK only looks one level into a root, so a skill that lives in
@@ -4901,6 +4904,9 @@ ipcMain.handle('app:boot', async () => {
     prefs,
   };
 });
+
+ipcMain.handle('profile:get', async () => userProfile.readProfile(profilePath()));
+ipcMain.handle('profile:set', async (_e, patch = {}) => userProfile.writeProfile(profilePath(), patch));
 
 ipcMain.handle('prefs:set', async (_e, patch = {}) => {
   const allowed = {};

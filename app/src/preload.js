@@ -50,6 +50,8 @@ contextBridge.exposeInMainWorld('freepi', {
     }
   },
   getSettings: (cwd) => ipcRenderer.invoke('settings:get', { cwd }),
+  profileGet: () => ipcRenderer.invoke('profile:get'),
+  profileSet: (patch) => ipcRenderer.invoke('profile:set', patch),
   // MCP config: the app's own <data>/mcp.json, edited from Settings.
   mcpGet: () => ipcRenderer.invoke('mcp:get'),
   mcpSet: (payload) => ipcRenderer.invoke('mcp:set', payload),

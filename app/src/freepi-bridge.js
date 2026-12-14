@@ -112,6 +112,7 @@ const {
 } = require('./openai');
 const { withModelCapabilities } = require('./model-vision');
 const modelUsable = require('./model-usable');
+const { profilePrompt } = require('./user-profile');
 const { providerIdleTimeoutMs } = require('./provider-timeout');
 const { tagPlans } = require('./model-filter');
 const { pruneImages } = require('./image-history');
@@ -917,6 +918,7 @@ async function createFreePiSession(options) {
     extraSkillPaths = [],
     /** `(toolCall, userTexts) => Promise<reason|null>`: set for a chat with its own folder. */
     chatGuard = null,
+    userProfile = null,
     /** Folder (relative to cwd, or absolute) where generate_image saves files. */    imagesDir = 'images',
     /** Folder for downloaded files. Empty means no policy is injected. */
     downloadsDir = 'downloads',
@@ -1855,6 +1857,18 @@ async function createFreePiSession(options) {
       pi.on('tool_result', (event) => {
         const content = sanitizeToolResult(event.content);
         return content ? { content } : undefined;
+      });
+    },
+  };
+
+  const userProfileExtension = {
+    name: 'freepi-user-profile',
+    factory(pi) {
+      // Read each turn, so a change in Settings applies to the next message.
+      pi.on('before_agent_start', (event) => {
+        if (!userProfile || typeof event?.systemPrompt !== 'string') return;
+        const about = profilePrompt(userProfile());
+        if (about) return { systemPrompt: event.systemPrompt + about };
       });
     },
   };
@@ -2970,6 +2984,7 @@ const providerApiExtension = providerApiAccess.length
           // Before the approval gate: nobody should be asked about a refused call.
           chatGuardExtension,
           modelHealthExtension,
+          userProfileExtension,
           realityPolicyExtension,
           ...(browserBridge ? [browserExtension] : []),
           ...(systemBridge ? [systemExtension] : []),
