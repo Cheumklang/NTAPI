@@ -8816,3 +8816,19 @@ html[data-theme='light'] {
 .empty-greeting { font-size: 1.15rem; color: var(--text); margin: 0 0 4px; }
 .empty-starters { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
 .empty-starters[hidden] { display: none; }
+
+/* Cropping the profile picture: the circle is what will be kept. */
+.crop-dialog {
+  width: 320px; padding: 16px 20px; color: var(--text); background: var(--bg-2);
+  border: 1px solid var(--border); border-radius: 14px; margin: auto;
+}
+.crop-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+.crop-dialog h3 { margin: 0 0 12px; font-size: 15px; }
+.crop-frame { position: relative; width: 280px; height: 280px; overflow: hidden; border-radius: 8px; }
+.crop-frame canvas { display: block; width: 280px; height: 280px; cursor: grab; touch-action: none; }
+.crop-frame canvas:active { cursor: grabbing; }
+.crop-frame::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  border: 2px solid #fff; box-shadow: 0 0 0 200px rgba(0, 0, 0, .55);
+}
+.crop-dialog input[type='range'] { width: 100%; margin: 12px 0 0; }

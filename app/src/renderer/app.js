@@ -769,6 +769,10 @@ const STRINGS = {
     profilePictureRemove: 'Remove',
     profilePictureHint: 'Shown next to your messages. It stays on this computer and is not sent to any model.',
     profilePictureFailed: 'That picture could not be opened.',
+    cropTitle: 'Position your picture',
+    cropZoomLabel: 'Zoom',
+    cropHint: 'Drag to move. Use the slider or the mouse wheel to zoom.',
+    cropOk: 'Use picture',
     profileNameHead: 'What should we call you?',
     profileGreetLabel: 'Greet me by name',
     profileToneHead: 'How should answers sound?',
@@ -1614,6 +1618,10 @@ const STRINGS = {
     profilePictureRemove: 'ลบรูป',
     profilePictureHint: 'ขึ้นข้างข้อความของคุณ เก็บไว้ในเครื่องนี้ ไม่ส่งให้โมเดล',
     profilePictureFailed: 'เปิดรูปนี้ไม่ได้',
+    cropTitle: 'จัดตำแหน่งรูป',
+    cropZoomLabel: 'ซูม',
+    cropHint: 'ลากเพื่อเลื่อน ใช้แถบหรือลูกกลิ้งเมาส์เพื่อซูม',
+    cropOk: 'ใช้รูปนี้',
     profileNameHead: 'อยากให้เรียกคุณว่าอะไร',
     profileGreetLabel: 'ทักทายโดยเรียกชื่อ',
     profileToneHead: 'น้ำเสียงการตอบ',
@@ -3115,17 +3123,85 @@ async function saveProfile(patch) {
   paintProfile();
 }
 
-/** Centre-crop to a small square PNG, so any photo stays a few kilobytes. */
-async function squarePicture(file) {
+/**
+ * Let the person choose the part of a photo to keep: drag to move, zoom with the
+ * slider or wheel. Resolves to a small square PNG, or null when cancelled.
+ */
+async function cropPicture(file) {
   const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  canvas
-    .getContext('2d')
-    .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 128, 128);
-  bitmap.close();
-  return canvas.toDataURL('image/png');
+  const dialog = el('cropDialog');
+  const canvas = el('cropCanvas');
+  const zoom = el('cropZoom');
+  let x = bitmap.width / 2;
+  let y = bitmap.height / 2;
+  // The square of the photo that the circle shows, in the photo's own pixels.
+  const side = () => Math.min(bitmap.width, bitmap.height) / Number(zoom.value);
+  const paint = (target) => {
+    const s = side();
+    x = Math.min(Math.max(x, s / 2), bitmap.width - s / 2);
+    y = Math.min(Math.max(y, s / 2), bitmap.height - s / 2);
+    const ctx = target.getContext('2d');
+    ctx.clearRect(0, 0, target.width, target.height);
+    ctx.drawImage(bitmap, x - s / 2, y - s / 2, s, s, 0, 0, target.width, target.height);
+  };
+  const move = (dx, dy) => {
+    const scale = side() / canvas.clientWidth;
+    x -= dx * scale;
+    y -= dy * scale;
+    paint(canvas);
+  };
+
+  let last = null;
+  canvas.onpointerdown = (e) => {
+    last = [e.clientX, e.clientY];
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove = (e) => {
+    if (!last) return;
+    move(e.clientX - last[0], e.clientY - last[1]);
+    last = [e.clientX, e.clientY];
+  };
+  canvas.onpointerup = canvas.onpointercancel = () => {
+    last = null;
+  };
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    zoom.value = String(Number(zoom.value) * Math.exp(-e.deltaY * 0.0015));
+    paint(canvas);
+  };
+  canvas.onkeydown = (e) => {
+    const step = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    move(...step);
+  };
+  zoom.oninput = () => paint(canvas);
+  // Escape closes this dialog only, not Settings underneath.
+  dialog.onkeydown = (e) => e.stopPropagation();
+  el('cropOk').onclick = () => dialog.close('ok');
+  el('cropCancel').onclick = () => dialog.close('');
+
+  zoom.value = '1';
+  dialog.returnValue = '';
+  dialog.showModal();
+  paint(canvas);
+  return new Promise((resolve) => {
+    dialog.addEventListener(
+      'close',
+      () => {
+        let out = null;
+        if (dialog.returnValue === 'ok') {
+          const small = document.createElement('canvas');
+          small.width = small.height = 128;
+          paint(small);
+          out = small.toDataURL('image/png');
+        }
+        bitmap.close();
+        resolve(out);
+      },
+      { once: true }
+    );
+  });
 }
 
 async function initProfile() {
@@ -3143,7 +3219,8 @@ async function initProfile() {
     e.target.value = '';
     if (!file) return;
     try {
-      await saveProfile({ picture: await squarePicture(file) });
+      const picture = await cropPicture(file);
+      if (picture) await saveProfile({ picture });
     } catch {
       showNotice(t('profilePictureFailed'));
     }

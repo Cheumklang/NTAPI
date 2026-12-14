@@ -1989,6 +1989,21 @@
           <button id="settingsClose" class="primary-btn" data-i18n="close">Close</button>
         </div>
       </div>
+
+      <!-- Choose which part of a picture to keep. A native dialog: it sits above
+           Settings, holds focus and closes on Escape by itself. -->
+      <dialog id="cropDialog" class="crop-dialog" aria-labelledby="cropTitle">
+        <h3 id="cropTitle" data-i18n="cropTitle">Position your picture</h3>
+        <div class="crop-frame">
+          <canvas id="cropCanvas" width="280" height="280" tabindex="0"></canvas>
+        </div>
+        <input id="cropZoom" type="range" min="1" max="4" step="0.01" data-i18n-aria="cropZoomLabel" aria-label="Zoom" />
+        <p class="settings-hint" data-i18n="cropHint">Drag to move. Use the slider or the mouse wheel to zoom.</p>
+        <div class="dialog-actions">
+          <button id="cropCancel" type="button" class="ghost" data-i18n="cancel">Cancel</button>
+          <button id="cropOk" type="button" class="primary-btn" data-i18n="cropOk">Use picture</button>
+        </div>
+      </dialog>
     </div>
 
     <!--

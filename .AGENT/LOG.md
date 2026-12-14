@@ -5237,3 +5237,8 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - `npm test` 145/145 · `check:sara` ผ่าน · bump 0.9.21 → 0.9.22 · commit `e071531` tag `v0.9.22` push แล้ว
 - CI Release success (run 49279965498): `NTAPI-Setup-0.9.22.exe` (230,134,772 ไบต์) + `latest.yml` + blockmap อยู่บน `Cheumklang/NTAPI-releases` เหลือรุ่นเดียว · `latest.yml` ชี้ 0.9.22
 - provenance record-release seq 603 + anchor; sha256 ของไฟล์ที่โหลดมาทับ: `a26835f6…20447548`
+- เพิ่มหน้าต่างครอปรูปโปรไฟล์ (ลาก/ซูม)
+
+## 2026-12-14 — ปล่อย v0.9.23
+- ครอปรูปโปรไฟล์ (ลาก/ซูม/ลูกกลิ้ง/คีย์ลูกศร) แทนการตัดกลางรูปอัตโนมัติ · มาพร้อมหน้า "โปรไฟล์ของคุณ" (ชื่อ/น้ำเสียง/รูป เก็บในเครื่อง)
+- `npm test` 146/146 · `check:sara` ผ่าน · bump 0.9.22 → 0.9.23
