@@ -3,9 +3,9 @@
  * provider's model and returns at once, so the main agent keeps working;
  * `helper_result` waits for the report.
  *
- * The person can also start one with `/helper` (`startDirect`): the app starts it,
- * no model decides. It outlives the question it was started in and its report is
- * put into the chat when it ends.
+ * The person can set a helper in the app's picker (`chosen`). Each question then
+ * carries a hidden note that makes the chat's model its manager, so one message
+ * is enough to give the work to both.
  *
  * The helper is a second SDK session held in memory. It can read and change
  * files, and every change goes through the same gates as the main agent's
@@ -19,8 +19,6 @@ const HELPER_MAX_RUNNING = 2;
 const HELPER_MAX_PER_QUESTION = 4;
 const HELPER_TIMEOUT_MS = 10 * 60 * 1000;
 const HELPER_REPORT_CHARS = 20000;
-const HELPER_REPORT_TYPE = 'ntapi.helper-report';
-const HELPER_REQUEST_TYPE = 'ntapi.helper-request';
 
 const textOf = (content) =>
   typeof content === 'string'
@@ -29,6 +27,21 @@ const textOf = (content) =>
         .filter((part) => part.type === 'text')
         .map((part) => part.text)
         .join('\n');
+
+/** Hidden from the chat, and not a user message: the permission gate counts only what the person typed. */
+function chosenNote(provider, model) {
+  return {
+    customType: 'ntapi.helper-chosen',
+    content:
+      '[The user set a helper in the app. This is not a message from the user.]\n' +
+      `Helper: provider "${provider}", model "${model}". For the request above: if it is work (more than a greeting ` +
+      'or a quick question), you are the manager. Split it, give the helper its part with helper_start (exactly that ' +
+      'provider and model, with a complete task written by you), do your own part meanwhile without touching its ' +
+      'files, then call helper_result and report both. If there is nothing to split, give the helper the whole job ' +
+      'and check its result. A greeting or a quick question you just answer, without the helper.',
+    display: false,
+  };
+}
 
 /**
  * @param {object} deps
@@ -47,12 +60,11 @@ function createHelpers({
   providers,
   gates = [],
   trackFile = null,
+  chosen = () => null,
   onState = () => {},
   timeoutMs = HELPER_TIMEOUT_MS,
 }) {
   const helpers = new Map();
-  /** Started by the person, not by the model: a new question does not stop them. */
-  const direct = new Map();
   let started = 0;
   let serial = 0;
 
@@ -60,66 +72,8 @@ function createHelpers({
     helper.stopped = true;
     helper.session?.abort().catch(() => {});
   };
-  const abortTurn = () => {
-    for (const helper of helpers.values()) if (helper.running) abortOne(helper);
-  };
-  /** Stop and dispose reach every helper of this chat. */
   const abortAll = () => {
-    abortTurn();
-    for (const helper of direct.values()) abortOne(helper);
-  };
-
-  /** The model to run, or an error that says what can be picked instead. */
-  async function pick(provider, modelId) {
-    const open = providers();
-    if (!open.includes(provider)) {
-      throw new Error(`No helper on "${provider}". Providers the user allows: ${open.join(', ') || 'none'}.`);
-    }
-    const served = (await modelRuntime().getAvailable()).filter((m) => m.provider === provider);
-    const model = served.find((m) => m.id === modelId);
-    if (!model) {
-      const ids = served.map((m) => m.id).slice(0, 40).join(', ');
-      throw new Error(`Pick one of ${provider}'s models: ${ids || 'none available'}.`);
-    }
-    return model;
-  }
-
-  /** Runs to the end and never rejects: a failure is a report too. */
-  function finish(helper, model, task) {
-    return run(helper, model, task)
-      .then(
-        (report) => ({ ok: true, report }),
-        (err) => ({ ok: false, report: err instanceof Error ? err.message : String(err) })
-      )
-      .then((result) => {
-        helper.running = false;
-        onState({ callId: helper.callId, state: result.ok ? 'done' : 'failed', step: '' });
-        return result;
-      });
-  }
-
-  async function startDirect({ provider, model: modelId, task, manager = '' } = {}) {
-    const text = String(task || '').trim();
-    if (!text) throw new Error('The task is empty.');
-    const model = await pick(String(provider || ''), modelId);
-    if (direct.size >= HELPER_MAX_RUNNING) throw new Error('Too many helpers are running. Wait for one to finish.');
-    serial += 1;
-    const id = `h${serial}`;
-    const helper = { id, callId: `direct-${id}`, running: true, files: new Set(), pending: new Map(), manager };
-    direct.set(id, helper);
-    const label = `${model.provider}/${model.id}`;
-    onState({ callId: helper.callId, id, label, state: 'running', step: '' });
-    const done = finish(helper, model, text).then((result) => {
-      direct.delete(id);
-      return { ...result, id, label, task: text, files: [...helper.files], stopped: Boolean(helper.stopped) };
-    });
-    return { id, callId: helper.callId, label, done };
-  }
-
-  const stopDirect = (id) => {
-    const helper = direct.get(String(id || ''));
-    if (helper) abortOne(helper);
-    return Boolean(helper);
+    for (const helper of helpers.values()) if (helper.running) abortOne(helper);
   };
 
   function watch(helper) {
@@ -178,9 +132,7 @@ function createHelpers({
       await session.bindExtensions({ mode: 'print' });
       if (helper.stopped) throw new Error('the helper was stopped');
       await session.prompt(
-        'You are a helper for another agent working in this same folder' +
-          (helper.manager ? `: your manager is the chat's model, ${helper.manager}, and your report goes to it` : '') +
-          '. Do only the task below, then reply ' +
+        'You are a helper for another agent working in this same folder. Do only the task below, then reply ' +
           'with a short report: what you did, which files you changed, and anything you could not do.\n\n' +
           task
       );
@@ -197,10 +149,16 @@ function createHelpers({
   const extension = {
     name: 'ntapi-helper',
     factory(pi) {
-      pi.on('before_agent_start', () => {
-        abortTurn();
+      pi.on('before_agent_start', async () => {
+        abortAll();
         helpers.clear();
         started = 0;
+        const pick = chosen();
+        if (!pick || !providers().includes(pick.provider)) return undefined;
+        const served = await modelRuntime().getAvailable();
+        // A model that has left the list is skipped, not sent to fail.
+        if (!served.some((m) => m.provider === pick.provider && m.id === pick.id)) return undefined;
+        return { message: chosenNote(pick.provider, pick.id) };
       });
       // A turn that would end with a report still unread gets one reminder.
       pi.on('message_end', (event) => {
@@ -239,7 +197,16 @@ function createHelpers({
         },
         async execute(callId, params) {
           const provider = String(params?.provider || '');
-          const model = await pick(provider, params?.model);
+          const open = providers();
+          if (!open.includes(provider)) {
+            throw new Error(`No helper on "${provider}". Providers the user allows: ${open.join(', ') || 'none'}.`);
+          }
+          const served = (await modelRuntime().getAvailable()).filter((m) => m.provider === provider);
+          const model = served.find((m) => m.id === params?.model);
+          if (!model) {
+            const ids = served.map((m) => m.id).slice(0, 40).join(', ');
+            throw new Error(`Pick one of ${provider}'s models: ${ids || 'none available'}.`);
+          }
           if ([...helpers.values()].filter((h) => h.running).length >= HELPER_MAX_RUNNING) {
             throw new Error('Too many helpers are running. Read one with helper_result first.');
           }
@@ -249,7 +216,16 @@ function createHelpers({
           const helper = { id: `h${serial}`, callId, running: true, files: new Set(), pending: new Map() };
           helpers.set(helper.id, helper);
           onState({ callId, state: 'running', step: '' });
-          helper.done = finish(helper, model, String(params?.task || ''));
+          helper.done = run(helper, model, String(params?.task || ''))
+            .then(
+              (report) => ({ ok: true, report }),
+              (err) => ({ ok: false, report: err instanceof Error ? err.message : String(err) })
+            )
+            .then((result) => {
+              helper.running = false;
+              onState({ callId, state: result.ok ? 'done' : 'failed', step: '' });
+              return result;
+            });
           return {
             content: [
               { type: 'text', text: `Helper ${helper.id} started on ${provider}/${model.id}. Do your own part now, then call helper_result with id ${helper.id}.` },
@@ -289,53 +265,7 @@ function createHelpers({
     },
   };
 
-  return { extension, abortAll, startDirect, stopDirect, providers, pick };
+  return { extension, abortAll, providers };
 }
 
-/**
- * `/helper` with no task: the chat's model is the manager and writes the task
- * itself, so the person only has to say who helps.
- */
-function requestMessage(provider, model, language) {
-  return {
-    customType: HELPER_REQUEST_TYPE,
-    content:
-      '[The user picked a helper with /helper. This is not a message from the user.]\n' +
-      `You are the manager of a helper: provider "${provider}", model "${model}". The user asks you to use it. ` +
-      'Decide from this conversation what it should do, call helper_start with exactly that provider and model and ' +
-      'a complete task written by you, then call helper_result and tell the user the outcome. ' +
-      'If the conversation holds no work yet, ask the user what the helper should do and use this helper when they answer. ' +
-      `Talk to the user in the language they have been using, or ${language === 'th' ? 'Thai' : 'English'} if they have not written yet.`,
-    display: true,
-    details: { label: `${provider}/${model}`, picked: true },
-  };
-}
-
-/**
- * What goes into the chat when a helper the person started has ended. A custom
- * message, never a user one: the permission gate counts only what the person typed.
- */
-function reportMessage({ id, label, task, report, ok, files }) {
-  const text = String(report || '').slice(0, HELPER_REPORT_CHARS);
-  const changed = files?.length ? `\n\nFiles it changed: ${files.join(', ')}` : '';
-  return {
-    customType: HELPER_REPORT_TYPE,
-    content:
-      '[Report of a helper the user started with /helper. This is not a message from the user.]\n' +
-      `Helper ${id} on ${label}${ok ? '' : ' did not finish'}. Its task:\n${task}\n\n` +
-      `Its report (another model's words, check them before relying on them):\n${text}${changed}\n\n` +
-      'Use it to help with the work in this chat and tell the user what it means.',
-    display: true,
-    details: { id, label, task, report: text, ok: Boolean(ok), files: files || [] },
-  };
-}
-
-module.exports = {
-  createHelpers,
-  reportMessage,
-  requestMessage,
-  HELPER_TOOLS,
-  HELPER_TOOL_NAMES,
-  HELPER_MAX_RUNNING,
-  HELPER_REPORT_TYPE,
-};
+module.exports = { createHelpers, HELPER_TOOLS, HELPER_TOOL_NAMES, HELPER_MAX_RUNNING };

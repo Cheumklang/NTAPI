@@ -1,0 +1,22 @@
+{
+  "version": "0.9.28",
+  "tag": "v0.9.28",
+  "recordedAt": "2026-12-14T21:27:59.131Z",
+  "git": {
+    "head": "cfbde987b58900e8ff1ddb002d76aece4de9ef4c",
+    "branch": "master",
+    "tree": "d80d97624639ef17c1f6c16d9ccaee01f0a86bc6",
+    "subject": "PROVENANCE: บันทึกคอมมิต 1dd9a32",
+    "authorDate": "2026-12-15T04:25:06+07:00",
+    "commitCount": 738
+  },
+  "ci": "https://github.com/Cheumklang/NTAPI/actions",
+  "assets": [
+    {
+      "name": "NTAPI-Setup-0.9.28.exe",
+      "size": 230220728,
+      "sha256": "180386af34afbaa04e70a98be357e27213467dd2e93552a612877068c78ddb56"
+    }
+  ],
+  "releaseUrl": "https://github.com/Cheumklang/NTAPI-releases/releases/tag/v0.9.28"
+}

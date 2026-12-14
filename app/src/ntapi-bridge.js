@@ -21,7 +21,7 @@ const { planProviders, FREE_PI_TOOL_NAMES, ZRO_PROVIDER, NVIDIA_PROVIDER, TOKENH
 const { listAccess, describeForTool, callProvider, PROVIDER_APIS } = require('./provider-apis');
 const { askWithProvider } = require('./provider-chat');
 const { ASK_MODEL_TIMEOUT_MS, askableProviders, createAskBudget } = require('./ask-model');
-const { createHelpers, requestMessage, HELPER_TOOL_NAMES } = require('./helper-agent');
+const { createHelpers, HELPER_TOOL_NAMES } = require('./helper-agent');
 const { detectClientVersion, upgradedClientVersion, FALLBACK_CLIENT_VERSION } = require('./client-version');
 const { COARENA_PROVIDER, coarenaProviderConfig, coarenaModelEntries, fetchCoarenaModels, retagModels, setCoarenaFreeTier } = require('./coarena');
 const {
@@ -1030,6 +1030,7 @@ async function createNtapiSession(options) {
      * Settings, or `null` for every provider with a key. Read on each call.
      */
     askModelAllowed = null,
+    helperChosen = null,
     /**
      * Called with the ad the backend served for the upcoming turn, so the app
      * can show it. Ads are what pay for free completions: without a visible ad
@@ -3044,6 +3045,7 @@ const providerApiExtension = providerApiAccess.length
         ],
         trackFile: trackHelperFile,
         onState: onHelper,
+        chosen: () => (typeof helperChosen === 'function' ? helperChosen() : null),
       })
     : null;
 
@@ -4114,39 +4116,17 @@ const providerApiExtension = providerApiAccess.length
     /** Let a paused agent take its next step. */
     resume: () => pauseGate.resume(),
     paused: () => pauseGate.isPaused(),
-    /** `/helper`: the providers a helper may use here, with their models. */
+    /** The helper picker: the providers a helper may use here, with their models. */
     async helperOptions() {
       if (!helpers) return { providers: [] };
       const available = await services.modelRuntime.getAvailable();
       return {
         providers: helpers
           .providers()
-          .map((id) => ({
-            id,
-            models: available.filter((m) => m.provider === id).map((m) => ({ id: m.id, name: m.name || m.id })),
-          }))
+          .map((id) => ({ id, models: available.filter((m) => m.provider === id).map((m) => m.id) }))
           .filter((p) => p.models.length),
       };
     },
-    async startHelper(args) {
-      if (!helpers) throw new Error('No provider with an API key is available for a helper.');
-      const manager = session.model ? `${session.model.provider}/${session.model.id}` : '';
-      return helpers.startDirect({ ...args, manager });
-    },
-    /** No task typed: the chat's model manages the helper. Checked before it is asked. */
-    async managerRequest({ provider, model, language }) {
-      if (!helpers) throw new Error('No provider with an API key is available for a helper.');
-      await helpers.pick(provider, model);
-      const message = requestMessage(provider, model, language);
-      return {
-        label: message.details.label,
-        send: () => session.sendCustomMessage(message, { triggerTurn: true, deliverAs: 'followUp' }),
-      };
-    },
-    stopHelper: (id) => Boolean(helpers?.stopDirect(id)),
-    /** Into the chat; with `answer` the chat's model reads it now and replies. */
-    deliverHelperReport: (message, answer) =>
-      session.sendCustomMessage(message, answer ? { triggerTurn: true, deliverAs: 'followUp' } : undefined),
     /** Stop goes to the helpers too: they run outside the main turn. */
     abortHelpers: () => helpers?.abortAll(),
     dispose() {

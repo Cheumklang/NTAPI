@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { createHelpers, reportMessage, requestMessage, HELPER_TOOL_NAMES } = require('../src/helper-agent');
+const { createHelpers, HELPER_TOOL_NAMES } = require('../src/helper-agent');
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -58,6 +58,7 @@ const server = http.createServer((req, res) => {
   const states = [];
   const tracked = [];
   let approve = true;
+  let chosenHelper = null;
 
   async function chat() {
     let helpers = null;
@@ -95,6 +96,7 @@ const server = http.createServer((req, res) => {
       settingsManager,
       modelRuntime: () => services.modelRuntime,
       providers: () => ['mock'],
+      chosen: () => chosenHelper,
       gates: [
         (pi) =>
           pi.on('tool_call', async (event) =>
@@ -174,41 +176,21 @@ const server = http.createServer((req, res) => {
     JSON.stringify(results(fourth.session))
   );
 
-  // 5. The person starts one with /helper: no model has to choose to.
-  script = {
-    boss: [{ text: 'own question' }, { text: 'read the report' }],
-    worker: [{ ...call('write', { path: 'd.txt', content: 'D' }), wait: 600 }, { text: 'wrote d.txt' }],
-  };
+  // 5. A helper set in the picker: one message makes the chat model its manager.
+  chosenHelper = { provider: 'mock', id: 'worker' };
+  script = { boss: [{ text: 'hi' }], worker: [] };
   const fifth = await chat();
-  const run = await fifth.helpers.startDirect({ provider: 'mock', model: 'worker', task: 'write d.txt' });
-  await fifth.session.prompt('something else');
-  const outcome = await run.done;
-  check('a new question does not stop a helper the person started', outcome.ok && read('d.txt') === 'D', JSON.stringify(outcome));
-  const message = reportMessage(outcome);
-  await fifth.session.sendCustomMessage(message, { triggerTurn: true, deliverAs: 'followUp' });
-  const roles = fifth.session.messages.map((m) => m.role);
-  check('the chat model reads the report and answers', roles.at(-2) === 'custom' && roles.at(-1) === 'assistant', roles.join(' '));
-  check('the report is not counted as something the person said', roles.filter((r) => r === 'user').length === 1, roles.join(' '));
-  check('the report carries the task and the changed file', message.content.includes('write d.txt') && message.details.files.join() === 'd.txt', message.content);
-  const refusedStart = await fifth.helpers.startDirect({ provider: 'free-pi', model: 'x', task: 't' }).then(
-    () => false,
-    (err) => /No helper on/.test(err.message)
-  );
-  check('a provider that is not allowed cannot be started by hand either', refusedStart);
-  script = { boss: [], worker: [{ text: 'slow', wait: 1500 }] };
-  const slow = await fifth.helpers.startDirect({ provider: 'mock', model: 'worker', task: 'wait' });
-  setTimeout(() => fifth.helpers.stopDirect(slow.id), 300);
-  const stopped = await slow.done;
-  check('its Stop button stops it', !stopped.ok && stopped.stopped, JSON.stringify(stopped));
-  // No task typed: the chat's model is told who it manages, and it writes the task.
-  script = { boss: [call('helper_start', { provider: 'mock', model: 'worker', task: 'from the manager' }), call('helper_result', { id: 'h3' }), { text: 'managed' }], worker: [{ text: 'did it' }] };
-  const ask = requestMessage('mock', 'worker');
-  await fifth.session.sendCustomMessage(ask, { triggerTurn: true, deliverAs: 'followUp' });
-  check(
-    'with no task the chat model manages the helper',
-    ask.content.includes('provider "mock", model "worker"') && fifth.session.messages.at(-1).content[0].text === 'managed' && results(fifth.session).some((r) => r.includes('did it')),
-    JSON.stringify(results(fifth.session))
-  );
+  await fifth.session.prompt('split this work');
+  const notes = () => fifth.session.messages.filter((m) => m.role === 'custom' && m.customType === 'ntapi.helper-chosen');
+  check('the chosen helper reaches the chat model with the question', notes().length === 1 && JSON.stringify(notes()[0].content).includes('mock') && JSON.stringify(notes()[0].content).includes('worker'), JSON.stringify(notes()));
+  check('the note is hidden and is not something the person said', notes()[0]?.display === false && fifth.session.messages.filter((m) => m.role === 'user').length === 1);
+  chosenHelper = { provider: 'free-pi', id: 'x' };
+  script = { boss: [{ text: 'ok' }], worker: [] };
+  await fifth.session.prompt('again');
+  chosenHelper = null;
+  script = { boss: [{ text: 'ok' }], worker: [] };
+  await fifth.session.prompt('once more');
+  check('no note without a helper, or with one that is not allowed', notes().length === 1, String(notes().length));
   fifth.session.dispose();
 
   const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');

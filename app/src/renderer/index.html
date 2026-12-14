@@ -689,6 +689,15 @@
               <!-- Native select stays as the value source for IPC and tests; the
                    visible control is the grouped, logo-led picker below. -->
               <select id="modelSelect" hidden aria-hidden="true" tabindex="-1"></select>
+              <!-- A second model that works for the chat's model; chosen once, remembered. -->
+              <button id="helperBtn" class="model-picker-btn helper-btn" type="button" aria-haspopup="listbox" aria-controls="modelMenu">
+                <span class="model-picker-mark" id="helperMark" aria-hidden="true"></span>
+                <span class="model-picker-copy">
+                  <span class="model-picker-provider" data-i18n="helperRowTitle">Helper</span>
+                  <span class="model-picker-name" id="helperName">—</span>
+                </span>
+                <span class="model-picker-chevron" aria-hidden="true">▾</span>
+              </button>
               <button
                 id="modelPickerBtn"
                 class="model-picker-btn"
@@ -714,6 +723,10 @@
                 <span class="model-picker-chevron" aria-hidden="true">▾</span>
               </button>
               <div class="model-menu" id="modelMenu" hidden>
+                <div class="model-menu-helper" id="modelMenuHelper" hidden>
+                  <span data-i18n="helperMenuTitle">Choose a helper</span>
+                  <button id="helperClear" type="button" class="model-collapse-all" data-i18n="helperClear">No helper</button>
+                </div>
                 <div class="model-menu-search">
                   <input
                     id="modelSearch"
@@ -853,7 +866,6 @@
                crowded the composer. The same review dialog is still reachable
                from the command palette (Ctrl+P → "Changes in this session"). -->
           <div id="todoPanel" class="todo-panel" hidden role="status" aria-live="polite"></div>
-          <div id="helperBar" class="helper-bar" hidden role="status" aria-live="polite"></div>
           <!-- Questions the agent asks (ask_user) sit here, above the composer, until answered. -->
           <div id="questionDock" class="question-dock" hidden></div>
           <div id="notice" class="notice" hidden>
@@ -2006,21 +2018,6 @@
         </div>
       </dialog>
     </div>
-
-    <!-- /helper: the person picks who helps and says the task; the app starts it. -->
-    <dialog id="helperDialog" class="crop-dialog helper-dialog" aria-labelledby="helperDialogTitle">
-      <h3 id="helperDialogTitle" data-i18n="helperRowTitle">Helper</h3>
-      <input id="helperFilter" type="search" data-i18n-ph="helperFilter" />
-      <div id="helperModels" class="model-list helper-models" role="listbox" data-i18n-aria="helperModel" aria-label="Model"></div>
-      <label for="helperTask" data-i18n="helperTask">Task (optional)</label>
-      <textarea id="helperTask" rows="2" data-i18n-ph="helperTaskHint"></textarea>
-      <p class="settings-hint" data-i18n="helperSameFile"></p>
-      <p id="helperError" class="settings-hint" role="alert"></p>
-      <div class="dialog-actions">
-        <button id="helperCancel" type="button" class="ghost" data-i18n="cancel">Cancel</button>
-        <button id="helperGo" type="button" class="primary-btn" data-i18n="helperStartBtn">Start helper</button>
-      </div>
-    </dialog>
 
     <!--
       First run: the terms and the privacy notice have to be shown before the

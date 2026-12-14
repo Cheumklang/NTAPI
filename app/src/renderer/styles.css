@@ -1100,6 +1100,17 @@ button { font-family: inherit; }
 
 .model-picker { position: relative; min-width: 0; }
 
+/* The helper's button sits beside the model's and shares its menu. */
+.model-picker { display: flex; align-items: center; gap: 6px; }
+.model-picker-btn.helper-btn { min-width: 0; max-width: 190px; }
+.helper-btn.on { border-color: var(--accent); }
+.helper-btn:not(.on) .model-picker-mark { display: none; }
+.model-menu-helper {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px 0; font-size: 12.5px; font-weight: 700; color: var(--accent);
+}
+.model-menu-helper[hidden] { display: none; }
+
 .model-picker-btn {
   display: flex;
   align-items: center;
@@ -8834,22 +8845,7 @@ html[data-theme='light'] {
 }
 .crop-dialog input[type='range'] { width: 100%; margin: 12px 0 0; }
 
-/* /helper: the dialog, the line while it works, and its report in the chat. */
-.helper-dialog { width: min(540px, 94vw); }
-.helper-models { height: min(340px, 40vh); margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; }
-.helper-dialog label { display: block; margin: 8px 0 3px; font-size: 12.5px; }
-.helper-dialog input, .helper-dialog select, .helper-dialog textarea {
-  width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; font-size: 13px;
-  color: var(--text); background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px;
-}
-.helper-dialog textarea { resize: vertical; }
-.helper-bar { width: 100%; max-width: var(--read-width); margin: 0 auto 6px; }
-.helper-bar[hidden] { display: none; }
-.helper-bar-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px;
-  border: 1px solid var(--accent); border-radius: 8px; font-size: 12.5px;
-}
-.helper-bar-row span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* A helper's report saved in a chat. */
 .helper-report {
   width: 100%; max-width: var(--read-width); box-sizing: border-box; margin: 8px auto; padding: 8px 12px;
   border: 1px solid var(--accent); border-radius: 10px;

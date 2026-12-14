@@ -260,10 +260,7 @@ contextBridge.exposeInMainWorld('ntapi', {
   onToolUpdate: on('agent:toolUpdate'),
   onToolEnd: on('agent:toolEnd'),
   onHelper: on('agent:helper'),
-  onHelperReport: on('agent:helperReport'),
   helperOptions: (tabId) => ipcRenderer.invoke('helper:options', tabId),
-  helperStart: (args) => ipcRenderer.invoke('helper:start', args),
-  helperStop: (tabId, id) => ipcRenderer.invoke('helper:stop', { tabId, id }),
   onNotice: on('agent:notice'),
   // A compaction that is still running: the bar stays until `running: false`.
   onCompaction: on('agent:compaction'),

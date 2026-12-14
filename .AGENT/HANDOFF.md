@@ -1,6 +1,8 @@
 > ## 2026-12-15 (Ubuntu) — ปล่อย v0.9.28: /helper เลือกง่ายขึ้น + เว้นช่องงาน (คำสั่ง "commit push ปล่อย update")
 > `renderer/app.js` หน้าเลือกผู้ช่วยใช้แถวแบบหน้าเลือกโมเดล (โลโก้ · พับตามผู้ให้บริการ · ฟรี/เสียเงิน · ค้นหา) · เว้นช่องงาน = โมเดลของแชทเป็นผู้จัดการ (`ntapi.helper-request` → เรียก `helper_start` เอง) · `helper-agent.js` `startDirect`/`reportMessage`
-> `npm test` 149/149 · `check:sara` · `check:fold` ผ่าน · bump 0.9.27 → 0.9.28
+> `npm test` 149/149 · `check:sara` · `check:fold` ผ่าน · bump 0.9.27 → 0.9.28 · commit `1dd9a32` + แท็ก `v0.9.28`
+> CI ผ่าน · Release v0.9.28 ขึ้นแล้ว · `NTAPI-Setup-0.9.28.exe` 230,220,728 bytes · sha256 `180386af…` · `latest.yml` ชี้ 0.9.28 · prune เหลือรุ่นเดียว · แท็กเหลือ `v0.9.28` ตัวเดียว
+> PROVENANCE record-release 650 + anchor + verify `OK 650`
 > **ยังไม่ตรวจ:** ธีมสว่างของหน้าเลือกใหม่ · Windows · ทางเว้นงานลองแค่ DeepSeek V4.1 Flash
 
 > **แท็กเก่าลบหมดแล้ว (2026-12-15):** origin เหลือแท็ก `v0.9.26` ตัวเดียว · ในเครื่องก็เหลือตัวเดียว · release มีรุ่นเดียว · commit ยังครบ

@@ -245,7 +245,6 @@ const { checkOpenaiKey, OPENAI_BASE_URL } = require('./openai');
 const { checkGrokKey, GROK_BASE_URL } = require('./grok');
 const { PROVIDER_APIS } = require('./provider-apis');
 const { checkPollinationsKey } = require('./pollinations');
-const { reportMessage } = require('./helper-agent');
 const { focusExistingWindow } = require('./single-instance');
 const { isUserAbort } = require('./turn-abort');
 const { createLoopGuard } = require('./thinking-loop');
@@ -3158,7 +3157,7 @@ function messagesForUi(messages) {
     if (!m || m.role === 'system') continue;
 
     if (m.role === 'custom') {
-      if (m.customType === 'ntapi.helper-report' || m.customType === 'ntapi.helper-request') {
+      if (m.customType === 'ntapi.helper-report') {
         out.push({ kind: 'helper', ...(m.details || {}), ts: m.timestamp });
         continue;
       }
@@ -3990,6 +3989,8 @@ async function attachTab(tabId, manager, cwd) {
     compaction: readCompactionPrefs(),
     // Live, so a provider ticked or unticked in Settings applies to the next call.
     askModelAllowed: () => readAskModelPrefs(),
+    // The helper set in the picker, read on every question.
+    helperChosen: () => readPrefs().helperPick || null,
     // A saved, readable key registers Coarena in this same session. A key that
     // cannot be decrypted is treated as absent rather than failing the tab.
     coarenaKey: coarenaKeys.read(),
@@ -4966,6 +4967,11 @@ ipcMain.handle('prefs:set', async (_e, patch = {}) => {
   // ask_model: the providers ticked in Settings. An empty list means none.
   if (Array.isArray(patch.askModelProviders)) {
     allowed.askModelProviders = cleanAskModelList(patch.askModelProviders) || [];
+  }
+  // The helper set in the picker: one model, or null for none.
+  if (patch.helperPick !== undefined) {
+    const { provider, id } = patch.helperPick || {};
+    allowed.helperPick = typeof provider === 'string' && typeof id === 'string' ? { provider, id } : null;
   }
   if (patch.folders && typeof patch.folders === 'object') {
     const next = { ...(readPrefs().folders || {}) };
@@ -7581,38 +7587,7 @@ async function deliverPeerMessage(fromTabId, toTabId, text) {
   return { ok: true, to: peerName(toTabId) };
 }
 
-/** `/helper`: the app starts the helper, so it does not depend on the model choosing to. */
-async function startDirectHelper({ tabId, provider, model, task } = {}) {
-  const { tabId: id, tab } = tabFor(tabId);
-  const { handle } = tab;
-  let run;
-  try {
-    if (!String(task || '').trim()) {
-      const request = await handle.managerRequest({ provider, model, language: readPrefs().lang });
-      sendTab(id, 'agent:helperReport', { item: { kind: 'helper', picked: true, label: request.label, ts: Date.now() } });
-      // Resolves when the whole reply is done, so it is not awaited.
-      request.send().catch((err) => reportTabError(id, err instanceof Error ? err.message : String(err)));
-      return { ok: true, label: request.label };
-    }
-    run = await handle.startHelper({ provider, model, task });
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-  run.done
-    .then(async (result) => {
-      // The chat was closed or replaced meanwhile: there is nowhere to put it.
-      if (tabs.get(id)?.handle !== handle) return;
-      const message = reportMessage(result);
-      sendTab(id, 'agent:helperReport', { item: { kind: 'helper', ...message.details, ts: Date.now() } });
-      await handle.deliverHelperReport(message, result.ok && !result.stopped);
-    })
-    .catch((err) => reportTabError(id, err instanceof Error ? err.message : String(err)));
-  return { ok: true, id: run.id, label: run.label };
-}
-
 ipcMain.handle('helper:options', (_e, tabId) => tabFor(tabId).tab.handle.helperOptions());
-ipcMain.handle('helper:start', (_e, args) => startDirectHelper(args));
-ipcMain.handle('helper:stop', (_e, { tabId, id } = {}) => tabFor(tabId).tab.handle.stopHelper(id));
 
 /** Back up a file before a helper changes it; the returned call records the diff. */
 async function trackHelperFile(tabId, toolName, args) {

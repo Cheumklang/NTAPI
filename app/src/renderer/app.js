@@ -703,16 +703,11 @@ const STRINGS = {
     helperDone: 'finished',
     helperFailed: 'did not finish',
     helperSent: 'task handed over',
-    helperModel: 'Model',
-    helperFilter: 'Search models (“free”, a provider or a name)',
-    helperTask: 'Task (optional)',
-    helperTaskHint: 'Leave empty and this chat’s model manages the helper and gives it the work.',
-    helperSameFile: 'The helper can edit files here and asks for approval as the chat does. Do not give the chat’s model the same file meanwhile.',
-    helperStartBtn: 'Start helper',
-    helperStopBtn: 'Stop',
+    helperOff: 'off',
+    helperMenuTitle: 'Choose a helper (kept until you change it)',
+    helperClear: 'No helper',
+    helperTask: 'Task',
     helperNone: 'No provider to use. Add an API key in Settings and tick the provider under “Ask another model”.',
-    helperPickModel: 'Pick a model first.',
-    helperManaged: 'managed by this chat’s model',
     toolNoResult: 'result unknown',
     toolsUsed: '{n} tools used',
     toolsUsedOne: '1 tool used',
@@ -1573,16 +1568,11 @@ const STRINGS = {
     helperDone: 'ทำเสร็จแล้ว',
     helperFailed: 'ทำไม่สำเร็จ',
     helperSent: 'มอบงานแล้ว',
-    helperModel: 'รุ่น',
-    helperFilter: 'ค้นหารุ่น (พิมพ์ “ฟรี” ชื่อผู้ให้บริการ หรือชื่อรุ่น)',
-    helperTask: 'งาน (เว้นว่างได้)',
-    helperTaskHint: 'เว้นว่างได้ โมเดลของแชทนี้จะเป็นผู้จัดการและสั่งงานให้เอง',
-    helperSameFile: 'ผู้ช่วยแก้ไฟล์ในโฟลเดอร์นี้ได้ และขออนุมัติเหมือนแชทหลัก ระหว่างนั้นอย่าสั่งแชทหลักแก้ไฟล์เดียวกัน',
-    helperStartBtn: 'เรียกผู้ช่วย',
-    helperStopBtn: 'หยุด',
+    helperOff: 'ปิด',
+    helperMenuTitle: 'เลือกผู้ช่วย (จำไว้จนกว่าจะเปลี่ยน)',
+    helperClear: 'ไม่ใช้ผู้ช่วย',
+    helperTask: 'งาน',
     helperNone: 'ยังไม่มีผู้ให้บริการให้ใช้ ใส่คีย์ API ในตั้งค่า แล้วติ๊กในหัวข้อ “ถามโมเดลเจ้าอื่น”',
-    helperPickModel: 'เลือกรุ่นก่อน',
-    helperManaged: 'โมเดลของแชทนี้เป็นผู้จัดการ',
     toolNoResult: 'ไม่ทราบผลลัพธ์',
     toolsUsed: 'ใช้เครื่องมือ {n} ครั้ง',
     toolsUsedOne: 'ใช้เครื่องมือ 1 ครั้ง',
@@ -4360,7 +4350,7 @@ function filterModelMenu() {
 }
 
 function syncModelMenuSelection() {
-  const value = modelSelect.value;
+  const value = helperMenu ? (helperPick ? modelKey(helperPick) : '') : modelSelect.value;
   for (const row of modelList.querySelectorAll('.model-option')) {
     row.setAttribute('aria-selected', String(row.dataset.value === value));
   }
@@ -4391,10 +4381,12 @@ function closeModelMenu({ focus = false } = {}) {
   modelMenu.hidden = true;
   hideModelTip();
   modelPickerBtn.setAttribute('aria-expanded', 'false');
+  if (helperMenu) leaveHelperMenu();
   if (focus) modelPickerBtn.focus({ preventScroll: true });
 }
 
 function toggleModelMenu() {
+  if (helperMenu) closeModelMenu();
   if (modelMenu.hidden) openModelMenu();
   else closeModelMenu({ focus: true });
 }
@@ -4411,6 +4403,11 @@ function moveModelMenuFocus(delta) {
 
 function chooseModel(provider, id) {
   if (!provider || !id) return;
+  if (helperMenu) {
+    closeModelMenu({ focus: true });
+    setHelper({ provider, id });
+    return;
+  }
   closeModelMenu({ focus: true });
   const next = `${provider}||${id}`;
   if (modelSelect.value === next) return;
@@ -4496,6 +4493,9 @@ function renderModelPicker(view) {
   menuModels = models;
   menuCurrent = current;
   paintModelTrigger(current);
+  paintHelperButton();
+  // The list changed under an open helper menu: close it rather than mix the two.
+  if (helperMenu) closeModelMenu();
   renderModelMenu(models, current);
   syncModelMenuSelection();
 
@@ -4543,7 +4543,8 @@ function toggleFavorite(provider, id) {
   if (favoriteModels.has(key)) favoriteModels.delete(key);
   else favoriteModels.add(key);
   saveFavorites();
-  renderModelMenu(menuModels, menuCurrent);
+  if (helperMenu) renderModelMenu(helperMenu, helperPick);
+  else renderModelMenu(menuModels, menuCurrent);
   filterModelMenu();
   syncModelMenuSelection();
 }
@@ -7166,7 +7167,6 @@ function applyTabState(state, options = {}) {  if (!state) return;
     renderSessions(lastWorkspace);
     paintContext(state.stats || null, { clear: false });
     renderTodos(state.todos || []);
-    paintHelperBar(activeView());
     paintThinking(state.thinking || null);
     view.changes = state.changes || [];
     renderChangesBar(view.changes);
@@ -7267,7 +7267,6 @@ function applyTabState(state, options = {}) {  if (!state) return;
   renderSessions(lastWorkspace);
   paintContext(state.stats || null, { clear: tabChanged });
   renderTodos(state.todos || []);
-  paintHelperBar(activeView());
   paintThinking(state.thinking || null);
   view.changes = state.changes || [];
   renderChangesBar(view.changes);
@@ -8040,6 +8039,8 @@ async function loadProfile() {
   autoCompactOn = !(boot.prefs?.compaction?.enabled === false);
   paintAutoCompact();
   askModelChosen = Array.isArray(boot.prefs?.askModelProviders) ? boot.prefs.askModelProviders : null;
+  helperPick = boot.prefs?.helperPick || null;
+  paintHelperButton();
   paintAskModel();
   const brandEl = document.querySelector('.tb-brand');
   if (brandEl) brandEl.textContent = prof.brand || 'NTAPI';
@@ -11752,7 +11753,7 @@ input.addEventListener('keydown', (e) => {
       updateSendState();
       return;
     }
-    // Starting a helper is for exactly this moment, while the model is busy.
+    // The helper menu must not be queued as a message to the model.
     if (queuedCmd && queuedCmd.name === '/helper') {
       input.value = '';
       updateSendState();
@@ -14477,14 +14478,6 @@ api.onToolUpdate((p) => {
 api.onHelper((p) => {
   const view = viewFor(p);
   if (!view) return;
-  if (String(p.callId).startsWith('direct-')) {
-    // No tool card stands for this one: it has its own line above the composer.
-    view.directHelpers = view.directHelpers || new Map();
-    if (p.state === 'running') view.directHelpers.set(p.callId, { ...view.directHelpers.get(p.callId), ...p });
-    else view.directHelpers.delete(p.callId);
-    if (view.tabId === activeTabId) paintHelperBar(view);
-    return;
-  }
   view.helpers = view.helpers || new Map();
   view.helpers.set(p.callId, { state: p.state, step: p.step || '' });
   if (!payloadTabIsActive(view)) return;
@@ -17177,31 +17170,72 @@ api.onQuestionClosed?.((p) => {
   if (questionCard && p?.id === questionCard.id) removeQuestionCard();
 });
 
-/* ------------------------- /helper ------------------------- */
+/* ------------------------- the helper ------------------------- */
 
-const helperLabel = (label) => {
-  const [provider, ...rest] = String(label || '').split('/');
-  const name = ASK_MODEL_PROVIDERS.find(([id]) => id === provider)?.[1] || provider;
-  return `${name} · ${rest.join('/')}`;
-};
+/** The helper set for every chat, or null. */
+let helperPick = null;
+/** The models listed while the menu is choosing a helper; null when it chooses the chat's model. */
+let helperMenu = null;
 
-/** A finished helper in the chat: who, what it was asked, and what it said. */
+function paintHelperButton() {
+  const button = el('helperBtn');
+  button.classList.toggle('on', Boolean(helperPick));
+  const known = (activeView()?.models || []).find((m) => helperPick && modelKey(m) === modelKey(helperPick));
+  const name = helperPick ? known?.name || helperPick.id : t('helperOff');
+  el('helperName').textContent = name;
+  button.title = helperPick ? `${t('helperRowTitle')}: ${FPProvider.providerLabel(helperPick.provider)} · ${name}` : t('helperMenuTitle');
+  paintProviderMark(el('helperMark'), helperPick?.provider);
+}
+
+function setHelper(pick) {
+  helperPick = pick;
+  paintHelperButton();
+  api.setPrefs({ helperPick: pick }).catch(() => {});
+  input.focus();
+}
+
+function leaveHelperMenu() {
+  helperMenu = null;
+  el('modelMenuHelper').hidden = true;
+  modelRefresh.hidden = false;
+  renderModelMenu(menuModels, menuCurrent);
+  syncModelMenuSelection();
+}
+
+async function openHelperMenu() {
+  if (helperMenu) return closeModelMenu({ focus: true });
+  closeModelMenu();
+  const view = activeView();
+  if (!view) return;
+  const res = await api.helperOptions(view.tabId).catch(() => null);
+  const allowed = new Set((res?.providers || []).flatMap((p) => p.models.map((id) => modelKey({ provider: p.id, id }))));
+  const models = (view.models || []).filter((m) => allowed.has(modelKey(m)));
+  if (!models.length) return showNotice(t('helperNone'), 6000);
+  helperMenu = models;
+  el('modelMenuHelper').hidden = false;
+  modelRefresh.hidden = true;
+  renderModelMenu(models, helperPick);
+  openModelMenu();
+  modelPickerBtn.setAttribute('aria-expanded', 'false');
+  syncModelMenuSelection();
+  modelList.querySelector('.model-option[aria-selected="true"]')?.scrollIntoView({ block: 'center' });
+}
+
+el('helperBtn').addEventListener('click', openHelperMenu);
+el('helperClear').addEventListener('click', () => {
+  closeModelMenu({ focus: true });
+  setHelper(null);
+});
+
+/** A helper's report saved in a chat by the 0.9.27 `/helper`. */
 function renderHelperReport(m) {
   const card = document.createElement('details');
   card.className = 'helper-report';
-  if (m.picked) {
-    // Only who was picked: the chat's model writes the task and reports below.
-    const line = document.createElement('summary');
-    line.append(providerLogoImg(String(m.label || '').split('/')[0]));
-    line.append(`${t('helperRowTitle')} · ${helperLabel(m.label)} · ${t('helperManaged')}`);
-    card.append(line);
-    transcript.appendChild(card);
-    return;
-  }
   card.open = true;
   const head = document.createElement('summary');
-  head.append(providerLogoImg(String(m.label || '').split('/')[0]));
-  head.append(`${t('helperRowTitle')} · ${helperLabel(m.label)} · ${t(m.ok ? 'helperDone' : 'helperFailed')}`);
+  const [provider, ...rest] = String(m.label || '').split('/');
+  head.append(providerLogoImg(provider));
+  head.append(`${t('helperRowTitle')} · ${FPProvider.providerLabel(provider)} · ${rest.join('/')} · ${t(m.ok ? 'helperDone' : 'helperFailed')}`);
   const task = document.createElement('p');
   task.className = 'helper-report-task';
   task.textContent = `${t('helperTask')}: ${m.task || ''}`;
@@ -17209,168 +17243,14 @@ function renderHelperReport(m) {
   body.className = 'body';
   MD.renderInto(body, String(m.report || ''), { copiedLabel: t('copied') });
   card.append(head, task, body);
-  if (m.files?.length) {
-    const files = document.createElement('p');
-    files.className = 'helper-report-task';
-    files.textContent = m.files.join(', ');
-    card.append(files);
-  }
   transcript.appendChild(card);
 }
 
-/** One line per helper still working for this chat, each with its own Stop. */
-function paintHelperBar(view) {
-  const bar = el('helperBar');
-  if (!bar) return;
-  const running = [...(view?.directHelpers?.values() || [])];
-  bar.hidden = running.length === 0;
-  bar.textContent = '';
-  for (const helper of running) {
-    const row = document.createElement('div');
-    row.className = 'helper-bar-row';
-    const text = document.createElement('span');
-    text.textContent = [`${t('helperRowTitle')} · ${helperLabel(helper.label)}`, t('helperRunning'), helper.step]
-      .filter(Boolean)
-      .join(' · ');
-    const stop = document.createElement('button');
-    stop.type = 'button';
-    stop.className = 'ghost';
-    stop.textContent = t('helperStopBtn');
-    stop.addEventListener('click', () => api.helperStop(view.tabId, helper.id).catch(() => {}));
-    row.append(text, stop);
-    bar.append(row);
-  }
-}
-
-let helperTab = null;
-/** The row picked in the dialog, as `{ provider, id }`. */
-let helperPicked = null;
-
-/** Same rows as the model picker (logo, free / paid), without the star. */
-function helperRow(model) {
-  const holder = modelOptionButton(model, helperPicked);
-  holder.querySelector('.model-star')?.remove();
-  holder.querySelector('.model-option').addEventListener('click', () => {
-    helperPicked = { provider: model.provider, id: model.id };
-    for (const row of el('helperModels').querySelectorAll('.model-option')) {
-      row.setAttribute('aria-selected', String(row.dataset.provider === model.provider && row.dataset.id === model.id));
-    }
-    el('helperError').textContent = '';
-  });
-  return holder;
-}
-
-/** One folder per provider, closed until asked for, free rows above paid ones. */
-function paintHelperModels(models) {
-  const list = el('helperModels');
-  list.replaceChildren();
-  const groups = FPProvider.groupModelsByProvider(models);
-  for (const group of groups) {
-    const section = document.createElement('div');
-    section.className = 'model-group collapsible';
-    const head = document.createElement('button');
-    head.type = 'button';
-    head.className = 'model-group-head';
-    const mark = document.createElement('span');
-    mark.className = 'model-group-mark';
-    paintProviderMark(mark, group.provider);
-    const label = document.createElement('span');
-    label.className = 'model-group-name';
-    label.textContent = group.label;
-    const chev = document.createElement('span');
-    chev.className = 'model-group-chev';
-    chev.setAttribute('aria-hidden', 'true');
-    chev.textContent = '\u25BC';
-    const count = document.createElement('span');
-    count.className = 'model-group-count';
-    count.textContent = String(group.models.length);
-    head.append(mark, label, chev, count);
-    const body = document.createElement('div');
-    body.className = 'model-group-body';
-    for (const part of group.sections) {
-      const bucket = document.createElement('div');
-      bucket.className = 'model-section';
-      const sub = document.createElement('div');
-      sub.className = `model-section-head ${part.plan}`;
-      sub.textContent = t({ paid: 'planSectionPaid', unknown: 'planUnknown', free: 'planSectionFree' }[part.plan]);
-      const subCount = document.createElement('span');
-      subCount.className = 'model-section-count';
-      subCount.textContent = String(part.models.length);
-      sub.appendChild(subCount);
-      bucket.append(sub, ...part.models.map(helperRow));
-      body.appendChild(bucket);
-    }
-    section.append(head, body);
-    setGroupOpen(section, groups.length === 1 || group.models.some((m) => m.provider === helperPicked?.provider));
-    head.addEventListener('click', () => setGroupOpen(section, section.classList.contains('collapsed')));
-    list.appendChild(section);
-  }
-}
-
-el('helperFilter').addEventListener('input', () => {
-  const wanted = el('helperFilter').value.trim().toLowerCase();
-  for (const section of el('helperModels').querySelectorAll('.model-group')) {
-    let any = false;
-    for (const bucket of section.querySelectorAll('.model-section')) {
-      let shown = false;
-      for (const holder of bucket.querySelectorAll('.model-row')) {
-        holder.hidden = !holder.querySelector('.model-option').dataset.search.includes(wanted);
-        shown = shown || !holder.hidden;
-      }
-      bucket.hidden = !shown;
-      any = any || shown;
-    }
-    section.hidden = !any;
-    // A search opens what it found; clearing it closes back to the list of providers.
-    setGroupOpen(section, wanted ? any : Boolean(section.querySelector('[aria-selected="true"]')));
-  }
-});
-
-async function openHelperDialog() {
-  const view = activeView();
-  if (!view) return;
-  const res = await api.helperOptions(view.tabId).catch(() => null);
-  helperTab = view.tabId;
-  const allowed = new Set((res?.providers || []).flatMap((p) => p.models.map((m) => modelKey({ provider: p.id, id: m.id }))));
-  const models = (view.models || []).filter((m) => allowed.has(modelKey(m)));
-  let saved = null;
-  try {
-    saved = JSON.parse(localStorage.getItem('helperPick'));
-  } catch {}
-  helperPicked = models.some((m) => m.provider === saved?.provider && m.id === saved?.id) ? saved : null;
-  el('helperFilter').value = '';
-  paintHelperModels(models);
-  el('helperError').textContent = models.length ? '' : t('helperNone');
-  el('helperGo').disabled = !models.length;
-  el('helperDialog').showModal();
-  el('helperFilter').focus();
-}
-
-el('helperCancel').addEventListener('click', () => el('helperDialog').close());
-el('helperGo').addEventListener('click', async () => {
-  if (!helperPicked) {
-    el('helperError').textContent = t('helperPickModel');
-    return;
-  }
-  const { provider, id: model } = helperPicked;
-  const task = el('helperTask').value.trim();
-  el('helperGo').disabled = true;
-  const res = await api.helperStart({ tabId: helperTab, provider, model, task }).catch((err) => ({ ok: false, error: String(err) }));
-  el('helperGo').disabled = false;
-  if (!res?.ok) {
-    el('helperError').textContent = res?.error || '';
-    return;
-  }
-  localStorage.setItem('helperPick', JSON.stringify(helperPicked));
-  el('helperTask').value = '';
-  el('helperDialog').close();
-});
-
 SLASH_COMMANDS.push({
   name: '/helper',
-  en: 'Start a helper on another provider right away, without waiting for the model to decide',
-  th: 'เรียกผู้ช่วยจากผู้ให้บริการอื่นทันที ไม่ต้องรอโมเดลตัดสินใจ',
-  run: () => openHelperDialog(),
+  en: 'Choose the helper the chat’s model hands work to',
+  th: 'เลือกผู้ช่วยที่โมเดลของแชทจะแบ่งงานให้',
+  run: () => openHelperMenu(),
 });
 
 /* --------------------------- wiring: events ------------------------- */
@@ -17380,16 +17260,6 @@ api.onTodos((p) => {
   if (!view) return;
   view.todos = p.items || [];
   if (view.tabId === activeTabId) renderTodos(view.todos);
-});
-
-api.onHelperReport((p) => {
-  const view = viewFor(p);
-  if (!view) return;
-  (view.messages = view.messages || []).push(p.item);
-  if (view.tabId !== activeTabId) return;
-  emptyState.hidden = true;
-  renderHelperReport(p.item);
-  scrollToBottom();
 });
 
 api.onQuestion((p) => {
