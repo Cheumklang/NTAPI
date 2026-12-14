@@ -3158,7 +3158,7 @@ function messagesForUi(messages) {
     if (!m || m.role === 'system') continue;
 
     if (m.role === 'custom') {
-      if (m.customType === 'ntapi.helper-report') {
+      if (m.customType === 'ntapi.helper-report' || m.customType === 'ntapi.helper-request') {
         out.push({ kind: 'helper', ...(m.details || {}), ts: m.timestamp });
         continue;
       }
@@ -7587,6 +7587,13 @@ async function startDirectHelper({ tabId, provider, model, task } = {}) {
   const { handle } = tab;
   let run;
   try {
+    if (!String(task || '').trim()) {
+      const request = await handle.managerRequest({ provider, model, language: readPrefs().lang });
+      sendTab(id, 'agent:helperReport', { item: { kind: 'helper', picked: true, label: request.label, ts: Date.now() } });
+      // Resolves when the whole reply is done, so it is not awaited.
+      request.send().catch((err) => reportTabError(id, err instanceof Error ? err.message : String(err)));
+      return { ok: true, label: request.label };
+    }
     run = await handle.startHelper({ provider, model, task });
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };

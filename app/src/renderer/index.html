@@ -2010,13 +2010,10 @@
     <!-- /helper: the person picks who helps and says the task; the app starts it. -->
     <dialog id="helperDialog" class="crop-dialog helper-dialog" aria-labelledby="helperDialogTitle">
       <h3 id="helperDialogTitle" data-i18n="helperRowTitle">Helper</h3>
-      <label for="helperProvider" data-i18n="helperProvider">Provider</label>
-      <select id="helperProvider"></select>
-      <label for="helperModel" data-i18n="helperModel">Model</label>
-      <input id="helperFilter" type="text" data-i18n-ph="helperFilter" />
-      <select id="helperModel" size="6"></select>
-      <label for="helperTask" data-i18n="helperTask">Task</label>
-      <textarea id="helperTask" rows="4" data-i18n-ph="helperTaskHint"></textarea>
+      <input id="helperFilter" type="search" data-i18n-ph="helperFilter" />
+      <div id="helperModels" class="model-list helper-models" role="listbox" data-i18n-aria="helperModel" aria-label="Model"></div>
+      <label for="helperTask" data-i18n="helperTask">Task (optional)</label>
+      <textarea id="helperTask" rows="2" data-i18n-ph="helperTaskHint"></textarea>
       <p class="settings-hint" data-i18n="helperSameFile"></p>
       <p id="helperError" class="settings-hint" role="alert"></p>
       <div class="dialog-actions">

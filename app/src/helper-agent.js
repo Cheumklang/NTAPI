@@ -20,6 +20,7 @@ const HELPER_MAX_PER_QUESTION = 4;
 const HELPER_TIMEOUT_MS = 10 * 60 * 1000;
 const HELPER_REPORT_CHARS = 20000;
 const HELPER_REPORT_TYPE = 'ntapi.helper-report';
+const HELPER_REQUEST_TYPE = 'ntapi.helper-request';
 
 const textOf = (content) =>
   typeof content === 'string'
@@ -97,14 +98,14 @@ function createHelpers({
       });
   }
 
-  async function startDirect({ provider, model: modelId, task } = {}) {
+  async function startDirect({ provider, model: modelId, task, manager = '' } = {}) {
     const text = String(task || '').trim();
     if (!text) throw new Error('The task is empty.');
     const model = await pick(String(provider || ''), modelId);
     if (direct.size >= HELPER_MAX_RUNNING) throw new Error('Too many helpers are running. Wait for one to finish.');
     serial += 1;
     const id = `h${serial}`;
-    const helper = { id, callId: `direct-${id}`, running: true, files: new Set(), pending: new Map() };
+    const helper = { id, callId: `direct-${id}`, running: true, files: new Set(), pending: new Map(), manager };
     direct.set(id, helper);
     const label = `${model.provider}/${model.id}`;
     onState({ callId: helper.callId, id, label, state: 'running', step: '' });
@@ -177,7 +178,9 @@ function createHelpers({
       await session.bindExtensions({ mode: 'print' });
       if (helper.stopped) throw new Error('the helper was stopped');
       await session.prompt(
-        'You are a helper for another agent working in this same folder. Do only the task below, then reply ' +
+        'You are a helper for another agent working in this same folder' +
+          (helper.manager ? `: your manager is the chat's model, ${helper.manager}, and your report goes to it` : '') +
+          '. Do only the task below, then reply ' +
           'with a short report: what you did, which files you changed, and anything you could not do.\n\n' +
           task
       );
@@ -286,7 +289,26 @@ function createHelpers({
     },
   };
 
-  return { extension, abortAll, startDirect, stopDirect, providers };
+  return { extension, abortAll, startDirect, stopDirect, providers, pick };
+}
+
+/**
+ * `/helper` with no task: the chat's model is the manager and writes the task
+ * itself, so the person only has to say who helps.
+ */
+function requestMessage(provider, model, language) {
+  return {
+    customType: HELPER_REQUEST_TYPE,
+    content:
+      '[The user picked a helper with /helper. This is not a message from the user.]\n' +
+      `You are the manager of a helper: provider "${provider}", model "${model}". The user asks you to use it. ` +
+      'Decide from this conversation what it should do, call helper_start with exactly that provider and model and ' +
+      'a complete task written by you, then call helper_result and tell the user the outcome. ' +
+      'If the conversation holds no work yet, ask the user what the helper should do and use this helper when they answer. ' +
+      `Talk to the user in the language they have been using, or ${language === 'th' ? 'Thai' : 'English'} if they have not written yet.`,
+    display: true,
+    details: { label: `${provider}/${model}`, picked: true },
+  };
 }
 
 /**
@@ -311,6 +333,7 @@ function reportMessage({ id, label, task, report, ok, files }) {
 module.exports = {
   createHelpers,
   reportMessage,
+  requestMessage,
   HELPER_TOOLS,
   HELPER_TOOL_NAMES,
   HELPER_MAX_RUNNING,

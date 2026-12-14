@@ -21,7 +21,7 @@ const { planProviders, FREE_PI_TOOL_NAMES, ZRO_PROVIDER, NVIDIA_PROVIDER, TOKENH
 const { listAccess, describeForTool, callProvider, PROVIDER_APIS } = require('./provider-apis');
 const { askWithProvider } = require('./provider-chat');
 const { ASK_MODEL_TIMEOUT_MS, askableProviders, createAskBudget } = require('./ask-model');
-const { createHelpers, HELPER_TOOL_NAMES } = require('./helper-agent');
+const { createHelpers, requestMessage, HELPER_TOOL_NAMES } = require('./helper-agent');
 const { detectClientVersion, upgradedClientVersion, FALLBACK_CLIENT_VERSION } = require('./client-version');
 const { COARENA_PROVIDER, coarenaProviderConfig, coarenaModelEntries, fetchCoarenaModels, retagModels, setCoarenaFreeTier } = require('./coarena');
 const {
@@ -4130,7 +4130,18 @@ const providerApiExtension = providerApiAccess.length
     },
     async startHelper(args) {
       if (!helpers) throw new Error('No provider with an API key is available for a helper.');
-      return helpers.startDirect(args);
+      const manager = session.model ? `${session.model.provider}/${session.model.id}` : '';
+      return helpers.startDirect({ ...args, manager });
+    },
+    /** No task typed: the chat's model manages the helper. Checked before it is asked. */
+    async managerRequest({ provider, model, language }) {
+      if (!helpers) throw new Error('No provider with an API key is available for a helper.');
+      await helpers.pick(provider, model);
+      const message = requestMessage(provider, model, language);
+      return {
+        label: message.details.label,
+        send: () => session.sendCustomMessage(message, { triggerTurn: true, deliverAs: 'followUp' }),
+      };
     },
     stopHelper: (id) => Boolean(helpers?.stopDirect(id)),
     /** Into the chat; with `answer` the chat's model reads it now and replies. */

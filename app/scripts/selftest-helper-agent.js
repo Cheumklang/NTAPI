@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { createHelpers, reportMessage, HELPER_TOOL_NAMES } = require('../src/helper-agent');
+const { createHelpers, reportMessage, requestMessage, HELPER_TOOL_NAMES } = require('../src/helper-agent');
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -200,6 +200,15 @@ const server = http.createServer((req, res) => {
   setTimeout(() => fifth.helpers.stopDirect(slow.id), 300);
   const stopped = await slow.done;
   check('its Stop button stops it', !stopped.ok && stopped.stopped, JSON.stringify(stopped));
+  // No task typed: the chat's model is told who it manages, and it writes the task.
+  script = { boss: [call('helper_start', { provider: 'mock', model: 'worker', task: 'from the manager' }), call('helper_result', { id: 'h3' }), { text: 'managed' }], worker: [{ text: 'did it' }] };
+  const ask = requestMessage('mock', 'worker');
+  await fifth.session.sendCustomMessage(ask, { triggerTurn: true, deliverAs: 'followUp' });
+  check(
+    'with no task the chat model manages the helper',
+    ask.content.includes('provider "mock", model "worker"') && fifth.session.messages.at(-1).content[0].text === 'managed' && results(fifth.session).some((r) => r.includes('did it')),
+    JSON.stringify(results(fifth.session))
+  );
   fifth.session.dispose();
 
   const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');

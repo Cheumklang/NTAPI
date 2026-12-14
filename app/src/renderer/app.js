@@ -703,16 +703,16 @@ const STRINGS = {
     helperDone: 'finished',
     helperFailed: 'did not finish',
     helperSent: 'task handed over',
-    helperProvider: 'Provider',
     helperModel: 'Model',
-    helperFilter: 'Type to narrow the models',
-    helperTask: 'Task',
-    helperTaskHint: 'Say the whole task, with file names. The helper knows nothing about this chat.',
+    helperFilter: 'Search models (“free”, a provider or a name)',
+    helperTask: 'Task (optional)',
+    helperTaskHint: 'Leave empty and this chat’s model manages the helper and gives it the work.',
     helperSameFile: 'The helper can edit files here and asks for approval as the chat does. Do not give the chat’s model the same file meanwhile.',
     helperStartBtn: 'Start helper',
     helperStopBtn: 'Stop',
     helperNone: 'No provider to use. Add an API key in Settings and tick the provider under “Ask another model”.',
-    helperEmptyTask: 'Write the task first.',
+    helperPickModel: 'Pick a model first.',
+    helperManaged: 'managed by this chat’s model',
     toolNoResult: 'result unknown',
     toolsUsed: '{n} tools used',
     toolsUsedOne: '1 tool used',
@@ -1573,16 +1573,16 @@ const STRINGS = {
     helperDone: 'ทำเสร็จแล้ว',
     helperFailed: 'ทำไม่สำเร็จ',
     helperSent: 'มอบงานแล้ว',
-    helperProvider: 'ผู้ให้บริการ',
     helperModel: 'รุ่น',
-    helperFilter: 'พิมพ์เพื่อกรองรุ่น',
-    helperTask: 'งาน',
-    helperTaskHint: 'บอกงานให้ครบพร้อมชื่อไฟล์ ผู้ช่วยไม่รู้เรื่องที่คุยในแชทนี้',
+    helperFilter: 'ค้นหารุ่น (พิมพ์ “ฟรี” ชื่อผู้ให้บริการ หรือชื่อรุ่น)',
+    helperTask: 'งาน (เว้นว่างได้)',
+    helperTaskHint: 'เว้นว่างได้ โมเดลของแชทนี้จะเป็นผู้จัดการและสั่งงานให้เอง',
     helperSameFile: 'ผู้ช่วยแก้ไฟล์ในโฟลเดอร์นี้ได้ และขออนุมัติเหมือนแชทหลัก ระหว่างนั้นอย่าสั่งแชทหลักแก้ไฟล์เดียวกัน',
     helperStartBtn: 'เรียกผู้ช่วย',
     helperStopBtn: 'หยุด',
     helperNone: 'ยังไม่มีผู้ให้บริการให้ใช้ ใส่คีย์ API ในตั้งค่า แล้วติ๊กในหัวข้อ “ถามโมเดลเจ้าอื่น”',
-    helperEmptyTask: 'พิมพ์งานก่อน',
+    helperPickModel: 'เลือกรุ่นก่อน',
+    helperManaged: 'โมเดลของแชทนี้เป็นผู้จัดการ',
     toolNoResult: 'ไม่ทราบผลลัพธ์',
     toolsUsed: 'ใช้เครื่องมือ {n} ครั้ง',
     toolsUsedOne: 'ใช้เครื่องมือ 1 ครั้ง',
@@ -17189,6 +17189,15 @@ const helperLabel = (label) => {
 function renderHelperReport(m) {
   const card = document.createElement('details');
   card.className = 'helper-report';
+  if (m.picked) {
+    // Only who was picked: the chat's model writes the task and reports below.
+    const line = document.createElement('summary');
+    line.append(providerLogoImg(String(m.label || '').split('/')[0]));
+    line.append(`${t('helperRowTitle')} · ${helperLabel(m.label)} · ${t('helperManaged')}`);
+    card.append(line);
+    transcript.appendChild(card);
+    return;
+  }
   card.open = true;
   const head = document.createElement('summary');
   head.append(providerLogoImg(String(m.label || '').split('/')[0]));
@@ -17233,57 +17242,118 @@ function paintHelperBar(view) {
   }
 }
 
-let helperChoices = [];
 let helperTab = null;
+/** The row picked in the dialog, as `{ provider, id }`. */
+let helperPicked = null;
 
-function paintHelperModels() {
-  const provider = helperChoices.find((p) => p.id === el('helperProvider').value);
-  const wanted = el('helperFilter').value.trim().toLowerCase();
-  const list = el('helperModel');
-  const kept = list.value || localStorage.getItem('helperModel');
-  list.textContent = '';
-  for (const model of provider?.models || []) {
-    if (wanted && !`${model.id} ${model.name}`.toLowerCase().includes(wanted)) continue;
-    list.add(new Option(model.name, model.id));
-  }
-  list.value = kept;
-  if (list.selectedIndex < 0) list.selectedIndex = 0;
+/** Same rows as the model picker (logo, free / paid), without the star. */
+function helperRow(model) {
+  const holder = modelOptionButton(model, helperPicked);
+  holder.querySelector('.model-star')?.remove();
+  holder.querySelector('.model-option').addEventListener('click', () => {
+    helperPicked = { provider: model.provider, id: model.id };
+    for (const row of el('helperModels').querySelectorAll('.model-option')) {
+      row.setAttribute('aria-selected', String(row.dataset.provider === model.provider && row.dataset.id === model.id));
+    }
+    el('helperError').textContent = '';
+  });
+  return holder;
 }
+
+/** One folder per provider, closed until asked for, free rows above paid ones. */
+function paintHelperModels(models) {
+  const list = el('helperModels');
+  list.replaceChildren();
+  const groups = FPProvider.groupModelsByProvider(models);
+  for (const group of groups) {
+    const section = document.createElement('div');
+    section.className = 'model-group collapsible';
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'model-group-head';
+    const mark = document.createElement('span');
+    mark.className = 'model-group-mark';
+    paintProviderMark(mark, group.provider);
+    const label = document.createElement('span');
+    label.className = 'model-group-name';
+    label.textContent = group.label;
+    const chev = document.createElement('span');
+    chev.className = 'model-group-chev';
+    chev.setAttribute('aria-hidden', 'true');
+    chev.textContent = '\u25BC';
+    const count = document.createElement('span');
+    count.className = 'model-group-count';
+    count.textContent = String(group.models.length);
+    head.append(mark, label, chev, count);
+    const body = document.createElement('div');
+    body.className = 'model-group-body';
+    for (const part of group.sections) {
+      const bucket = document.createElement('div');
+      bucket.className = 'model-section';
+      const sub = document.createElement('div');
+      sub.className = `model-section-head ${part.plan}`;
+      sub.textContent = t({ paid: 'planSectionPaid', unknown: 'planUnknown', free: 'planSectionFree' }[part.plan]);
+      const subCount = document.createElement('span');
+      subCount.className = 'model-section-count';
+      subCount.textContent = String(part.models.length);
+      sub.appendChild(subCount);
+      bucket.append(sub, ...part.models.map(helperRow));
+      body.appendChild(bucket);
+    }
+    section.append(head, body);
+    setGroupOpen(section, groups.length === 1 || group.models.some((m) => m.provider === helperPicked?.provider));
+    head.addEventListener('click', () => setGroupOpen(section, section.classList.contains('collapsed')));
+    list.appendChild(section);
+  }
+}
+
+el('helperFilter').addEventListener('input', () => {
+  const wanted = el('helperFilter').value.trim().toLowerCase();
+  for (const section of el('helperModels').querySelectorAll('.model-group')) {
+    let any = false;
+    for (const bucket of section.querySelectorAll('.model-section')) {
+      let shown = false;
+      for (const holder of bucket.querySelectorAll('.model-row')) {
+        holder.hidden = !holder.querySelector('.model-option').dataset.search.includes(wanted);
+        shown = shown || !holder.hidden;
+      }
+      bucket.hidden = !shown;
+      any = any || shown;
+    }
+    section.hidden = !any;
+    // A search opens what it found; clearing it closes back to the list of providers.
+    setGroupOpen(section, wanted ? any : Boolean(section.querySelector('[aria-selected="true"]')));
+  }
+});
 
 async function openHelperDialog() {
   const view = activeView();
   if (!view) return;
   const res = await api.helperOptions(view.tabId).catch(() => null);
   helperTab = view.tabId;
-  helperChoices = res?.providers || [];
-  const select = el('helperProvider');
-  select.textContent = '';
-  const nameOf = (id) => ASK_MODEL_PROVIDERS.find(([known]) => known === id)?.[1] || id;
-  for (const p of [...helperChoices].sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id), 'en'))) {
-    select.add(new Option(nameOf(p.id), p.id));
-  }
-  select.value = localStorage.getItem('helperProvider');
-  if (select.selectedIndex < 0) select.selectedIndex = 0;
+  const allowed = new Set((res?.providers || []).flatMap((p) => p.models.map((m) => modelKey({ provider: p.id, id: m.id }))));
+  const models = (view.models || []).filter((m) => allowed.has(modelKey(m)));
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem('helperPick'));
+  } catch {}
+  helperPicked = models.some((m) => m.provider === saved?.provider && m.id === saved?.id) ? saved : null;
   el('helperFilter').value = '';
-  el('helperModel').textContent = '';
-  paintHelperModels();
-  el('helperError').textContent = helperChoices.length ? '' : t('helperNone');
-  el('helperGo').disabled = !helperChoices.length;
+  paintHelperModels(models);
+  el('helperError').textContent = models.length ? '' : t('helperNone');
+  el('helperGo').disabled = !models.length;
   el('helperDialog').showModal();
-  el('helperTask').focus();
+  el('helperFilter').focus();
 }
 
-el('helperProvider').addEventListener('change', paintHelperModels);
-el('helperFilter').addEventListener('input', paintHelperModels);
 el('helperCancel').addEventListener('click', () => el('helperDialog').close());
 el('helperGo').addEventListener('click', async () => {
-  const provider = el('helperProvider').value;
-  const model = el('helperModel').value;
-  const task = el('helperTask').value.trim();
-  if (!task || !model) {
-    el('helperError').textContent = t('helperEmptyTask');
+  if (!helperPicked) {
+    el('helperError').textContent = t('helperPickModel');
     return;
   }
+  const { provider, id: model } = helperPicked;
+  const task = el('helperTask').value.trim();
   el('helperGo').disabled = true;
   const res = await api.helperStart({ tabId: helperTab, provider, model, task }).catch((err) => ({ ok: false, error: String(err) }));
   el('helperGo').disabled = false;
@@ -17291,8 +17361,7 @@ el('helperGo').addEventListener('click', async () => {
     el('helperError').textContent = res?.error || '';
     return;
   }
-  localStorage.setItem('helperProvider', provider);
-  localStorage.setItem('helperModel', model);
+  localStorage.setItem('helperPick', JSON.stringify(helperPicked));
   el('helperTask').value = '';
   el('helperDialog').close();
 });
