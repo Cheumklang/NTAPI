@@ -5253,3 +5253,8 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - ข้อจำกัด: AppImage ต้องมี libfuse2 (เครื่องนี้ยังไม่มี) · ติดตั้ง .deb ต้องใส่รหัส sudo เอง (ผมรันให้ไม่ได้)
 - ยังไม่ผูกเข้ากับ CI: workflow Release ยัง build แค่ Windows
 - ยังไม่ commit
+
+## 2026-12-14 — เปลี่ยนชื่อแอปภายในเป็น NTAPI พร้อม migration โปรไฟล์
+- `app.setName('NTAPI')` (เดิมคงชื่อ FreePi ไว้กันคีย์ถอดไม่ได้) + `src/user-data-migration.js` คัดลอกโปรไฟล์ `%APPDATA%\FreePi` → `%APPDATA%\NTAPI` ครั้งเดียวตอนเปิด (รวม `Local State` = กุญแจ safeStorage) จึงคีย์เดิมยังใช้ได้; โฟลเดอร์เก่าไม่ลบ, ไม่ทับโปรไฟล์ที่ใช้แล้ว, ล้มเหลวแบบไม่ทำให้แอปเปิดไม่ได้
+- เทสต์ใหม่ `selftest-user-data-migration.js` (9 ข้อ) อยู่ใน `npm test` → 147/147 · ทดสอบเปิดจริงด้วย HOME ชั่วคราว: ล็อก `[userData] copied ...` + `ui ready`, ไฟล์ `NTAPI/Local State` ถูกคัดลอก
+- ยังไม่ทดสอบบน Windows VM — ต้องลองก่อนถือว่าจบ (คีย์ที่ `encrypted:true` คือกรณีจริง)

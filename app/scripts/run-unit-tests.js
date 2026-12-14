@@ -28,6 +28,7 @@ const TESTS = [
   'selftest-skill-notes.js',
   'selftest-extension-lifecycle.js',
   'selftest-skill-scan.js',
+  'selftest-user-data-migration.js',
   'selftest-approval-policy.js',
   'selftest-approval-always.js',
   'selftest-approval-ui.js',

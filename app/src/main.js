@@ -57,18 +57,16 @@ if (process.argv.includes('--ntapi-splash')) {
   return;
 }
 
-/**
- * Keep the internal app name as "FreePi" even though the product is branded
- * NTAPI.
- *
- * Electron's safeStorage (Windows app-bound encryption) ties the encryption key
- * to the app name / userData folder. Renaming the app to "NTAPI" silently made
- * every saved provider key (Coarena, Zro, NVIDIA, Token Harbor) undecryptable,
- * so those providers dropped out of the model list and only FreePi was left.
- * Setting the old name here keeps existing keys readable; the UI, window title
- * and installer still say NTAPI.
- */
-app.setName('FreePi');
+const { migrateUserDataDir } = require('./user-data-migration');
+
+app.setName('NTAPI');
+// The profile folder is named after the app, and it holds the key that
+// decrypts saved provider keys. Copy the old folder once so an install from
+// before the rename keeps working (see user-data-migration.js).
+migrateUserDataDir({
+  configDir: app.getPath('appData'),
+  log: (message) => console.log('[userData]', message),
+});
 // Windows only shows toasts for an app whose AppUserModelID matches its
 // shortcut/installer entry; electron-builder stamps this same id.
 app.setAppUserModelId('ai.ntapi.desktop');
