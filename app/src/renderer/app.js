@@ -4494,9 +4494,12 @@ function renderModelPicker(view) {
   menuCurrent = current;
   paintModelTrigger(current);
   paintHelperButton();
-  // The list changed under an open helper menu: close it rather than mix the two.
-  if (helperMenu) closeModelMenu();
-  renderModelMenu(models, current);
+  if (helperMenu) {
+    // A catalog arriving while the helper is being chosen must not shut the menu.
+    const listed = new Set(helperMenu.map(modelKey));
+    helperMenu = models.filter((m) => listed.has(modelKey(m)));
+    renderModelMenu(helperMenu, helperPick);
+  } else renderModelMenu(models, current);
   syncModelMenuSelection();
 
   if (!models.length) closeModelMenu();
@@ -17180,6 +17183,7 @@ let helperMenu = null;
 function paintHelperButton() {
   const button = el('helperBtn');
   button.classList.toggle('on', Boolean(helperPick));
+  el('helperRemove').hidden = !helperPick;
   const known = (activeView()?.models || []).find((m) => helperPick && modelKey(m) === modelKey(helperPick));
   const name = helperPick ? known?.name || helperPick.id : t('helperOff');
   el('helperName').textContent = name;
@@ -17222,6 +17226,10 @@ async function openHelperMenu() {
 }
 
 el('helperBtn').addEventListener('click', openHelperMenu);
+el('helperRemove').addEventListener('click', () => {
+  closeModelMenu();
+  setHelper(null);
+});
 el('helperClear').addEventListener('click', () => {
   closeModelMenu({ focus: true });
   setHelper(null);

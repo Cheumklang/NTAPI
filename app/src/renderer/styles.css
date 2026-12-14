@@ -1102,8 +1102,22 @@ button { font-family: inherit; }
 
 /* The helper's button sits beside the model's and shares its menu. */
 .model-picker { display: flex; align-items: center; gap: 6px; }
-.model-picker-btn.helper-btn { min-width: 0; max-width: 190px; }
+/* Short on room, the helper button gives way first; the chat model keeps its name. */
+.model-picker-btn.helper-btn { flex: 0 0 auto; min-width: 0; max-width: 150px; }
+/* Set: the provider logo and the word; the model name is in the tooltip, so the
+   chat model beside it keeps its own name on screen. */
+.helper-btn.on .model-picker-name { display: none; }
+.helper-btn.on .model-picker-chevron { display: none; }
+/* A narrow window keeps only the logo; the name is in the tooltip. */
+@media (max-width: 1000px) { .helper-btn.on .model-picker-copy { display: none; } }
+.model-refresh[hidden] { display: none; }
 .helper-btn.on { border-color: var(--accent); }
+.helper-remove {
+  flex: 0 0 auto; width: 26px; height: 26px; margin-left: -2px; border: 1px solid var(--line);
+  border-radius: 50%; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer;
+}
+.helper-remove:hover { color: var(--danger); border-color: var(--danger); }
+.helper-remove[hidden] { display: none; }
 .helper-btn:not(.on) .model-picker-mark { display: none; }
 .model-menu-helper {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
