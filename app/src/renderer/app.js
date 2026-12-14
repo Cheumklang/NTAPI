@@ -703,6 +703,16 @@ const STRINGS = {
     helperDone: 'finished',
     helperFailed: 'did not finish',
     helperSent: 'task handed over',
+    helperProvider: 'Provider',
+    helperModel: 'Model',
+    helperFilter: 'Type to narrow the models',
+    helperTask: 'Task',
+    helperTaskHint: 'Say the whole task, with file names. The helper knows nothing about this chat.',
+    helperSameFile: 'The helper can edit files here and asks for approval as the chat does. Do not give the chat’s model the same file meanwhile.',
+    helperStartBtn: 'Start helper',
+    helperStopBtn: 'Stop',
+    helperNone: 'No provider to use. Add an API key in Settings and tick the provider under “Ask another model”.',
+    helperEmptyTask: 'Write the task first.',
     toolNoResult: 'result unknown',
     toolsUsed: '{n} tools used',
     toolsUsedOne: '1 tool used',
@@ -1563,6 +1573,16 @@ const STRINGS = {
     helperDone: 'ทำเสร็จแล้ว',
     helperFailed: 'ทำไม่สำเร็จ',
     helperSent: 'มอบงานแล้ว',
+    helperProvider: 'ผู้ให้บริการ',
+    helperModel: 'รุ่น',
+    helperFilter: 'พิมพ์เพื่อกรองรุ่น',
+    helperTask: 'งาน',
+    helperTaskHint: 'บอกงานให้ครบพร้อมชื่อไฟล์ ผู้ช่วยไม่รู้เรื่องที่คุยในแชทนี้',
+    helperSameFile: 'ผู้ช่วยแก้ไฟล์ในโฟลเดอร์นี้ได้ และขออนุมัติเหมือนแชทหลัก ระหว่างนั้นอย่าสั่งแชทหลักแก้ไฟล์เดียวกัน',
+    helperStartBtn: 'เรียกผู้ช่วย',
+    helperStopBtn: 'หยุด',
+    helperNone: 'ยังไม่มีผู้ให้บริการให้ใช้ ใส่คีย์ API ในตั้งค่า แล้วติ๊กในหัวข้อ “ถามโมเดลเจ้าอื่น”',
+    helperEmptyTask: 'พิมพ์งานก่อน',
     toolNoResult: 'ไม่ทราบผลลัพธ์',
     toolsUsed: 'ใช้เครื่องมือ {n} ครั้ง',
     toolsUsedOne: 'ใช้เครื่องมือ 1 ครั้ง',
@@ -4880,6 +4900,9 @@ function renderActiveTab() {
       // Under the bubble this step belongs to, so a turn drawn as four steps still
       // carries the one line that says what the whole turn cost.
       paintTokens(wrap, m.turn);
+    } else if (m.kind === 'helper') {
+      renderHelperReport(m);
+      currentAssistant = null;
     } else if (m.kind === 'compaction') {
       renderCompactionMark(m);
       currentAssistant = null;
@@ -7143,6 +7166,7 @@ function applyTabState(state, options = {}) {  if (!state) return;
     renderSessions(lastWorkspace);
     paintContext(state.stats || null, { clear: false });
     renderTodos(state.todos || []);
+    paintHelperBar(activeView());
     paintThinking(state.thinking || null);
     view.changes = state.changes || [];
     renderChangesBar(view.changes);
@@ -7243,6 +7267,7 @@ function applyTabState(state, options = {}) {  if (!state) return;
   renderSessions(lastWorkspace);
   paintContext(state.stats || null, { clear: tabChanged });
   renderTodos(state.todos || []);
+  paintHelperBar(activeView());
   paintThinking(state.thinking || null);
   view.changes = state.changes || [];
   renderChangesBar(view.changes);
@@ -11727,6 +11752,13 @@ input.addEventListener('keydown', (e) => {
       updateSendState();
       return;
     }
+    // Starting a helper is for exactly this moment, while the model is busy.
+    if (queuedCmd && queuedCmd.name === '/helper') {
+      input.value = '';
+      updateSendState();
+      queuedCmd.run();
+      return;
+    }
     queueMessage(text, pendingImages.slice());
     pendingImages = [];
     renderAttachments();
@@ -14445,6 +14477,14 @@ api.onToolUpdate((p) => {
 api.onHelper((p) => {
   const view = viewFor(p);
   if (!view) return;
+  if (String(p.callId).startsWith('direct-')) {
+    // No tool card stands for this one: it has its own line above the composer.
+    view.directHelpers = view.directHelpers || new Map();
+    if (p.state === 'running') view.directHelpers.set(p.callId, { ...view.directHelpers.get(p.callId), ...p });
+    else view.directHelpers.delete(p.callId);
+    if (view.tabId === activeTabId) paintHelperBar(view);
+    return;
+  }
   view.helpers = view.helpers || new Map();
   view.helpers.set(p.callId, { state: p.state, step: p.step || '' });
   if (!payloadTabIsActive(view)) return;
@@ -17137,6 +17177,133 @@ api.onQuestionClosed?.((p) => {
   if (questionCard && p?.id === questionCard.id) removeQuestionCard();
 });
 
+/* ------------------------- /helper ------------------------- */
+
+const helperLabel = (label) => {
+  const [provider, ...rest] = String(label || '').split('/');
+  const name = ASK_MODEL_PROVIDERS.find(([id]) => id === provider)?.[1] || provider;
+  return `${name} · ${rest.join('/')}`;
+};
+
+/** A finished helper in the chat: who, what it was asked, and what it said. */
+function renderHelperReport(m) {
+  const card = document.createElement('details');
+  card.className = 'helper-report';
+  card.open = true;
+  const head = document.createElement('summary');
+  head.append(providerLogoImg(String(m.label || '').split('/')[0]));
+  head.append(`${t('helperRowTitle')} · ${helperLabel(m.label)} · ${t(m.ok ? 'helperDone' : 'helperFailed')}`);
+  const task = document.createElement('p');
+  task.className = 'helper-report-task';
+  task.textContent = `${t('helperTask')}: ${m.task || ''}`;
+  const body = document.createElement('div');
+  body.className = 'body';
+  MD.renderInto(body, String(m.report || ''), { copiedLabel: t('copied') });
+  card.append(head, task, body);
+  if (m.files?.length) {
+    const files = document.createElement('p');
+    files.className = 'helper-report-task';
+    files.textContent = m.files.join(', ');
+    card.append(files);
+  }
+  transcript.appendChild(card);
+}
+
+/** One line per helper still working for this chat, each with its own Stop. */
+function paintHelperBar(view) {
+  const bar = el('helperBar');
+  if (!bar) return;
+  const running = [...(view?.directHelpers?.values() || [])];
+  bar.hidden = running.length === 0;
+  bar.textContent = '';
+  for (const helper of running) {
+    const row = document.createElement('div');
+    row.className = 'helper-bar-row';
+    const text = document.createElement('span');
+    text.textContent = [`${t('helperRowTitle')} · ${helperLabel(helper.label)}`, t('helperRunning'), helper.step]
+      .filter(Boolean)
+      .join(' · ');
+    const stop = document.createElement('button');
+    stop.type = 'button';
+    stop.className = 'ghost';
+    stop.textContent = t('helperStopBtn');
+    stop.addEventListener('click', () => api.helperStop(view.tabId, helper.id).catch(() => {}));
+    row.append(text, stop);
+    bar.append(row);
+  }
+}
+
+let helperChoices = [];
+let helperTab = null;
+
+function paintHelperModels() {
+  const provider = helperChoices.find((p) => p.id === el('helperProvider').value);
+  const wanted = el('helperFilter').value.trim().toLowerCase();
+  const list = el('helperModel');
+  const kept = list.value || localStorage.getItem('helperModel');
+  list.textContent = '';
+  for (const model of provider?.models || []) {
+    if (wanted && !`${model.id} ${model.name}`.toLowerCase().includes(wanted)) continue;
+    list.add(new Option(model.name, model.id));
+  }
+  list.value = kept;
+  if (list.selectedIndex < 0) list.selectedIndex = 0;
+}
+
+async function openHelperDialog() {
+  const view = activeView();
+  if (!view) return;
+  const res = await api.helperOptions(view.tabId).catch(() => null);
+  helperTab = view.tabId;
+  helperChoices = res?.providers || [];
+  const select = el('helperProvider');
+  select.textContent = '';
+  const nameOf = (id) => ASK_MODEL_PROVIDERS.find(([known]) => known === id)?.[1] || id;
+  for (const p of [...helperChoices].sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id), 'en'))) {
+    select.add(new Option(nameOf(p.id), p.id));
+  }
+  select.value = localStorage.getItem('helperProvider');
+  if (select.selectedIndex < 0) select.selectedIndex = 0;
+  el('helperFilter').value = '';
+  el('helperModel').textContent = '';
+  paintHelperModels();
+  el('helperError').textContent = helperChoices.length ? '' : t('helperNone');
+  el('helperGo').disabled = !helperChoices.length;
+  el('helperDialog').showModal();
+  el('helperTask').focus();
+}
+
+el('helperProvider').addEventListener('change', paintHelperModels);
+el('helperFilter').addEventListener('input', paintHelperModels);
+el('helperCancel').addEventListener('click', () => el('helperDialog').close());
+el('helperGo').addEventListener('click', async () => {
+  const provider = el('helperProvider').value;
+  const model = el('helperModel').value;
+  const task = el('helperTask').value.trim();
+  if (!task || !model) {
+    el('helperError').textContent = t('helperEmptyTask');
+    return;
+  }
+  el('helperGo').disabled = true;
+  const res = await api.helperStart({ tabId: helperTab, provider, model, task }).catch((err) => ({ ok: false, error: String(err) }));
+  el('helperGo').disabled = false;
+  if (!res?.ok) {
+    el('helperError').textContent = res?.error || '';
+    return;
+  }
+  localStorage.setItem('helperProvider', provider);
+  localStorage.setItem('helperModel', model);
+  el('helperTask').value = '';
+  el('helperDialog').close();
+});
+
+SLASH_COMMANDS.push({
+  name: '/helper',
+  en: 'Start a helper on another provider right away, without waiting for the model to decide',
+  th: 'เรียกผู้ช่วยจากผู้ให้บริการอื่นทันที ไม่ต้องรอโมเดลตัดสินใจ',
+  run: () => openHelperDialog(),
+});
+
 /* --------------------------- wiring: events ------------------------- */
 
 api.onTodos((p) => {
@@ -17144,6 +17311,16 @@ api.onTodos((p) => {
   if (!view) return;
   view.todos = p.items || [];
   if (view.tabId === activeTabId) renderTodos(view.todos);
+});
+
+api.onHelperReport((p) => {
+  const view = viewFor(p);
+  if (!view) return;
+  (view.messages = view.messages || []).push(p.item);
+  if (view.tabId !== activeTabId) return;
+  emptyState.hidden = true;
+  renderHelperReport(p.item);
+  scrollToBottom();
 });
 
 api.onQuestion((p) => {

@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { createHelpers, HELPER_TOOL_NAMES } = require('../src/helper-agent');
+const { createHelpers, reportMessage, HELPER_TOOL_NAMES } = require('../src/helper-agent');
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -173,6 +173,34 @@ const server = http.createServer((req, res) => {
     read('b.txt') === null && results(fourth.session).some((r) => r.startsWith('helper_result:true')),
     JSON.stringify(results(fourth.session))
   );
+
+  // 5. The person starts one with /helper: no model has to choose to.
+  script = {
+    boss: [{ text: 'own question' }, { text: 'read the report' }],
+    worker: [{ ...call('write', { path: 'd.txt', content: 'D' }), wait: 600 }, { text: 'wrote d.txt' }],
+  };
+  const fifth = await chat();
+  const run = await fifth.helpers.startDirect({ provider: 'mock', model: 'worker', task: 'write d.txt' });
+  await fifth.session.prompt('something else');
+  const outcome = await run.done;
+  check('a new question does not stop a helper the person started', outcome.ok && read('d.txt') === 'D', JSON.stringify(outcome));
+  const message = reportMessage(outcome);
+  await fifth.session.sendCustomMessage(message, { triggerTurn: true, deliverAs: 'followUp' });
+  const roles = fifth.session.messages.map((m) => m.role);
+  check('the chat model reads the report and answers', roles.at(-2) === 'custom' && roles.at(-1) === 'assistant', roles.join(' '));
+  check('the report is not counted as something the person said', roles.filter((r) => r === 'user').length === 1, roles.join(' '));
+  check('the report carries the task and the changed file', message.content.includes('write d.txt') && message.details.files.join() === 'd.txt', message.content);
+  const refusedStart = await fifth.helpers.startDirect({ provider: 'free-pi', model: 'x', task: 't' }).then(
+    () => false,
+    (err) => /No helper on/.test(err.message)
+  );
+  check('a provider that is not allowed cannot be started by hand either', refusedStart);
+  script = { boss: [], worker: [{ text: 'slow', wait: 1500 }] };
+  const slow = await fifth.helpers.startDirect({ provider: 'mock', model: 'worker', task: 'wait' });
+  setTimeout(() => fifth.helpers.stopDirect(slow.id), 300);
+  const stopped = await slow.done;
+  check('its Stop button stops it', !stopped.ok && stopped.stopped, JSON.stringify(stopped));
+  fifth.session.dispose();
 
   const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
   const bridge = src('ntapi-bridge.js');

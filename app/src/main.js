@@ -245,6 +245,7 @@ const { checkOpenaiKey, OPENAI_BASE_URL } = require('./openai');
 const { checkGrokKey, GROK_BASE_URL } = require('./grok');
 const { PROVIDER_APIS } = require('./provider-apis');
 const { checkPollinationsKey } = require('./pollinations');
+const { reportMessage } = require('./helper-agent');
 const { focusExistingWindow } = require('./single-instance');
 const { isUserAbort } = require('./turn-abort');
 const { createLoopGuard } = require('./thinking-loop');
@@ -3157,6 +3158,10 @@ function messagesForUi(messages) {
     if (!m || m.role === 'system') continue;
 
     if (m.role === 'custom') {
+      if (m.customType === 'ntapi.helper-report') {
+        out.push({ kind: 'helper', ...(m.details || {}), ts: m.timestamp });
+        continue;
+      }
       // A turn put back after a limit or an overflow dropped it. Drawn as the two
       // bubbles it stood for, so the reader gets back exactly the words they
       // watched stream in.
@@ -7575,6 +7580,32 @@ async function deliverPeerMessage(fromTabId, toTabId, text) {
   sendTab(toTabId, 'agent:notice', { key: 'notice.peerMessage', params: { from: fromName, preview } });
   return { ok: true, to: peerName(toTabId) };
 }
+
+/** `/helper`: the app starts the helper, so it does not depend on the model choosing to. */
+async function startDirectHelper({ tabId, provider, model, task } = {}) {
+  const { tabId: id, tab } = tabFor(tabId);
+  const { handle } = tab;
+  let run;
+  try {
+    run = await handle.startHelper({ provider, model, task });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+  run.done
+    .then(async (result) => {
+      // The chat was closed or replaced meanwhile: there is nowhere to put it.
+      if (tabs.get(id)?.handle !== handle) return;
+      const message = reportMessage(result);
+      sendTab(id, 'agent:helperReport', { item: { kind: 'helper', ...message.details, ts: Date.now() } });
+      await handle.deliverHelperReport(message, result.ok && !result.stopped);
+    })
+    .catch((err) => reportTabError(id, err instanceof Error ? err.message : String(err)));
+  return { ok: true, id: run.id, label: run.label };
+}
+
+ipcMain.handle('helper:options', (_e, tabId) => tabFor(tabId).tab.handle.helperOptions());
+ipcMain.handle('helper:start', (_e, args) => startDirectHelper(args));
+ipcMain.handle('helper:stop', (_e, { tabId, id } = {}) => tabFor(tabId).tab.handle.stopHelper(id));
 
 /** Back up a file before a helper changes it; the returned call records the diff. */
 async function trackHelperFile(tabId, toolName, args) {

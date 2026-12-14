@@ -4114,6 +4114,28 @@ const providerApiExtension = providerApiAccess.length
     /** Let a paused agent take its next step. */
     resume: () => pauseGate.resume(),
     paused: () => pauseGate.isPaused(),
+    /** `/helper`: the providers a helper may use here, with their models. */
+    async helperOptions() {
+      if (!helpers) return { providers: [] };
+      const available = await services.modelRuntime.getAvailable();
+      return {
+        providers: helpers
+          .providers()
+          .map((id) => ({
+            id,
+            models: available.filter((m) => m.provider === id).map((m) => ({ id: m.id, name: m.name || m.id })),
+          }))
+          .filter((p) => p.models.length),
+      };
+    },
+    async startHelper(args) {
+      if (!helpers) throw new Error('No provider with an API key is available for a helper.');
+      return helpers.startDirect(args);
+    },
+    stopHelper: (id) => Boolean(helpers?.stopDirect(id)),
+    /** Into the chat; with `answer` the chat's model reads it now and replies. */
+    deliverHelperReport: (message, answer) =>
+      session.sendCustomMessage(message, answer ? { triggerTurn: true, deliverAs: 'followUp' } : undefined),
     /** Stop goes to the helpers too: they run outside the main turn. */
     abortHelpers: () => helpers?.abortAll(),
     dispose() {

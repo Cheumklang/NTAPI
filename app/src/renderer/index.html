@@ -853,6 +853,7 @@
                crowded the composer. The same review dialog is still reachable
                from the command palette (Ctrl+P → "Changes in this session"). -->
           <div id="todoPanel" class="todo-panel" hidden role="status" aria-live="polite"></div>
+          <div id="helperBar" class="helper-bar" hidden role="status" aria-live="polite"></div>
           <!-- Questions the agent asks (ask_user) sit here, above the composer, until answered. -->
           <div id="questionDock" class="question-dock" hidden></div>
           <div id="notice" class="notice" hidden>
@@ -2005,6 +2006,24 @@
         </div>
       </dialog>
     </div>
+
+    <!-- /helper: the person picks who helps and says the task; the app starts it. -->
+    <dialog id="helperDialog" class="crop-dialog helper-dialog" aria-labelledby="helperDialogTitle">
+      <h3 id="helperDialogTitle" data-i18n="helperRowTitle">Helper</h3>
+      <label for="helperProvider" data-i18n="helperProvider">Provider</label>
+      <select id="helperProvider"></select>
+      <label for="helperModel" data-i18n="helperModel">Model</label>
+      <input id="helperFilter" type="text" data-i18n-ph="helperFilter" />
+      <select id="helperModel" size="6"></select>
+      <label for="helperTask" data-i18n="helperTask">Task</label>
+      <textarea id="helperTask" rows="4" data-i18n-ph="helperTaskHint"></textarea>
+      <p class="settings-hint" data-i18n="helperSameFile"></p>
+      <p id="helperError" class="settings-hint" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="helperCancel" type="button" class="ghost" data-i18n="cancel">Cancel</button>
+        <button id="helperGo" type="button" class="primary-btn" data-i18n="helperStartBtn">Start helper</button>
+      </div>
+    </dialog>
 
     <!--
       First run: the terms and the privacy notice have to be shown before the
