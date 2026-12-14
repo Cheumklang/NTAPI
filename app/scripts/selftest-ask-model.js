@@ -141,6 +141,18 @@ function fakeFetch(status, body, seen) {
   check('saved list keeps plain ids once', JSON.stringify(saved) === '["openai","deepseek"]', JSON.stringify(saved));
   check('an empty saved list means none', JSON.stringify(cleanAskModelList([])) === '[]');
 
+  const src = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', f), 'utf8');
+  const ui = src('renderer/app.js');
+  check('an ask shows provider and model on its row', /providerLabel\(args\.provider\)\} · \$\{args\.model/.test(ui));
+  check('an ask stays visible while tool cards are folded', /paintAskRows\(wrap, toggle, cards\);/.test(ui));
+  check('a failed ask is marked failed, live and in history', /const fail = \(text\) => \{\s*throw new Error\(text\);/.test(src('ntapi-bridge.js')));
+
+  require('../src/renderer/provider-ui.js');
+  const UI = globalThis.FPProvider;
+  const listed = [...ui.match(/const ASK_MODEL_PROVIDERS = \[([\s\S]*?)\n\];/)[1].matchAll(/\['([a-z0-9]+)',/g)].map((m) => m[1]);
+  const bare = listed.filter((id) => !require('node:fs').existsSync(require('node:path').join(__dirname, '..', 'src', 'renderer', UI.providerLogoPath(id) || 'none')));
+  check('every askable provider has a logo file', listed.length > 10 && bare.length === 0, bare.join(','));
+
   clearInterval(keepAlive);
   if (failed) {
     console.error(`\n${failed} check(s) failed`);

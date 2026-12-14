@@ -259,6 +259,7 @@ contextBridge.exposeInMainWorld('ntapi', {
   onToolStart: on('agent:toolStart'),
   onToolUpdate: on('agent:toolUpdate'),
   onToolEnd: on('agent:toolEnd'),
+  onHelper: on('agent:helper'),
   onNotice: on('agent:notice'),
   // A compaction that is still running: the bar stays until `running: false`.
   onCompaction: on('agent:compaction'),

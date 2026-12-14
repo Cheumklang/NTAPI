@@ -2674,6 +2674,7 @@ function handleThinkingLoop(tabId, tab) {
 async function abortLoopingTurn(tabId, tab) {
   tab.paused = false;
   try { tab.handle.resume(); } catch {}
+  tab.handle.abortHelpers?.();
   // A blocked ask_user would otherwise keep the turn alive after the stop.
   for (const [qid, pending] of questions) {
     if (pending.tabId !== tabId) continue;
@@ -3967,6 +3968,9 @@ async function attachTab(tabId, manager, cwd) {
     })(),
     // A chat with its own folder asks before it goes anywhere else.
     chatGuard: chatFolder.isManagedChatFolder(cwd) ? outsideGate(tabId, cwd) : null,
+    // The helper agent: its row in the chat, and its edits in the review panel.
+    onHelper: (state) => sendTab(tabId, 'agent:helper', state),
+    trackHelperFile: (toolName, args) => trackHelperFile(tabId, toolName, args),
     // Live checklist the model keeps for multi-step work.
     onTodo: (items) => sendTab(tabId, 'agent:todos', { items }),
     // The agent may ask a question instead of guessing; the window answers it.
@@ -4047,6 +4051,7 @@ async function attachTab(tabId, manager, cwd) {
     tabs.get(tabId).fallbackName = deriveName(handle.session.messages, cwd);
   }
 
+  planCatalogRefresh();
   return tabState(tabId);
 }
 
@@ -5041,7 +5046,7 @@ async function coarenaStatus() {
  * provider that could not be read is named in `errors` rather than silently
  * leaving its old rows in place.
  */
-ipcMain.handle('models:refresh', async () => {
+async function refreshAllCatalogs({ startup = false } = {}) {
   let counts = {};
   const errors = [];
   let tabsTouched = 0;
@@ -5058,10 +5063,38 @@ ipcMain.handle('models:refresh', async () => {
       errors.push({ provider: 'tab', error: err instanceof Error ? err.message : String(err) });
     }
     sendTab(tabId, 'model:changed', { model: tab.handle.session?.model || null });
+    // The start-up check is nobody's click: never repaint a chat mid-answer.
+    if (startup && (tab.busy || tab.handle.session?.isStreaming)) continue;
     sendTab(tabId, 'agent:history', { state: tabState(tabId) });
   }
   return { ok: errors.length === 0, counts, errors, tabs: tabsTouched };
-});
+}
+ipcMain.handle('models:refresh', () => refreshAllCatalogs());
+
+/*
+ * Ask every provider for its current list once per launch, so new models and
+ * free/paid labels show up without anyone pressing the button. A saved list
+ * opens the first chat at once; this replaces it a few seconds later.
+ */
+const AUTO_REFRESH_DELAY_MS = 8000;
+const AUTO_REFRESH_RETRY_MS = 30000;
+let autoRefreshPlanned = false;
+function planCatalogRefresh(delay = AUTO_REFRESH_DELAY_MS) {
+  if (autoRefreshPlanned) return;
+  autoRefreshPlanned = true;
+  setTimeout(() => {
+    autoRefreshPlanned = false;
+    // Offline, a resolver can only name its first model: keep the saved list.
+    // A running turn must not have its provider swapped under it.
+    const busy = [...tabs.values()].some((t) => t.busy || t.handle?.session?.isStreaming);
+    if (!net.isOnline() || busy) return planCatalogRefresh(AUTO_REFRESH_RETRY_MS);
+    // Stays true from here: one successful start-up check is enough.
+    autoRefreshPlanned = true;
+    refreshAllCatalogs({ startup: true })
+      .then((r) => console.log(`[catalogs] start-up check: ${JSON.stringify(r.counts)} errors=${r.errors.length}`))
+      .catch((err) => console.log('[catalogs] start-up check failed:', err.message));
+  }, delay);
+}
 
 /* ------------------------------- ntfy ---------------------------------- */
 
@@ -7539,6 +7572,37 @@ async function deliverPeerMessage(fromTabId, toTabId, text) {
   return { ok: true, to: peerName(toTabId) };
 }
 
+/** Back up a file before a helper changes it; the returned call records the diff. */
+async function trackHelperFile(tabId, toolName, args) {
+  const tab = tabs.get(tabId);
+  const rawPath = fileToolTarget(toolName, args);
+  if (!tab || !rawPath) return null;
+  const file = path.isAbsolute(rawPath) ? rawPath : path.join(tab.cwd, rawPath);
+  let before = '';
+  let existed = true;
+  try {
+    before = await fs.promises.readFile(file, 'utf8');
+  } catch {
+    existed = false;
+  }
+  if (!tab.fileBackup.has(file)) tab.fileBackup.set(file, { before, existed });
+  return async () => {
+    try {
+      const d = diffLines(before, await fs.promises.readFile(file, 'utf8'));
+      if (d.added || d.removed) {
+        recordChange(tab, {
+          path: file,
+          file: path.basename(file),
+          added: d.added,
+          removed: d.removed,
+          hunks: d.hunks,
+          truncated: d.truncated,
+        });
+      }
+    } catch {}
+  };
+}
+
 /* Pause/Play: freeze the agent between steps without killing the step in flight.
  * The gate lives in the session (see ntapi-bridge createPauseGate); here we only
  * flip it per tab and tell the window so its button can show the state. */
@@ -7598,6 +7662,7 @@ async function abortTabTurn(tabId) {
   // its own.
   tab.userAbort = { seq: tab.promptSeq || 0, at: Date.now() };
   sendTab(id, 'agent:busy', { busy: false });
+  tab.handle.abortHelpers?.();
   try {
     await Promise.race([
       tab.handle.session.abort(),

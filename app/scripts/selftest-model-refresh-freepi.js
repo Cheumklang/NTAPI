@@ -57,6 +57,9 @@ check(
   'the handler repaints the picker of every chat it refreshed',
   /sendTab\(tabId, 'agent:history', \{ state: tabState\(tabId\) \}\)/.test(main)
 );
+check('the lists are checked once after start-up', /planCatalogRefresh\(\);\s*\n\s*return tabState\(tabId\);/.test(main));
+check('the start-up check waits while offline or mid-turn', /!net\.isOnline\(\) \|\| busy\) return planCatalogRefresh/.test(main));
+check('the button and the start-up check run the same code', /ipcMain\.handle\('models:refresh', \(\) => refreshAllCatalogs\(\)\)/.test(main));
 
 if (failed) {
   console.error(`\n${failed} failure(s)`);

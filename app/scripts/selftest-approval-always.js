@@ -106,7 +106,7 @@ check('and answering does not quietly set the policy', !/setApprovalPolicy/.test
 /* ----------------------------------------------------- run the real function */
 
 function harness({ always, allow, pending = 'approval-7' } = {}) {
-  const calls = { respond: [], mode: [], toast: 0 };
+  const calls = { respond: [], mode: [], toast: 0, shown: [] };
   // One element, not a fresh one per call: the dialog's hidden flag is the point.
   const overlayEl = { hidden: false };
   const scope = {
@@ -114,6 +114,9 @@ function harness({ always, allow, pending = 'approval-7' } = {}) {
     overlayEl,
     approvalOverlay: () => overlayEl,
     input: { focus() {} },
+    // Requests that arrived while the dialog was open, and the one that shows the next.
+    approvalQueue: [],
+    showApproval: (request) => calls.shown.push(request.id),
     t: (key) => key,
     api: {
       respondApproval: async (id, value) => {
@@ -156,6 +159,16 @@ function harness({ always, allow, pending = 'approval-7' } = {}) {
   await nothingWaiting.fn(true, { always: true });
   check('always with no dialog still sets the setting', nothingWaiting.calls.mode[0]?.policy === 'allow');
   check('and answers nothing', nothingWaiting.calls.respond.length === 0);
+
+  const two = harness();
+  two.scope.approvalQueue.push({ id: 'approval-8' });
+  await two.fn(true);
+  check('the next waiting request is shown after an answer', two.calls.shown.join() === 'approval-8');
+
+  const both = harness();
+  both.scope.approvalQueue.push({ id: 'approval-8' });
+  await both.fn(true, { always: true });
+  check('always also answers the requests already waiting', both.calls.respond.map((r) => r[0]).join() === 'approval-7,approval-8');
 
   if (failed) {
     console.error(`\n${failed} failure(s)`);

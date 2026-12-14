@@ -11,7 +11,7 @@
  * Where the flag comes from, in order of trust:
  *   1. an explicit `plan` on the entry — Zro and NVIDIA publish no price in
  *      their model list, so their catalogs state it here;
- *   2. FreePi's own `free: true|false` (paid routes carry a `usage_x` cost
+ *   2. FreePi's `access` (`free_unlimited`, `free`), then its `free: true|false` (paid routes carry a `usage_x` cost
  *      multiplier such as "18" or "295");
  *   3. a `:free` id suffix — how Token Harbor marks its free routes;
  *   4. Coarena's `pricing` block, where zero on both sides means free.
@@ -39,6 +39,9 @@ function isDeepSeekModel(model) {
 function planOf(model) {
   if (!model) return 'free';
   if (model.plan === 'paid' || model.plan === 'free') return model.plan;
+  // FreePi's `access` is its own grouping: its "free" routes say `free: false`
+  // because they draw on the daily credits, yet it lists them as free.
+  if (model.access === 'free' || model.access === 'free_unlimited') return 'free';
   if (model.free === false) return 'paid';
   if (model.free === true) return 'free';
   if (typeof model.id === 'string' && model.id.endsWith(':free')) return 'free';

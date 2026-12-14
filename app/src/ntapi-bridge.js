@@ -21,6 +21,7 @@ const { planProviders, FREE_PI_TOOL_NAMES, ZRO_PROVIDER, NVIDIA_PROVIDER, TOKENH
 const { listAccess, describeForTool, callProvider, PROVIDER_APIS } = require('./provider-apis');
 const { askWithProvider } = require('./provider-chat');
 const { ASK_MODEL_TIMEOUT_MS, askableProviders, createAskBudget } = require('./ask-model');
+const { createHelpers, HELPER_TOOL_NAMES } = require('./helper-agent');
 const { detectClientVersion, upgradedClientVersion, FALLBACK_CLIENT_VERSION } = require('./client-version');
 const { COARENA_PROVIDER, coarenaProviderConfig, coarenaModelEntries, fetchCoarenaModels, retagModels, setCoarenaFreeTier } = require('./coarena');
 const {
@@ -285,6 +286,9 @@ function modelEntry(provider, model) {
     // The price per million tokens, when the provider publishes one. The window
     // shows it in the language's currency, so it has to reach the renderer.
     cost: model.cost || null,
+    // FreePi's free group and how fast a route draws the daily credits.
+    access: model.access,
+    usageX: model.usage_x || undefined,
   };
 }
 
@@ -918,6 +922,10 @@ async function createNtapiSession(options) {
     extraSkillPaths = [],
     /** `(toolCall, userTexts) => Promise<reason|null>`: set for a chat with its own folder. */
     chatGuard = null,
+    /** `(toolName, args) => Promise<done>`: keeps a helper's file change reviewable. */
+    trackHelperFile = null,
+    /** `({ callId, state, step })`: what a helper is doing, for its row in the chat. */
+    onHelper = () => {},
     userProfile = null,
     /** Folder (relative to cwd, or absolute) where generate_image saves files. */    imagesDir = 'images',
     /** Folder for downloaded files. Empty means no policy is injected. */
@@ -1280,6 +1288,45 @@ async function createNtapiSession(options) {
     return port ? Number(port) : null;
   }
 
+  // Permission for guarded tools. The helper agent passes through the same one.
+  const approvalGate = (pi, who) => {
+    if (typeof requestApproval !== 'function') return;
+    pi.on('tool_call', async (event) => {
+      if (!isGuardedTool(event.toolName, guardedTools)) return undefined;
+      console.log(`[approval] guarded tool call: ${event.toolName}`);
+      const isMcp = String(event.toolName).startsWith('mcp__');
+      let allowed = false;
+      try {
+        allowed = await requestApproval({
+          toolName: event.toolName,
+          // MCP tools arrive as `mcp__server__tool`; show a readable label.
+          label: who + (isMcp ? mcpToolLabel(event.toolName) : event.toolName),
+          kind: isMcp ? 'mcp' : 'tool',
+          // pi's `tool_call` event carries the arguments as `input`.
+          args: event.input ?? event.toolCall?.arguments ?? event.args ?? {},
+        });
+			} catch (err) {
+				console.log(`[approval] ${event.toolName} request failed:`, err && err.stack ? err.stack : err);
+				return {
+					block: true,
+					reason:
+						`${event.toolName} could not ask for approval because the app hit an internal error ` +
+						`(${err && err.message ? err.message : String(err)}). This is a bug, NOT a refusal — ` +
+						`tell the user the approval system is broken and stop trying this tool.`,
+				};
+			}
+      if (!allowed) {
+        return {
+          block: true,
+          reason:
+            `${event.toolName} was not approved. The user saw no dialog, or refused it. ` +
+            `Do not claim they refused — tell them the request did not go through and let them retry.`,
+        };
+      }
+      return undefined;
+    });
+  };
+
   const providerExtension = {
     name: 'ntapi-provider',
     factory(pi) {
@@ -1420,42 +1467,7 @@ async function createNtapiSession(options) {
       // No session-wide Authorization override: each provider config carries
       // its own apiKey and pi-ai sets the Bearer header per request.
 
-      if (typeof requestApproval === 'function') {
-        pi.on('tool_call', async (event) => {
-          if (!isGuardedTool(event.toolName, guardedTools)) return undefined;
-          console.log(`[approval] guarded tool call: ${event.toolName}`);
-          const isMcp = String(event.toolName).startsWith('mcp__');
-          let allowed = false;
-          try {
-            allowed = await requestApproval({
-              toolName: event.toolName,
-              // MCP tools arrive as `mcp__server__tool`; show a readable label.
-              label: isMcp ? mcpToolLabel(event.toolName) : event.toolName,
-              kind: isMcp ? 'mcp' : 'tool',
-              // pi's `tool_call` event carries the arguments as `input`.
-              args: event.input ?? event.toolCall?.arguments ?? event.args ?? {},
-            });
-			} catch (err) {
-				console.log(`[approval] ${event.toolName} request failed:`, err && err.stack ? err.stack : err);
-				return {
-					block: true,
-					reason:
-						`${event.toolName} could not ask for approval because the app hit an internal error ` +
-						`(${err && err.message ? err.message : String(err)}). This is a bug, NOT a refusal — ` +
-						`tell the user the approval system is broken and stop trying this tool.`,
-				};
-			}
-          if (!allowed) {
-            return {
-              block: true,
-              reason:
-                `${event.toolName} was not approved. The user saw no dialog, or refused it. ` +
-                `Do not claim they refused — tell them the request did not go through and let them retry.`,
-            };
-          }
-          return undefined;
-        });
-      }
+      approvalGate(pi, '');
     },
   };
 
@@ -1873,18 +1885,20 @@ async function createNtapiSession(options) {
     },
   };
 
+  const saidBy = (manager) =>
+    (manager?.getBranch() || [])
+      .filter((e) => e.type === 'message' && e.message?.role === 'user')
+      .map((e) => {
+        const c = e.message.content;
+        return typeof c === 'string' ? c : (c || []).map((part) => part.text || '').join('\n');
+      });
+
   const chatGuardExtension = {
     name: 'ntapi-chat-guard',
     factory(pi) {
       pi.on('tool_call', async (event, ctx) => {
         if (!chatGuard) return undefined;
-        const said = (ctx?.sessionManager?.getBranch() || [])
-          .filter((e) => e.type === 'message' && e.message?.role === 'user')
-          .map((e) => {
-            const c = e.message.content;
-            return typeof c === 'string' ? c : (c || []).map((part) => part.text || '').join('\n');
-          });
-        const reason = await chatGuard(event, said);
+        const reason = await chatGuard(event, saidBy(ctx?.sessionManager));
         return reason ? { block: true, reason } : undefined;
       });
     },
@@ -2775,7 +2789,10 @@ const askModelExtension = askModelProviders.length
             required: ['provider', 'model', 'prompt'],
           },
           async execute(_id, params) {
-            const fail = (text) => ({ content: [{ type: 'text', text }], details: { ok: false } });
+            // Thrown, so the call is marked failed here and in the saved history.
+            const fail = (text) => {
+              throw new Error(text);
+            };
             const spent = askBudget.take();
             if (!spent.ok) {
               return fail(`ถามโมเดลอื่นครบ ${askBudget.limit} ครั้งสำหรับคำถามนี้แล้ว ตอบผู้ใช้ด้วยสิ่งที่มีอยู่`);
@@ -2912,6 +2929,7 @@ const providerApiExtension = providerApiAccess.length
     // provider key otherwise (see freePiReady in the tool bodies).
     ...SAFE_TOOLS,
     ...FREE_PI_TOOL_NAMES,
+    ...(askModelProviders.length ? HELPER_TOOL_NAMES : []),
     ...browserToolAllowList,
     ...systemToolAllowList,
     // The checklist is registered in every session; missing from this list it is
@@ -2951,6 +2969,35 @@ const providerApiExtension = providerApiAccess.length
     },
     { projectTrusted: true }
   );
+
+  // Delegation inside this chat, on the providers ticked for `ask_model`.
+  const helpers = askModelProviders.length
+    ? createHelpers({
+        sdk,
+        cwd,
+        agentDir: skillsAgentDir || agentDir,
+        settingsManager,
+        modelRuntime: () => services.modelRuntime,
+        providers: () => {
+          const ticked = typeof askModelAllowed === 'function' ? askModelAllowed() : null;
+          return Array.isArray(ticked) ? askModelProviders.filter((id) => ticked.includes(id)) : askModelProviders;
+        },
+        gates: [
+          pauseGate.extension.factory,
+          binaryGuardExtension.factory,
+          // Only what the person said counts as permission, never the helper's task.
+          (pi) =>
+            pi.on('tool_call', async (event) => {
+              if (!chatGuard) return undefined;
+              const reason = await chatGuard(event, saidBy(visionSession?.sessionManager));
+              return reason ? { block: true, reason } : undefined;
+            }),
+          (pi) => approvalGate(pi, 'ผู้ช่วย · '),
+        ],
+        trackFile: trackHelperFile,
+        onState: onHelper,
+      })
+    : null;
 
   const sdkTrace = (label, ms) => {
     if (process.env.NTAPI_BOOT_TRACE) console.log(`[boot-sdk] ${label} ${ms}ms`);
@@ -2994,6 +3041,7 @@ const providerApiExtension = providerApiAccess.length
           ...(askUserExtension ? [askUserExtension] : []),
           ...(providerApiExtension ? [providerApiExtension] : []),
           ...(askModelExtension ? [askModelExtension] : []),
+          ...(helpers ? [helpers.extension] : []),
           // The CLI loads these as built-in extensions; an SDK session must add
           // them explicitly. MCP is opt-in and reads the app's own `mcp.json`
           // (not the SDK's hidden agent dir), so the config is easy to find.
@@ -3965,7 +4013,10 @@ const providerApiExtension = providerApiAccess.length
     /** Let a paused agent take its next step. */
     resume: () => pauseGate.resume(),
     paused: () => pauseGate.isPaused(),
+    /** Stop goes to the helpers too: they run outside the main turn. */
+    abortHelpers: () => helpers?.abortAll(),
     dispose() {
+      helpers?.abortAll();
       try {
         session.dispose();
       } catch {}

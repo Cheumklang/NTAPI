@@ -186,7 +186,7 @@ const STRINGS = {
       'When a conversation comes close to what the model can hold, the app pauses, summarises the older part, and carries on with the same task instead of stopping. Turning this off means a long job can end at the limit.',
     askModelHead: 'Ask other models',
     askModelHint:
-      'Pick the providers the chat’s model may ask through the ask_model tool. Only providers with a saved key are ever called.',
+      'Pick the providers the chat’s model may ask, or hand a task to as a helper that can read and edit files here. Only providers with a saved key are ever called.',
     chatBackgroundHint:
       'Pick a picture and it is copied into this app\u2019s own folder, then drawn behind the chat. Nothing is uploaded anywhere.',
     chooseImage: 'Choose image…',
@@ -694,6 +694,15 @@ const STRINGS = {
     toolRunning: 'running…',
     toolFailed: 'failed',
     toolDone: 'done',
+    askRowTitle: 'Asking another model',
+    askWaiting: 'waiting for the answer',
+    askAnswered: 'answered',
+    askFailed: 'no answer',
+    helperRowTitle: 'Helper',
+    helperRunning: 'working',
+    helperDone: 'finished',
+    helperFailed: 'did not finish',
+    helperSent: 'task handed over',
     toolNoResult: 'result unknown',
     toolsUsed: '{n} tools used',
     toolsUsedOne: '1 tool used',
@@ -1045,7 +1054,7 @@ const STRINGS = {
       'เมื่อแชทใกล้เต็มความจำของโมเดล แอปจะหยุดพัก สรุปส่วนเก่าให้สั้นลง แล้วทำงานที่ค้างไว้ต่อให้เอง — ปิดสวิตช์นี้ งานยาว ๆ อาจหยุดกลางทางเพราะไม่มีที่เหลือ',
     askModelHead: 'ถามโมเดลเจ้าอื่น',
     askModelHint:
-      'เลือกเจ้าที่โมเดลในแชทถามได้ผ่านเครื่องมือ ask_model — เรียกเฉพาะเจ้าที่บันทึกคีย์ไว้เท่านั้น',
+      'เลือกเจ้าที่โมเดลในแชทถามได้ หรือมอบงานให้เป็นผู้ช่วย (อ่านและแก้ไฟล์ในโฟลเดอร์งานได้) — เรียกเฉพาะเจ้าที่บันทึกคีย์ไว้เท่านั้น',
     chatBackgroundHint:
       'เลือกรูปแล้วโปรแกรมจะก๊อปเก็บไว้ในโฟลเดอร์ของตัวเอง แล้ววาดเป็นพื้นหลังหลังแชท — ไม่มีการอัปโหลดไปที่ไหน',
     chooseImage: 'เลือกรูป…',
@@ -1545,6 +1554,15 @@ const STRINGS = {
     toolRunning: 'กำลังรัน…',
     toolFailed: 'ล้มเหลว',
     toolDone: 'เสร็จ',
+    askRowTitle: 'ถามโมเดลอื่น',
+    askWaiting: 'กำลังรอคำตอบ',
+    askAnswered: 'ตอบแล้ว',
+    askFailed: 'ถามไม่สำเร็จ',
+    helperRowTitle: 'ผู้ช่วย',
+    helperRunning: 'กำลังทำ',
+    helperDone: 'ทำเสร็จแล้ว',
+    helperFailed: 'ทำไม่สำเร็จ',
+    helperSent: 'มอบงานแล้ว',
     toolNoResult: 'ไม่ทราบผลลัพธ์',
     toolsUsed: 'ใช้เครื่องมือ {n} ครั้ง',
     toolsUsedOne: 'ใช้เครื่องมือ 1 ครั้ง',
@@ -3734,11 +3752,25 @@ function toolCard(container, { id, name, args }) {
   const card = document.createElement('div');
   card.className = 'tool collapsed';
   card.dataset.toolId = id;
+  // A question put to another provider spends that key: say who and which model.
+  const helping = name === 'helper_start' && args?.model !== '?';
+  const asking = name === 'ask_model' || helping;
+  if (asking) card.dataset.ask = args?.provider || '?';
+  if (helping) {
+    card.dataset.helper = '1';
+    const known = activeView()?.helpers?.get(id);
+    if (known) Object.assign(card.dataset, { helperState: known.state, helperStep: known.step });
+  }
+  const title = helping ? t('helperRowTitle') : asking ? t('askRowTitle') : name;
+  const detail =
+    asking && args?.provider
+      ? `${FPProvider.providerLabel(args.provider)} · ${args.model || ''}`
+      : summarizeArgs(args);
   card.innerHTML = `
     <div class="tool-head">
       ${FPToolIcon.icon(name)}
-      <span class="tool-name">${escapeHtml(name)}</span>
-      <span class="tool-arg">${escapeHtml(summarizeArgs(args))}</span>
+      <span class="tool-name">${escapeHtml(title)}</span>
+      <span class="tool-arg">${escapeHtml(detail)}</span>
       <span class="tool-status">${escapeHtml(t('toolRunning'))}</span>
     </div>
     <div class="tool-body"></div>
@@ -3767,6 +3799,49 @@ function toolCard(container, { id, name, args }) {
 }
 
 /**
+ * Questions to other providers stay on screen while the cards are folded: they
+ * spend another key, so they must not hide inside "used 3 tools".
+ */
+function paintAskRows(wrap, toggle, cards) {
+  wrap.querySelector('.tools-asks')?.remove();
+  const asked = cards.filter((card) => card.dataset.ask);
+  if (!asked.length) return;
+  const list = document.createElement('div');
+  list.className = 'tools-asks';
+  for (const card of asked) {
+    const ended = card.classList.contains('error') ? 'error' : card.classList.contains('ok') ? 'ok' : 'wait';
+    let state = ended;
+    let note = t({ wait: 'askWaiting', ok: 'askAnswered', error: 'askFailed' }[ended]);
+    if (ended === 'ok') note += ` · ${card.querySelector('.tool-status').textContent}`;
+    if (card.dataset.helper) {
+      // The start call returns at once; the helper's own progress comes separately.
+      const live = card.dataset.helperState;
+      state = ended === 'error' || live === 'failed' ? 'error' : live === 'running' || ended === 'wait' ? 'wait' : 'ok';
+      if (state === 'error') note = t('helperFailed');
+      else if (state === 'wait') note = [t('helperRunning'), card.dataset.helperStep].filter(Boolean).join(' · ');
+      else note = t(live === 'done' ? 'helperDone' : 'helperSent');
+    }
+    const row = document.createElement('div');
+    row.className = `tools-ask is-${state}`;
+    if (FPProvider.providerLogoPath(card.dataset.ask)) row.append(providerLogoImg(card.dataset.ask));
+    else row.innerHTML = FPToolIcon.icon('provider_call');
+    row.append(
+      Object.assign(document.createElement('strong'), { textContent: card.querySelector('.tool-name').textContent }),
+      Object.assign(document.createElement('span'), {
+        className: 'ask-who',
+        textContent: card.querySelector('.tool-arg').textContent,
+      }),
+      Object.assign(document.createElement('span'), {
+        className: 'ask-state',
+        textContent: note,
+      })
+    );
+    list.appendChild(row);
+  }
+  wrap.insertBefore(list, toggle);
+}
+
+/**
  * One compact line above the answer instead of a stack of cards:
  * "ใช้เครื่องมือ 5 ครั้ง · look_at_image ×3, bash ×2". Clicking opens the cards.
  */
@@ -3790,6 +3865,7 @@ function refreshToolsSummary(container) {
     return;
   }
   wrap.hidden = false;
+  paintAskRows(wrap, toggle, cards);
 
   const counts = new Map();
   for (const card of cards) {
@@ -3851,7 +3927,8 @@ function refreshToolsSummary(container) {
     })
   );
   preview.classList.toggle('is-error', latest.classList.contains('error'));
-  preview.hidden = false;
+  // An ask already has its own line above; showing it twice says nothing more.
+  preview.hidden = Boolean(latest.dataset.ask);
 }
 
 /* ------------------------------ sessions UI ------------------------------ */
@@ -4031,6 +4108,15 @@ function modelOptionButton(model, current) {
     quota.textContent = t('planFreeTier');
     quota.title = t('planFreeTierTitle');
     row.appendChild(quota);
+  }
+  // FreePi's two free kinds differ: one costs no credits, the other draws a few.
+  const unlimited = model.access === 'free_unlimited';
+  if (unlimited || (model.access === 'free' && model.usageX)) {
+    const chip = document.createElement('span');
+    chip.className = 'model-plan free';
+    chip.textContent = unlimited ? t('planUnlimited') : `${model.usageX}x`;
+    chip.title = unlimited ? t('planUnlimitedTitle') : t('planUsageTitle', { x: model.usageX });
+    row.appendChild(chip);
   }
   if (plan === 'paid') {
     const badge = document.createElement('span');
@@ -5947,6 +6033,15 @@ const ASK_MODEL_PROVIDERS = [
 /** The ticked providers from prefs.json; `null` means nothing saved, so every provider. */
 let askModelChosen = null;
 
+/** The provider's own mark: many people know the logo before the name. */
+function providerLogoImg(id) {
+  const img = document.createElement('img');
+  img.className = 'provider-mini';
+  img.alt = '';
+  img.src = FPProvider.providerLogoPath(id);
+  return img;
+}
+
 /** Draws one tick box per provider. A box does nothing unless that provider has a key. */
 function paintAskModel() {
   const box = el('askModelList');
@@ -5961,7 +6056,7 @@ function paintAskModel() {
     input.checked = askModelChosen === null || askModelChosen.includes(id);
     const text = document.createElement('span');
     text.textContent = label;
-    row.append(input, text);
+    row.append(input, providerLogoImg(id), text);
     box.append(row);
   }
 }
@@ -14327,6 +14422,18 @@ api.onToolUpdate((p) => {
   if (card) card.querySelector('.tool-body').textContent = toolText(p.partial);
 });
 
+api.onHelper((p) => {
+  const view = viewFor(p);
+  if (!view) return;
+  view.helpers = view.helpers || new Map();
+  view.helpers.set(p.callId, { state: p.state, step: p.step || '' });
+  if (!payloadTabIsActive(view)) return;
+  const card = document.querySelector(`[data-tool-id="${p.callId}"]`);
+  if (!card) return;
+  Object.assign(card.dataset, { helperState: p.state, helperStep: p.step || '' });
+  refreshToolsSummary(card.parentElement);
+});
+
 api.onToolEnd((p) => {
   const view = viewFor(p);
   if (!view) return;
@@ -15029,7 +15136,15 @@ function describeReason(toolName, args) {
   return Object.keys(args || {}).length ? JSON.stringify(args, null, 2) : '';
 }
 
-function showApproval({ id, toolName, label, args }) {
+// A helper can ask while the main agent is asking: the second one waits its turn.
+const approvalQueue = [];
+
+function showApproval(request) {
+  if (pendingApprovalId) {
+    approvalQueue.push(request);
+    return;
+  }
+  const { id, toolName, label, args } = request;
   pendingApprovalId = id;
   const shown = label || toolName;
   try {
@@ -15041,6 +15156,7 @@ function showApproval({ id, toolName, label, args }) {
     console.error('[approval] could not show the prompt:', err);
     if (id) api.respondApproval(id, false);
     pendingApprovalId = null;
+    if (approvalQueue.length) showApproval(approvalQueue.shift());
   }
 }
 
@@ -15055,8 +15171,11 @@ async function answerApproval(allow, { always = false } = {}) {
     const res = await api.setApprovalMode({ policy: 'allow' }).catch(() => null);
     if (res && res.policy) applyApprovalMode(res);
     showToast({ title: t('approvalTitle'), body: t('approvalAlwaysDone') });
+    // They were asked before the switch moved; the answer covers them too.
+    for (const waiting of approvalQueue.splice(0)) api.respondApproval(waiting.id, true);
   }
-  input.focus();
+  if (approvalQueue.length) showApproval(approvalQueue.shift());
+  else input.focus();
 }
 
 el('approvalAllow').addEventListener('click', () => answerApproval(true));
@@ -15529,6 +15648,9 @@ Object.assign(STRINGS.en, {
   planSectionPaid: 'Paid',
   planNoteCredit: 'free credit',
   planNoteDaily: 'free daily quota',
+  planUnlimited: 'unlimited for now',
+  planUnlimitedTitle: 'FreePi: uses no credits, for a limited time',
+  planUsageTitle: 'Draws your FreePi daily credits at {x}x',
   planNoteTrial: 'trial credit',
   planNoteWallet: 'billed to wallet',
   planNoteRouted: 'routed model',
@@ -15734,6 +15856,9 @@ Object.assign(STRINGS.th, {
   planSectionPaid: 'เสียเงิน',
   planNoteCredit: 'เครดิตฟรี',
   planNoteDaily: 'โควต้าฟรี/วัน',
+  planUnlimited: 'ไม่จำกัดชั่วคราว',
+  planUnlimitedTitle: 'FreePi: ไม่หักเครดิต ในช่วงเวลาจำกัด',
+  planUsageTitle: 'หักเครดิตรายวันของ FreePi ในอัตรา {x} เท่า',
   planNoteTrial: 'เครดิตทดลอง',
   planNoteWallet: 'หักจากเครดิต',
   planNoteRouted: 'ตามโมเดล',

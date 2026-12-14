@@ -8832,3 +8832,20 @@ html[data-theme='light'] {
   border: 2px solid #fff; box-shadow: 0 0 0 200px rgba(0, 0, 0, .55);
 }
 .crop-dialog input[type='range'] { width: 100%; margin: 12px 0 0; }
+
+/* A question to another provider: kept in view while tool cards are folded. */
+.tools-asks { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+.tools-ask {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px;
+  border: 1px solid var(--accent); border-radius: 8px; font-size: 12.5px;
+}
+.tools-ask svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.tools-ask .ask-who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tools-ask .ask-state { flex: 0 0 auto; opacity: .75; }
+.tools-ask.is-error { border-color: var(--danger); }
+
+/* Company marks beside provider names, shown as the provider cards show them. */
+.provider-mini { width: 18px; height: 18px; flex: 0 0 auto; object-fit: contain; border-radius: 4px; background: rgba(255, 255, 255, .06); }
+/* Two marks are drawn in white and vanish on a light page. */
+html[data-theme='light'] .provider-mini[src$='coarena.svg'],
+html[data-theme='light'] .provider-mini[src$='zro.svg'] { background: #16181f; }

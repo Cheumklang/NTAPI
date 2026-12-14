@@ -123,6 +123,7 @@ const TESTS = [
   'selftest-mcp-guard.js',
   'selftest-model-filter.js',
   'selftest-ask-model.js',
+  'selftest-helper-agent.js',
   'selftest-prompt-mode.js',
   'selftest-provider-errors.js',
   'selftest-reset-session.js',

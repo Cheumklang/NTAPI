@@ -164,6 +164,13 @@ for (const file of ['coarena.js', 'zro.js', 'nvidia.js', 'tokenharbor.js']) {
   check(`${file} tags its dropdown entries`, /plan:\s/.test(src) && /planNote/.test(src));
 }
 
+// FreePi marks its credit-drawing free routes `free: false`; `access` groups them.
+const { planOf: groupOf } = require('../src/model-filter');
+check('FreePi access "free" is in the free group', groupOf({ free: false, access: 'free', usage_x: '0.2' }) === 'free');
+check('free_unlimited is in the free group', groupOf({ free: true, access: 'free_unlimited' }) === 'free');
+check('premium_only stays paid', groupOf({ free: false, access: 'premium_only', usage_x: '24' }) === 'paid');
+check('entries carry access and usage to the window', /access: model\.access,[\s\S]{0,60}usageX:/.test(bridge));
+
 if (failed) {
   console.error(`\n${failed} check(s) failed`);
   process.exit(1);
