@@ -5245,3 +5245,11 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - CI Release success (run 49283244290): `NTAPI-Setup-0.9.23.exe` (230,157,322 ไบต์) + `latest.yml` (ชี้ 0.9.23) + blockmap บน `Cheumklang/NTAPI-releases` เหลือรุ่นเดียว · หน้า release มีหัวข้อ "มีอะไรใหม่" ถูกต้อง
 - provenance record-release seq 607 + anchor · sha256 ที่โหลดมาตรวจเองตรงกับที่ CI ประกาศ: `7b822d78…62620b3`
 - หมายเหตุ: รอบนี้ tag push ยิง Release ทันที (รอบ 0.9.22 ต้องดัน tag ซ้ำ)
+
+## 2026-12-14 — build ติดตั้งได้บน Linux (AppImage + deb)
+- `app/package.json` เพิ่ม `build.linux` (target AppImage/deb, category Network, StartupWMClass=FreePi, maintainer) + script `dist:linux`
+- build ในเครื่อง Ubuntu ผ่าน: `dist/NTAPI-0.9.23.AppImage` (170 MB) · `dist/NTAPI-0.9.23.deb` (130 MB)
+- ทดสอบ: `dist/linux-unpacked/ntapi-desktop` เปิดได้จริงด้วย data root แยก (`[update] splash closed: ui ready`, เขียน prefs.json)
+- ข้อจำกัด: AppImage ต้องมี libfuse2 (เครื่องนี้ยังไม่มี) · ติดตั้ง .deb ต้องใส่รหัส sudo เอง (ผมรันให้ไม่ได้)
+- ยังไม่ผูกเข้ากับ CI: workflow Release ยัง build แค่ Windows
+- ยังไม่ commit

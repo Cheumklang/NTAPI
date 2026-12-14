@@ -104,6 +104,25 @@
       ],
       "artifactName": "${productName}-Setup-${version}.${ext}"
     },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Network",
+      "maintainer": "Chanathip Cheumklang <cheumklang@gmail.com>",
+      "synopsis": "Free AI hub in one window",
+      "artifactName": "${productName}-${version}.${ext}",
+      "desktop": {
+        "entry": {
+          "Name": "NTAPI",
+          "GenericName": "Free AI Hub",
+          "Comment": "รวม AI ที่มีโควตาฟรีไว้ในที่เดียว",
+          "Categories": "Network;Chat;",
+          "StartupWMClass": "FreePi"
+        }
+      }
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
