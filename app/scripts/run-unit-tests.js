@@ -33,6 +33,7 @@ const TESTS = [
   'selftest-approval-ui.js',
   'selftest-compact-queue.js',
   'selftest-compaction.js',
+  'selftest-binary-guard.js',
   'selftest-compacted-history.js',
   'selftest-compacting-bar.js',
   'selftest-queue-chrome.js',
@@ -73,6 +74,11 @@ const TESTS = [
   'selftest-error-messages.js',
   'selftest-coarena-free-tier.js',
   'selftest-retry-notice.js',
+  'selftest-empty-reply.js',
+  'selftest-model-refresh-freepi.js',
+  'selftest-chat-folder.js',
+  'selftest-chat-guard.js',
+  'selftest-model-usable.js',
   'selftest-busy-state.js',
   'selftest-activity-state.js',
   'selftest-message-order.js',
@@ -87,6 +93,7 @@ const TESTS = [
   'selftest-sponsor-refresh.js',
   'selftest-usage-pill.js',
   'selftest-token-usage.js',
+  'selftest-ad-label.js',
   'selftest-about-name.js',
   'selftest-sidebar-reset.js',
   'selftest-transcript-resilience.js',
@@ -116,6 +123,7 @@ const TESTS = [
   'selftest-ask-model.js',
   'selftest-prompt-mode.js',
   'selftest-provider-errors.js',
+  'selftest-reset-session.js',
   'selftest-provider-key.js',
   'selftest-key-health.js',
   'selftest-provider-plan.js',
@@ -156,7 +164,6 @@ const TESTS = [
   'selftest-update-channel.js',
   'selftest-unread-badge.js',
   'selftest-composer-draft.js',
-  'selftest-freepi-api.js',
 ];
 
 const scriptsDir = __dirname;

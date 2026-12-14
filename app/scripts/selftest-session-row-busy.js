@@ -1,9 +1,9 @@
 /**
- * Diagnostic: does a sidebar chat row stop spinning when its turn ends?
+ * Diagnostic: does a sidebar chat row clear its running status when its turn ends?
  *
  * The bug: `refreshSessionBusy()` finds a row by `data-session-id`, but the row
  * was never given that attribute, so every busy/settled repaint missed it. The
- * spinner then stayed until the list was rebuilt.
+ * status then stayed until the list was rebuilt.
  *
  * This loads the real `refreshSessionBusy`, `rowSlotHtml`, `escapeHtml` and
  * `activeView` out of renderer/app.js and runs them against a fake sidebar row.
@@ -64,7 +64,7 @@ check('the busy lookup selector matches that attribute', () => {
   }
 });
 
-/* ------------------------- behaviour: spinner clears --------------------- */
+/* ------------------------- behaviour: running status clears --------------------- */
 
 // Minimal DOM: one row with classList, dataset, and a `.s-pin-slot` child.
 function makeRow(sessionId) {
@@ -118,16 +118,17 @@ function loadRuntime(rows) {
   return sandbox;
 }
 
-check('a background chat row shows a spinner while its turn runs', () => {
+check('a background chat row marks busy and keeps its pin while the turn runs', () => {
   const row = makeRow('S1');
   const ctx = loadRuntime([row]);
+  row._classes.add('pinned');
   ctx.views.set('tab-bg', { tabId: 'tab-bg', sessionId: 'S1', busy: true });
   ctx.__api.refreshSessionBusy();
   if (!row._classes.has('busy')) throw new Error('row lost its busy class');
-  if (!row._slot.innerHTML.includes('s-spin')) throw new Error('spinner not drawn');
+  if (row._slot.innerHTML !== '📌') throw new Error('the running status replaced the pin');
 });
 
-check('the spinner clears when the turn settles, and a green dot takes its place', () => {
+check('the running status clears when the turn settles and a green dot appears', () => {
   const row = makeRow('S1');
   const ctx = loadRuntime([row]);
   const view = { tabId: 'tab-bg', sessionId: 'S1', busy: true };
@@ -138,7 +139,6 @@ check('the spinner clears when the turn settles, and a green dot takes its place
   view.doneUnseen = 'done';
   ctx.__api.refreshSessionBusy();
   if (row._classes.has('busy')) throw new Error('row still has the busy class');
-  if (row._slot.innerHTML.includes('s-spin')) throw new Error('spinner still drawn');
   if (!row._slot.innerHTML.includes('s-done-done')) throw new Error('done dot not drawn');
 });
 
@@ -155,5 +155,5 @@ check('a settle for one chat does not touch another chat row', () => {
   if (!rowB._classes.has('busy')) throw new Error('S2 wrongly cleared');
 });
 
-console.log(failed ? `\nFAILED: ${failed} check(s)` : '\nPASS: a finished chat stops spinning in the sidebar');
+console.log(failed ? `\nFAILED: ${failed} check(s)` : '\nPASS: a finished chat clears its running status in the sidebar');
 process.exit(failed ? 1 : 0);

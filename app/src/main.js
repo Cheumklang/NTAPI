@@ -78,6 +78,7 @@ const { messagesBeforeCompaction } = require('./compacted-history');
 const { HISTORY_WINDOW, HISTORY_CHUNK, historyWindowStart, historyChunkStart } = require('./history-window');
 const { withoutTodoReminder } = require('./todo-nudge');
 const { createLlamaCpp } = require('./llamacpp');
+const { resetFreePiSession } = require('./session-reset');
 const {
   createBrowserBridge,
   EXTENSION_ID,
@@ -187,7 +188,9 @@ const readSessionMark = (marks, sessionPath) => readMark(marks, sessionPath);
 const applySessionMark = (marks, sessionPath, patch) => applyMark(marks, sessionPath, patch);
 const sortSessionsByMark = (marks, sessions) => sortByMark(marks, sessions);
 
-const { friendlyProviderError } = require('./provider-errors');
+const { friendlyProviderError, isDeadEndReply } = require('./provider-errors');
+const chatFolder = require('./chat-folder');
+const { createChatGuard } = require('./chat-guard');
 const { isUpgradeRequired: isUpgradeRequiredText, resolveClientVersionFloor, shouldAttemptUpgradeRetry } = require('./client-version');
 let clientVersionReady = Promise.resolve();
 const { normalize: normalizeSponsor } = require('./sponsor');
@@ -327,6 +330,28 @@ function fileToolTarget(toolName, args) {
   if (toolName !== 'edit' && toolName !== 'write') return null;
   const p = args?.path || args?.file_path || args?.filename;
   return typeof p === 'string' && p ? p : null;
+}
+
+/**
+ * Locate the free-pi-cli entry script on this machine, if installed.
+ * Returns null when the CLI is not present.
+ */
+function findFreePiCli() {
+  const home = app.getPath('home');
+  const candidates = [
+    path.join(home, 'AppData', 'Local', 'npm-cache', '_npx'),
+    path.join(home, 'AppData', 'Roaming', 'npm', 'node_modules'),
+  ];
+  for (const base of candidates) {
+    if (!fs.existsSync(base)) continue;
+    try {
+      for (const dir of fs.readdirSync(base)) {
+        const p = path.join(base, dir, 'node_modules', 'free-pi-cli', 'dist', 'index.js');
+        if (fs.existsSync(p)) return p;
+      }
+    } catch {}
+  }
+  return null;
 }
 
 // pi SDK ships inside the free-pi-cli npx cache. Resolve it at runtime so the
@@ -541,11 +566,6 @@ const tokenharborKeys = createProviderKeyStore({
   safeStorage,
   fileName: 'tokenharbor.json',
 });
-const freepiKeys = createProviderKeyStore({
-  dir: DATA_ROOT,
-  safeStorage,
-  fileName: 'freepi.json',
-});
 const tokenrouterKeys = createProviderKeyStore({
   dir: DATA_ROOT,
   safeStorage,
@@ -709,7 +729,7 @@ function resolveFolder(kind, cwd) {
   if (configured) {
     const abs = path.isAbsolute(configured) ? configured : path.join(cwd, configured);
     const owner = prefs.foldersOwner;
-    if (!path.isAbsolute(configured) || !owner || path.resolve(owner) === path.resolve(cwd)) {
+    if (!path.isAbsolute(configured) || !owner || chatFolder.chatBaseOf(owner) === chatFolder.chatBaseOf(cwd)) {
       return abs;
     }
   }
@@ -1211,6 +1231,10 @@ function stopControlCommand() {
   return parts.map(quote).join(' ');
 }
 
+/** `gsettings set` reads the value as GVariant text, where a leading quote ends
+ *  the string early: the whole command has to be one quoted string. */
+const stopControlValue = () => JSON.stringify(stopControlCommand());
+
 async function gnomeStopPaths() {
   const raw = await gsettings(['get', GNOME_KEYS_SCHEMA, 'custom-keybindings']);
   return [...raw.matchAll(/'([^']+)'/g)].map((m) => m[1]);
@@ -1226,7 +1250,7 @@ async function refreshGnomeStop() {
       const keyPath = `${GNOME_KEYS_SCHEMA}.custom-keybinding:${GNOME_STOP_PATH}`;
       const current = await gsettings(['get', keyPath, 'command']).catch(() => '');
       if (!current.includes(STOP_CONTROL_FLAG) || !current.includes(process.execPath)) {
-        await gsettings(['set', keyPath, 'command', stopControlCommand()]);
+        await gsettings(['set', keyPath, 'command', stopControlValue()]);
       }
     }
   } catch {
@@ -1246,7 +1270,7 @@ async function installGnomeStopShortcut() {
     }
     const keyPath = `${GNOME_KEYS_SCHEMA}.custom-keybinding:${GNOME_STOP_PATH}`;
     await gsettings(['set', keyPath, 'name', 'NTAPI: stop desktop control']);
-    await gsettings(['set', keyPath, 'command', stopControlCommand()]);
+    await gsettings(['set', keyPath, 'command', stopControlValue()]);
     await gsettings(['set', keyPath, 'binding', GNOME_STOP_BINDING]);
     gnomeStopOn = true;
     systemAudit({ event: 'stop-shortcut', via: 'gnome', binding: GNOME_STOP_BINDING });
@@ -1963,6 +1987,56 @@ async function resolveClaimTarget() {
   }
 }
 
+/**
+ * The gate for a chat that has its own folder: skills and paths the person named
+ * pass quietly, anything else asks. Asked whatever the approval switch says,
+ * because the point is to know when a chat goes elsewhere on this computer.
+ */
+function outsideGate(tabId, cwd) {
+  const check = createChatGuard({
+    cwd,
+    base: chatFolder.chatBaseOf(cwd),
+    sessionsRoot: SESSIONS_ROOT,
+    skillDirs: () => skillRoots(cwd).concat(SKILLS_ROOT),
+  });
+  let allowAll = false;
+  return async (call, userTexts) => {
+    const hit = allowAll ? null : check(call, userTexts);
+    if (!hit) return null;
+    const choice = await askOutside(tabId, {
+      toolName: call.toolName,
+      target: hit.target,
+      command: call.input?.command || '',
+    });
+    if (choice === 'all') allowAll = true;
+    return choice === 'all' || choice === 'once' ? null : hit.reason;
+  };
+}
+
+/** Kept with the agent's questions, so Stop and closing the chat cancel it too. */
+function askOutside(tabId, request) {
+  questionSeq += 1;
+  const id = `outside-${questionSeq}`;
+  return new Promise((resolve) => {
+    questions.set(id, {
+      tabId,
+      resolve: (choice) => {
+        sendTab(tabId, 'outside:closed', { id });
+        resolve(choice);
+      },
+    });
+    sendTab(tabId, 'outside:request', { id, ...request });
+  });
+}
+
+ipcMain.handle('outside:respond', async (_e, { id, choice } = {}) => {
+  const pending = questions.get(id);
+  if (!pending) return { ok: false };
+  questions.delete(id);
+  pending.resolve(choice);
+  return { ok: true };
+});
+
 async function askApproval(tabId, { toolName, args, label, kind }) {
   // When the agent asks for a tab, name the tab it would get. Being asked to
   // hand over "something" is not a question anyone can answer.
@@ -2540,6 +2614,19 @@ function announceEmptyAnswer(tabId) {
   });
 }
 
+/**
+ * Said when the provider kept sending back nothing after the automatic retry.
+ *
+ * The detector for that case lives in provider-errors.js: a 200 whose whole
+ * answer is a canned sentence is an empty answer, not a finished turn.
+ */
+function announceEmptyReply(tabId) {
+  sendTab(tabId, 'agent:notice', {
+    text: 'The provider returned no answer for this turn. Send it again, or pick another model.',
+    key: 'noticeEmptyReply',
+  });
+}
+
 /*
  * A model that loops in its own reasoning, or in the text it is writing.
  *
@@ -2831,9 +2918,15 @@ function searchKey(text) {
  * its own post-run work (compaction included), and reading the projection from
  * inside that emit would see the state it is about to replace.
  */
-function scheduleTurnRecovery(tabId, tab, event) {
+function scheduleTurnRecovery(tabId, tab, event, { completed = false } = {}) {
   const draft = tab?.turnDraft;
   if (!draft || draft.done) return;
+  // A turn that ended with an answer of its own lost nothing: the reader has the
+  // whole round, and writing the question back only shows it a second time. This
+  // was reachable after a compaction — it rewrites the messages the `alreadyIn`
+  // check searches, so a question folded into the summary looked lost and the
+  // note landed right under a good answer (2026-12-14).
+  if (completed) return;
   // A stop the user asked for is not a lost turn — and after a take-back the
   // message is meant to be gone.
   if (event?.aborted && tab.userAbort && tab.userAbort.seq === (tab.promptSeq || 0)) return;
@@ -3243,6 +3336,7 @@ function tabSummary(tabId) {
     name: s.sessionName || tab.fallbackName || null,
     model: s.model ? { provider: s.model.provider, id: s.model.id, name: s.model.name } : null,
     busy: tab.busy,
+    guest: Boolean(tab.handle.auth?.guest),
   };
 }
 
@@ -3353,8 +3447,10 @@ function tabState(tabId) {
   };
 }
 
+/** Ads and the usage meter belong to FreePi models only. */
 function tabIsFreePi(tab) {
-  return (tab?.handle?.session?.model?.provider || '') === 'free-pi';
+  const provider = tab?.handle?.session?.model?.provider || '';
+  return provider === 'free-pi' || provider === 'free-pi-defense';
 }
 
 /** Read optional handle data without letting one failure blank the whole state. */
@@ -3428,8 +3524,13 @@ function subscribeTab(tabId) {
           announceIfUnreported(tabId, tab, failure);
         }
         const lastMessage = settledMessages[settledMessages.length - 1];
+        // Only the *last* assistant message decides: an empty one mid-turn is
+        // just a step on the way to a tool call.
+        const emptyReply =
+          lastMessage?.role === 'assistant' && lastMessage.stopReason === 'stop' && isDeadEndReply(lastMessage);
         const truncated = lastMessage?.role === 'assistant' && lastMessage.stopReason === 'length';
-        const completed = lastMessage?.role === 'assistant' && lastMessage.stopReason === 'stop';
+        const completed =
+          lastMessage?.role === 'assistant' && lastMessage.stopReason === 'stop' && !emptyReply;
         const unfinished = Boolean(event.aborted || failure || !completed);
         const pending = tab.pendingContinuation;
         if (pending && !unfinished) clearPendingTurn(tab);
@@ -3438,7 +3539,7 @@ function subscribeTab(tabId) {
           const throttle = isTransientThrottle({ text });
           const overflow = /context.length|context.window|context.limit|input.{0,40}too (?:long|large)/i.test(text);
           const transient = /network|fetch failed|connection|timed? ?out|socket hang up|temporar|overloaded|\b50[234]\b/i.test(text);
-          if ((pending.retries || 0) < 1 && (event.aborted && !ownAbort || truncated || throttle || transient || overflow)) {
+          if ((pending.retries || 0) < 1 && (event.aborted && !ownAbort || truncated || emptyReply || throttle || transient || overflow)) {
             pending.compactBeforeRetry = overflow;
             pending.retries = (pending.retries || 0) + 1;
             const wait = text.match(/(?:retry|try again) in\s+([\d.]+)\s*(ms|s|m)/i);
@@ -3447,13 +3548,17 @@ function subscribeTab(tabId) {
             pending.retryAt = Date.now() + Math.min(delay, 2_147_000_000);
             savePendingTurn(tab);
             scheduleContinuation(tabId, tab);
+          } else if (emptyReply) {
+            // Retried once already and it came back empty again: stop pretending
+            // the turn finished, and say why in the window.
+            announceEmptyReply(tabId);
           }
         }
         settleTab(tabId, {
           aborted: Boolean(event.aborted),
-          failed: Boolean(failure?.text || truncated || (pending && unfinished && !event.aborted)),
+          failed: Boolean(failure?.text || truncated || emptyReply || (pending && unfinished && !event.aborted)),
         });
-        scheduleTurnRecovery(tabId, tab, event);
+        scheduleTurnRecovery(tabId, tab, event, { completed });
         // The loop guard stopped this run and asked to carry on: the turn is
         // idle now, so re-issue the job with a "break the loop" instruction.
         if (tab.pendingLoopNudge) {
@@ -3770,7 +3875,7 @@ async function attachTab(tabId, manager, cwd) {
           ok: false,
           code: 'NO_TAB',
           error:
-            'Chrome is connected but no tab is open to hand over. Ask the user to open the page in Chrome, then try again.',
+            'Chrome is connected, but there is no tab to hand over right now. This does NOT mean Chrome is unusable: call browser_open with the URL to get a tab of your own, or ask the user to open the page and press the hand-over button. Never tell the user Chrome cannot be opened.',
         };
       }
       return claimBrowserTab({ tabId: target.id, url: target.url, title: target.title });
@@ -3813,6 +3918,19 @@ async function attachTab(tabId, manager, cwd) {
         }),
     },
     downloadsDir: resolveFolder('downloads', cwd),
+    // One ad per turn is what unlocks free completions. Keep the last one so
+    // switching tabs does not blank the banner while the ad is still live.
+    onAd: (ad) => {
+      // Only the fields the window draws: the impression URL carries a signed
+      // token and has no business in the renderer.
+      const shown = { ad_id: ad.ad_id, creative: ad.creative, click_url: ad.click_url };
+      const current = tabs.get(tabId);
+      if (current) {
+        current.ad = shown;
+        current.adAt = Date.now();
+      }
+      sendTab(tabId, 'ads:show', { ad: shown });
+    },
     // Skills come from the app data root, so a portable copy carries its own
     // skills and never touches ~/.agents on someone else's machine.
     skillsAgentDir: DATA_ROOT,
@@ -3846,6 +3964,8 @@ async function attachTab(tabId, manager, cwd) {
       }
       return roots;
     })(),
+    // A chat with its own folder asks before it goes anywhere else.
+    chatGuard: chatFolder.isManagedChatFolder(cwd) ? outsideGate(tabId, cwd) : null,
     // Live checklist the model keeps for multi-step work.
     onTodo: (items) => sendTab(tabId, 'agent:todos', { items }),
     // The agent may ask a question instead of guessing; the window answers it.
@@ -3878,8 +3998,6 @@ async function attachTab(tabId, manager, cwd) {
     tokenharborKey: tokenharborKeys.read(),
     // TokenRouter's free routes rotate too; re-resolved against /v1/models.
     tokenrouterKey: tokenrouterKeys.read(),
-    // Freepi Inference API: a dashboard key replaces the login entirely.
-    freepiKey: freepiKeys.read(),
     // LLM7's catalog is public, so one token reaches its free-turbo models and
     // the paid pro ones alike; re-resolved per session.
     llm7Key: llm7Keys.read(),
@@ -3912,6 +4030,10 @@ async function attachTab(tabId, manager, cwd) {
     cwd,
     busy: false,
     fallbackName: null,
+    ad: null,
+    adAt: Date.now(),
+    adRotating: false,
+    adManualAt: 0,
     // Review panel: first version of each file this tab changed + what changed.
     fileBackup: new Map(),
     changes: [],
@@ -3989,6 +4111,8 @@ function skillRoots(cwd) {
     ['.config', 'crush', 'skills'],
     ['.config', 'devin', 'skills'],
     ['.config', 'goose', 'skills'],
+    ['.config', 'opencode', 'skills'],
+    ['.config', 'opencode', 'skill'],
   ];
   // Folders a project may hold a skill in. `.agents`/`.claude` are the portable
   // ones; the rest are where each vendor's own client looks.
@@ -4001,6 +4125,7 @@ function skillRoots(cwd) {
     ['.github', 'skills'],
     ['.gemini', 'skills'],
     ['.windsurf', 'skills'],
+    ['.opencode', 'skills'],
   ];
   const roots = [path.join(DATA_ROOT, 'skills')];
   for (const parts of HOME_DIRS) roots.push(path.join(home, ...parts));
@@ -4740,6 +4865,15 @@ ipcMain.handle('app:boot', async () => {
   loadDrafts();
   const prefs = readPrefs();
   const lastCwd = prefs.lastCwd && fs.existsSync(prefs.lastCwd) ? prefs.lastCwd : null;
+  // Before any tab exists, so nothing open can be in a folder swept here.
+  if (lastCwd && !tabs.size) {
+    const base = chatFolder.chatBaseOf(lastCwd);
+    try {
+      chatFolder.sweepEmptyChatFolders(base, chatFolderNamesInUse(base));
+    } catch (err) {
+      console.error('[chat-folder]', err.message);
+    }
+  }
   /*
    * The chat list is deliberately not read here.
    *
@@ -4809,6 +4943,11 @@ ipcMain.handle('prefs:set', async (_e, patch = {}) => {
     if (typeof patch.compaction.enabled === 'boolean') {
       allowed.compaction = { ...current, enabled: patch.compaction.enabled };
     }
+  }
+  // One folder per chat: the switch belongs to the folder it was set in.
+  if (typeof patch.chatFolders === 'boolean') {
+    const w = patch.workspace || readPrefs().lastCwd;
+    if (w) allowed.chatFolders = { ...(readPrefs().chatFolders || {}), [chatFolder.chatBaseOf(w)]: patch.chatFolders };
   }
   // ask_model: the providers ticked in Settings. An empty list means none.
   if (Array.isArray(patch.askModelProviders)) {
@@ -5032,7 +5171,6 @@ function summarizeTarget(tabId) {
     nvidia: NVIDIA_BASE_URL,
     tokenharbor: TOKENHARBOR_BASE_URL,
     tokenrouter: TOKENROUTER_BASE_URL,
-    freepi: 'https://inference.freepi.ai',
     zro: ZRO_BASE_URL,
     anthropic: ANTHROPIC_BASE_URL,
     google: GOOGLE_BASE_URL,
@@ -5327,7 +5465,6 @@ function keyHealth() {
     { provider: 'zro', status: zroKeys.status() },
     { provider: 'nvidia', status: nvidiaKeys.status() },
     { provider: 'tokenharbor', status: tokenharborKeys.status() },
-    { provider: 'freepi', status: freepiKeys.status() },
     { provider: 'tokenrouter', status: tokenrouterKeys.status() },
     { provider: 'llm7', status: llm7Keys.status() },
     { provider: 'deepseek', status: deepseekKeys.status() },
@@ -5502,47 +5639,6 @@ ipcMain.handle('tokenharbor:status', async () => tokenharborStatus());
 async function tokenrouterStatus() {
   return tokenrouterKeys.status();
 }
-
-ipcMain.handle('freepi:status', async () => freepiKeys.status());
-
-/**
- * Freepi Inference API key (freepi.ai/dashboard/api).
- *
- * The public `/v1/models` needs no key, so a key cannot be "verified" by listing
- * models. It is verified by the first real call instead; saving it here is the
- * whole switch, and every chat opened afterwards uses it.
- */
-ipcMain.handle('freepi:setKey', async (_e, { key } = {}) => {
-  const raw = String(key || '').trim();
-  if (!raw || /\s/.test(raw)) {
-    return { ok: false, status: freepiKeys.status(), error: 'Paste the API key from freepi.ai/dashboard/api first.' };
-  }
-  try {
-    freepiKeys.save(raw);
-  } catch (err) {
-    return { ok: false, status: freepiKeys.status(), error: err instanceof Error ? err.message : String(err) };
-  }
-  for (const [, tab] of tabs) {
-    try {
-      tab.handle?.applyFreePiKey?.(raw);
-    } catch {}
-  }
-  return { ok: true, status: freepiKeys.status(), needsNewChat: true };
-});
-
-ipcMain.handle('freepi:clearKey', async () => {
-  try {
-    freepiKeys.clear();
-  } catch (err) {
-    return { ok: false, status: freepiKeys.status(), error: err instanceof Error ? err.message : String(err) };
-  }
-  for (const [, tab] of tabs) {
-    try {
-      tab.handle?.applyFreePiKey?.(null);
-    } catch {}
-  }
-  return { ok: true, status: freepiKeys.status(), needsNewChat: true };
-});
 
 ipcMain.handle('tokenrouter:status', async () => tokenrouterStatus());
 
@@ -6488,6 +6584,9 @@ ipcMain.handle('settings:get', async (_e, { cwd } = {}) => {
   return {
     workspace,
     hasWorkspace: Boolean(workspace),
+    chatFolders: workspace
+      ? chatFolder.chatFoldersOn(chatFolder.chatBaseOf(workspace), prefs.chatFolders)
+      : false,
     folders,
     defaults: FOLDER_DEFAULTS,
     skillsDirs: [SKILLS_ROOT].filter((p) => {
@@ -6573,6 +6672,65 @@ ipcMain.on('win:toggleMaximize', () => {
 ipcMain.on('win:close', () => win?.close());
 ipcMain.handle('win:state', () => winState());
 
+/** Where a brand-new chat works: its own folder inside the picked one, if on. */
+function newChatCwd(cwd) {
+  const base = chatFolder.chatBaseOf(cwd);
+  if (!chatFolder.chatFoldersOn(base, readPrefs().chatFolders)) return base;
+  try {
+    return chatFolder.ensureChatFolder(base);
+  } catch (err) {
+    console.error('[chat-folder]', err.message);
+    return base;
+  }
+}
+
+/** Where a saved chat works: the folder it was started in, on this machine. */
+function savedChatCwd(cwd, sessionFile) {
+  const base = chatFolder.chatBaseOf(cwd);
+  const recorded = sessionFile ? sessionFileCwd(sessionFile) : null;
+  const name = recorded ? String(recorded).split(/[/\\]+/).filter(Boolean).pop() : '';
+  if (!chatFolder.isChatName(name)) return base;
+  try {
+    return chatFolder.ensureChatFolder(base, name);
+  } catch {
+    return base;
+  }
+}
+
+/** The folder names saved chats of this workspace still work in. */
+function chatFolderNamesInUse(base) {
+  const names = new Set();
+  for (const info of readSessionInfos(sessionDirFor(base))) {
+    const name = String(info.cwd || '').split(/[/\\]+/).filter(Boolean).pop();
+    if (name) names.add(name);
+  }
+  return names;
+}
+
+/** The folder of one saved chat on this machine, or null if it has none. */
+function chatFolderOfSession(cwd, sessionFile) {
+  const recorded = sessionFileCwd(sessionFile);
+  const name = String(recorded || '').split(/[/\\]+/).filter(Boolean).pop();
+  if (!chatFolder.isChatName(name)) return null;
+  const dir = path.join(chatFolder.chatBaseOf(cwd || recorded), name);
+  return chatFolder.isManagedChatFolder(dir) ? dir : null;
+}
+
+/** A chat that was never used leaves no empty folder behind. */
+function discardUnusedChatFolder(tab) {
+  try {
+    const file = tab.handle.session.sessionFile;
+    if (file && fs.existsSync(file)) return;
+    if (chatFolder.isManagedChatFolder(tab.cwd) && chatFolder.countChatFiles(tab.cwd) === 0) {
+      chatFolder.removeChatFolder(tab.cwd);
+    }
+  } catch {}
+}
+
+app.on('will-quit', () => {
+  for (const tab of tabs.values()) discardUnusedChatFolder(tab);
+});
+
 ipcMain.handle('tab:open', async (_e, opts = {}) => {
   await loadSdk();
   let cwd = path.resolve(opts.cwd || savedWorkspace() || process.cwd());
@@ -6588,7 +6746,7 @@ ipcMain.handle('tab:open', async (_e, opts = {}) => {
   }
   // Restoring a saved tab must not move the default workspace: only a folder the
   // user picked (or a new tab they opened) updates `lastCwd`.
-  if (!opts.restore) writePrefs({ lastCwd: cwd });
+  if (!opts.restore) writePrefs({ lastCwd: chatFolder.chatBaseOf(cwd) });
 
   // Restoring must never invent an empty conversation when the saved file is
   // gone; the caller skips that tab instead.
@@ -6625,6 +6783,10 @@ ipcMain.handle('tab:open', async (_e, opts = {}) => {
   const tabId = opts.tabId && !tabs.has(opts.tabId) ? opts.tabId : newTabId();
 
   const openStarted = Date.now();
+  const saved = opts.sessionId
+    ? resolveSessionFile(cwd, opts.sessionId) || recentSessionFile(cwd)
+    : null;
+  cwd = saved ? savedChatCwd(cwd, saved) : newChatCwd(cwd);
   const manager = opts.sessionId
     ? openExisting(cwd, opts.sessionId)
     : sdk.SessionManager.create(cwd, sessionDirFor(cwd));
@@ -6641,9 +6803,10 @@ ipcMain.handle('tab:open', async (_e, opts = {}) => {
 
 ipcMain.handle('tab:resumeRecent', async (_e, cwd) => {
   await loadSdk();
-  const target = path.resolve(cwd || savedWorkspace() || process.cwd());
+  const base = path.resolve(cwd || savedWorkspace() || process.cwd());
   const tabId = newTabId();
-  const recent = recentSessionFile(target);
+  const recent = recentSessionFile(base);
+  const target = recent ? savedChatCwd(base, recent) : newChatCwd(base);
   const manager = recent
     ? sdk.SessionManager.open(recent, sessionDirFor(target))
     : sdk.SessionManager.create(target, sessionDirFor(target));
@@ -6661,6 +6824,23 @@ ipcMain.handle('tab:activate', async (_e, tabId) => {
   activeTabId = tabId;
   markRead(tabId);
   ntfyFollowActive();
+  if (!tabIsFreePi(tab)) {
+    // Coarena has no ads; clearing the slot also clears whatever the previous
+    // tab left there.
+    sendTab(tabId, 'ads:show', { ad: null });
+  } else if (tab.ad) {
+    sendTab(tabId, 'ads:show', { ad: tab.ad });
+  } else if (!tab.busy && !tab.adRotating) {
+    // The launch ad may have arrived before the window was ready to show it.
+    // Fetching one here keeps the sponsored bar from staying empty.
+    tab.adRotating = true;
+    tab.handle
+      .rotateAd()
+      .catch(() => {})
+      .finally(() => {
+        tab.adRotating = false;
+      });
+  }
   return tabState(tabId);
 });
 
@@ -6670,6 +6850,11 @@ ipcMain.handle('tab:close', async (_e, tabId) => {
   if (ntfyKey) ntfyService.stopSession(ntfyKey);
   const tab = tabs.get(tabId);
   if (tab) {
+    for (const [qid, pending] of questions) {
+      if (pending.tabId !== tabId) continue;
+      questions.delete(qid);
+      pending.resolve(null);
+    }
     try {
       await tab.handle.session.abort();
     } catch {}
@@ -6677,6 +6862,7 @@ ipcMain.handle('tab:close', async (_e, tabId) => {
       tab.handle.dispose();
     } catch {}
     tabs.delete(tabId);
+    discardUnusedChatFolder(tab);
   }
   if (activeTabId === tabId) activeTabId = tabs.keys().next().value || null;
   markRead(tabId);
@@ -6687,7 +6873,13 @@ ipcMain.handle('tab:close', async (_e, tabId) => {
 
 ipcMain.handle('tab:list', async () => [...tabs.keys()].map(tabSummary).filter(Boolean));
 
-ipcMain.handle('tab:state', async (_e, tabId) => tabState(tabId || activeTabId));
+// `read: true` only from a call that is actually showing this chat. The recovery
+// paths read state for a session the reader is not looking at, so they must not
+// clear its badge.
+ipcMain.handle('tab:state', async (_e, tabId, opts = {}) => {
+  if (opts && opts.read) markRead(tabId);
+  return tabState(tabId || activeTabId);
+});
 
 /* --------------------------- unsent composer text ---------------------------
  * A draft belongs to the conversation, not to the tab: tab ids are made fresh on
@@ -6875,6 +7067,12 @@ ipcMain.handle('session:mark', async (_e, { sessionPath, pinned, color } = {}) =
  * Delete a saved session from disk. Any open tab using that session is closed
  * first so pi stops writing to the file before it disappears.
  */
+/** What the delete confirmation has to warn about. */
+ipcMain.handle('session:deletePreview', async (_e, { cwd, sessionPath } = {}) => {
+  const folder = chatFolderOfSession(cwd, path.resolve(String(sessionPath || '')));
+  return { folder, files: folder ? chatFolder.countChatFiles(folder) : 0 };
+});
+
 ipcMain.handle('session:delete', async (_e, { cwd, sessionPath } = {}) => {
   const target = path.resolve(String(sessionPath || ''));
   // Only ever delete inside this workspace's session store.
@@ -6882,6 +7080,9 @@ ipcMain.handle('session:delete', async (_e, { cwd, sessionPath } = {}) => {
   if (!target.startsWith(root) || !target.endsWith('.jsonl')) {
     return { ok: false, error: 'Refusing to delete a path outside the session store.' };
   }
+
+  // Read before the file goes: it is what names the chat's folder.
+  const folder = chatFolderOfSession(cwd, target);
 
   for (const [tabId, tab] of [...tabs.entries()]) {
     const file = tab.handle?.session?.sessionFile;
@@ -6903,6 +7104,19 @@ ipcMain.handle('session:delete', async (_e, { cwd, sessionPath } = {}) => {
   }
   removePendingTurnFile(continuationFile(target));
   sessionListCache.clear();
+
+  // The chat's own folder goes with it, unless another chat still works there.
+  if (
+    folder &&
+    !chatFolderNamesInUse(chatFolder.chatBaseOf(folder)).has(path.basename(folder)) &&
+    ![...tabs.values()].some((other) => other.cwd === folder)
+  ) {
+    try {
+      chatFolder.removeChatFolder(folder);
+    } catch (err) {
+      console.error('[chat-folder]', err.message);
+    }
+  }
 
   persistTabs();
   return { ok: true, activeTabId };
@@ -6978,6 +7192,13 @@ function attachmentPathsForSession(sessionFile, cwd) {
   return [...found];
 }
 
+/** What the `/clear` confirmation has to warn about. */
+ipcMain.handle('session:clearPreview', async (_e, tabId) => {
+  const { tab } = tabFor(tabId);
+  if (!chatFolder.isManagedChatFolder(tab.cwd)) return { folder: null, files: 0 };
+  return { folder: tab.cwd, files: chatFolder.countChatFiles(tab.cwd) };
+});
+
 /**
  * `/clear`: delete this conversation's text (its session file) and the images
  * it attached, then reopen the same workspace with an empty chat.
@@ -6990,7 +7211,8 @@ function attachmentPathsForSession(sessionFile, cwd) {
  *   name  — written back with `appendSessionInfo`, the same call a rename makes
  *   model — re-selected so clearing does not silently move you to the default
  *
- * Not touched: skills, generated images, downloaded files, other sessions.
+ * A chat with its own folder loses that folder too, with everything in it.
+ * Not touched: skills, files outside that folder, other sessions.
  */
 ipcMain.handle('session:clear', async (_e, tabId) => {
   await loadSdk();
@@ -7046,10 +7268,22 @@ ipcMain.handle('session:clear', async (_e, tabId) => {
     } catch {}
   }
 
+  // The chat's own folder goes with it, for good. Never one another tab is in.
+  if (![...tabs.values()].some((other) => other.cwd === cwd)) {
+    try {
+      chatFolder.removeChatFolder(cwd);
+    } catch (err) {
+      warningParams = { error: err instanceof Error ? err.message : String(err) };
+      warningKey = 'noticeClearFolder';
+      warning = `Chat cleared, but its folder could not be deleted: ${warningParams.error}`;
+    }
+  }
+
   try {
     const newId = newTabId();
-    const manager = sdk.SessionManager.create(cwd, sessionDirFor(cwd));
-    const state = await attachTab(newId, manager, cwd);
+    const nextCwd = newChatCwd(cwd);
+    const manager = sdk.SessionManager.create(nextCwd, sessionDirFor(nextCwd));
+    const state = await attachTab(newId, manager, nextCwd);
 
     // Restore the two things the user chose. Both are best-effort: a failed
     // rename or model switch must not turn a successful clear into an error.
@@ -7378,6 +7612,19 @@ ipcMain.handle('model:set', async (_e, { tabId, provider, id }) => {
     tab.pendingContinuation.retries = 0;
     savePendingTurn(tab);
     scheduleContinuation(tid, tab);
+  }
+
+  // Switching providers swaps the chrome: ads only exist under FreePi.
+  const freePi = tabIsFreePi(tab);
+  sendTab(tid, 'ads:show', { ad: freePi ? tab.ad : null });
+  if (freePi && !tab.ad && !tab.adRotating) {
+    tab.adRotating = true;
+    tab.handle
+      .rotateAd()
+      .catch(() => {})
+      .finally(() => {
+        tab.adRotating = false;
+      });
   }
   return m;
 });
@@ -8024,12 +8271,406 @@ ipcMain.handle('question:respond', async (_e, { id, answer } = {}) => {
   return { ok: true };
 });
 
+/** Open an ad's click-through. Only https, and never inside the app window. */
+ipcMain.handle('ads:open', async (_e, url) => {
+  const u = String(url || '');
+  if (!/^https:\/\//i.test(u)) return { ok: false, error: 'Only https links are opened.' };
+  try {
+    await shell.openExternal(u);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+/**
+ * Rotate the sponsored banner.
+ *
+ * Auto rotation only happens while the window is focused and no turn is
+ * running, and at most once a minute. Manual clicks get a short cooldown
+ * instead. Every rotation asks the backend for a fresh ad and reports the
+ * impression, because that is what displaying a new creative means.
+ */
+ipcMain.handle('ads:rotate', async (_e, { tabId, auto = false } = {}) => {
+  const tab = tabs.get(tabId || activeTabId);
+  if (!tab || typeof tab.handle.rotateAd !== 'function') return { ok: false, reason: 'no-tab' };
+  // The ads backend is a FreePi endpoint; asking it while a Coarena model is
+  // active would fetch a banner that can never be attached to a turn.
+  if (!tabIsFreePi(tab)) return { ok: false, reason: 'provider' };
+  if (tab.busy) return { ok: false, reason: 'busy' };
+  if (!win || win.isDestroyed() || !win.isFocused() || win.isMinimized()) {
+    return { ok: false, reason: 'not-focused' };
+  }
+  if (tab.adRotating) return { ok: false, reason: 'rotating' };
+
+  const now = Date.now();
+  if (auto && tab.adAt && now - tab.adAt < 58_000) return { ok: false, reason: 'fresh' };
+  if (!auto && tab.adManualAt && now - tab.adManualAt < 8_000) {
+    return { ok: false, reason: 'cooldown' };
+  }
+
+  tab.adRotating = true;
+  if (!auto) tab.adManualAt = now;
+  try {
+    const shown = await tab.handle.rotateAd();
+    return { ok: Boolean(shown) };
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+  } finally {
+    tab.adRotating = false;
+  }
+});
+
 /*
  * USD → THB for the cost line. Asked for only when a paid figure is about to be
  * shown, and memoised in fx-rate.js for six hours so opening the panel does not
  * turn into a heartbeat to a currency service.
  */
 ipcMain.handle('fx:usdThb', async () => fetchUsdThb());
+
+ipcMain.handle('usage:fetch', async () => {
+  // Same endpoint free-pi-cli's own usage tool calls: GET /me/stats
+  try {
+    const baseUrl = bridge.resolveBaseUrl();
+    const jwt = await fs.promises
+      .readFile(bridge.getCredentialsPath(), 'utf8')
+      .then((r) => JSON.parse(r).token);
+    const res = await fetch(`${baseUrl}/me/stats`, {
+      headers: { authorization: `Bearer ${jwt}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    return { ok: true, data: await res.json() };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+/**
+ * Who this machine is signed in as. Each computer keeps its own token in
+ * ~/.free-pi/agent/credentials.json, so handing the folder to someone else
+ * never shares an allowance — they sign in and use their own.
+ */
+ipcMain.handle('account:status', async () => {
+  const credPath = bridge.getCredentialsPath();
+  let jwt = '';
+  try {
+    jwt = JSON.parse(await fs.promises.readFile(credPath, 'utf8')).token || '';
+  } catch {}
+
+  const result = {
+    credentialsPath: credPath,
+    credentialsDir: path.dirname(credPath),
+    home: os.homedir(),
+    hasToken: Boolean(jwt),
+    guest: null,
+    lane: null,
+    credits: null,
+    email: null,
+    error: null,
+  };
+
+  if (!jwt) return result;
+
+  try {
+    const baseUrl = bridge.resolveBaseUrl();
+    const res = await fetch(`${baseUrl}/me/stats`, {
+      headers: { authorization: `Bearer ${jwt}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) {
+      result.error = `HTTP ${res.status}`;
+      return result;
+    }
+    const data = await res.json();
+    result.guest = Boolean(data.guest);
+    result.lane = data.lane ?? null;
+    result.credits = data.remaining_credits_today ?? null;
+    result.email = data.email ?? data.user?.email ?? null;
+    result.allowance = data.allowance_credits ?? null;
+    result.bonus = data.bonus_wallet_credits ?? data.premium_credits ?? null;
+  } catch (err) {
+    result.error = err instanceof Error ? err.message : String(err);
+  }
+  return result;
+});
+
+/**
+ * Free a stale session on the free-pi account — the same endpoint the CLI's
+ * /close-other-session calls. Lets a user escape `concurrent_session` (the
+ * account allows 4 running sessions; closed tabs still count server-side).
+ */
+ipcMain.handle('account:resetSession', async () =>
+  resetFreePiSession({
+    credentialsPath: bridge.getCredentialsPath(),
+    baseUrl: bridge.resolveBaseUrl(),
+  })
+);
+
+/** Open a terminal so the user can run free-pi-cli's own sign-in flow. */
+ipcMain.handle('account:signIn', async () => {
+  // Already signed in? Refresh instead of opening a second terminal window.
+  try {
+    const jwt = JSON.parse(
+      await fs.promises.readFile(bridge.getCredentialsPath(), 'utf8')
+    ).token;
+    if (jwt) {
+      const res = await fetch(`${bridge.resolveBaseUrl()}/me`, {
+        headers: { authorization: `Bearer ${jwt}` },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) return { ok: true, alreadySignedIn: true };
+    }
+  } catch {}
+
+  try {
+    const cli = await findFreePiCli();
+    if (!cli) {
+      return {
+        ok: false,
+        error:
+          'free-pi-cli is not installed. Run: npm i -g free-pi-cli',
+      };
+    }
+    // Launch in a real terminal: the CLI needs a TTY for its login flow.
+    // Run it with node explicitly. Handing a .js file to `start` lets Windows
+    // open it with Windows Script Host, which fails with "Invalid character".
+    // `/c` (not `/k`) closes the console as soon as the CLI exits.
+    const cmd =
+      process.platform === 'win32'
+        ? `start "free-pi login" cmd /c node "${cli}"`
+        : `x-terminal-emulator -e node ${cli} || gnome-terminal -- node ${cli}`;
+    require('node:child_process').exec(cmd, { windowsHide: false }, () => {});
+    return { ok: true, cli };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+/** Delete this machine's stored token so the next start signs in fresh. */
+ipcMain.handle('account:signOut', async () => {
+  const credPath = bridge.getCredentialsPath();
+  try {
+    await fs.promises.rm(credPath, { force: true });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+/* --------------------------- browser sign-in ---------------------------
+ * Same GitHub connect flow free-pi-cli uses, but rendered inside the window:
+ *   POST /auth/connect/start -> confirm code + browser link
+ *   POST /auth/connect/poll  -> pending / token
+ * The token is saved straight to credentials.json and never sent to the
+ * renderer. If this flow fails, "Use terminal instead" still works.
+ */
+
+const AUTH_TIMEOUT_MS = 15000;
+const AUTH_CONSENT_VERSION = '4';
+let loginFlow = null;
+
+function sendAuthStatus(payload) {
+  send('auth:status', payload);
+}
+
+function clientReport() {
+  try {
+    const o = Intl.DateTimeFormat().resolvedOptions();
+    return {
+      ...(o.timeZone ? { timezone: o.timeZone } : {}),
+      ...(o.locale ? { locale: o.locale } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function authFailure(message, code = null) {
+  if (loginFlow) loginFlow = null;
+  sendAuthStatus({ status: 'error', message, code });
+}
+
+async function pollLoginFlow(flow) {
+  const baseUrl = bridge.resolveBaseUrl();
+  const credentialsPath = bridge.getCredentialsPath();
+  let waitSeconds = flow.interval;
+  let networkFailures = 0;
+
+  while (!flow.cancelled && Date.now() < flow.expiresAt) {
+    if (loginFlow !== flow) return;
+    let res;
+    try {
+      res = await fetch(`${baseUrl}/auth/connect/poll`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          session_id: flow.sessionId,
+          poll_secret: flow.pollSecret,
+          ...clientReport(),
+        }),
+        signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+      });
+      networkFailures = 0;
+    } catch {
+      networkFailures += 1;
+      if (networkFailures >= 6) {
+        authFailure('Could not reach free-pi. Check your connection.', 'network');
+        return;
+      }
+      await sleep(Math.max(waitSeconds, 5) * 1000);
+      continue;
+    }
+
+    if (loginFlow !== flow) return;
+    const body = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      if (res.status === 403 && body.code === 'denied') {
+        authFailure('Sign-in was denied in the browser.', 'denied');
+        return;
+      }
+      if (res.status === 410 && body.code === 'expired') {
+        authFailure('The sign-in code expired. Try again.', 'expired');
+        return;
+      }
+      if (body.code === 'consent_required') {
+        authFailure('free-pi needs consent. Use “Use terminal” once to finish signing in.', 'consent');
+        return;
+      }
+      authFailure(body.message || `Sign-in failed (HTTP ${res.status}).`);
+      return;
+    }
+
+    if (typeof body.token === 'string' && body.token) {
+      try {
+        await bridge.saveJwt(credentialsPath, body.token);
+      } catch {
+        authFailure('Signed in, but the token could not be saved.', 'save');
+        return;
+      }
+      if (loginFlow === flow) loginFlow = null;
+      sendAuthStatus({ status: 'done' });
+      return;
+    }
+
+    if (body.code === 'consent_required') {
+      authFailure('free-pi needs consent. Use “Use terminal” once to finish signing in.', 'consent');
+      return;
+    }
+
+    if (body.status === 'pending') {
+      sendAuthStatus({ status: 'pending', opened: body.opened === true });
+      if (typeof body.retry_after === 'number' && body.retry_after > waitSeconds) {
+        waitSeconds = body.retry_after;
+      }
+    }
+    await sleep(waitSeconds * 1000);
+  }
+
+  if (!flow.cancelled && loginFlow === flow) {
+    authFailure('The sign-in code expired. Try again.', 'expired');
+  }
+}
+
+ipcMain.handle('auth:start', async () => {
+  // Already signed in? Never start a second login.
+  try {
+    const jwt = JSON.parse(await fs.promises.readFile(bridge.getCredentialsPath(), 'utf8')).token;
+    if (jwt) {
+      const res = await fetch(`${bridge.resolveBaseUrl()}/me`, {
+        headers: { authorization: `Bearer ${jwt}` },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) return { ok: true, alreadySignedIn: true };
+    }
+  } catch {}
+
+  if (loginFlow) {
+    loginFlow.cancelled = true;
+    loginFlow = null;
+  }
+
+  let body;
+  try {
+    const res = await fetch(`${bridge.resolveBaseUrl()}/auth/connect/start`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-freepi-signin-exp': '1',
+      },
+      body: JSON.stringify({
+        consent_version: AUTH_CONSENT_VERSION,
+        client: { os: process.platform, cli_version: bridge.CLIENT_VERSION },
+      }),
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+    });
+    body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: body.message || `Sign-in failed (HTTP ${res.status}).` };
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Could not reach free-pi: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+
+  let connectUrl;
+  try {
+    connectUrl = new URL(String(body.connect_url || ''));
+  } catch {
+    return { ok: false, error: 'The sign-in service returned an invalid link.' };
+  }
+  if (connectUrl.protocol !== 'https:' || !body.session_id || !body.poll_secret || !body.confirm_code) {
+    return { ok: false, error: 'The sign-in service returned an incomplete response.' };
+  }
+
+  loginFlow = {
+    sessionId: String(body.session_id),
+    pollSecret: String(body.poll_secret),
+    confirmCode: String(body.confirm_code).slice(0, 32),
+    connectUrl: connectUrl.toString(),
+    interval: Math.max(2, Math.min(30, Number(body.interval) || 2)),
+    expiresAt: Date.now() + Math.max(60, Math.min(1800, Number(body.expires_in) || 600)) * 1000,
+    cancelled: false,
+  };
+
+  let browserOpened = false;
+  try {
+    await shell.openExternal(loginFlow.connectUrl);
+    browserOpened = true;
+  } catch {}
+
+  pollLoginFlow(loginFlow).catch(() => {});
+
+  return {
+    ok: true,
+    confirmCode: loginFlow.confirmCode,
+    expiresIn: Math.max(0, Math.round((loginFlow.expiresAt - Date.now()) / 1000)),
+    browserOpened,
+  };
+});
+
+ipcMain.handle('auth:openBrowser', async () => {
+  if (!loginFlow) return { ok: false, error: 'No sign-in is in progress.' };
+  try {
+    await shell.openExternal(loginFlow.connectUrl);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+ipcMain.handle('auth:copyCode', async () => {
+  if (!loginFlow) return { ok: false };
+  clipboard.writeText(loginFlow.confirmCode);
+  return { ok: true };
+});
 
 /** Open a link from a reply in the user's browser. http(s) and mailto only. */
 /**
@@ -8195,6 +8836,14 @@ ipcMain.handle('app:copyText', async (_e, text) => {
   const value = typeof text === 'string' ? text.slice(0, 2_000_000) : '';
   if (!value) return { ok: false };
   clipboard.writeText(value);
+  return { ok: true };
+});
+
+ipcMain.handle('auth:cancel', async () => {
+  if (loginFlow) {
+    loginFlow.cancelled = true;
+    loginFlow = null;
+  }
   return { ok: true };
 });
 
@@ -9133,6 +9782,8 @@ app.on('window-all-closed', () => {
     try {
       tab.handle.dispose();
     } catch {}
+    // `will-quit` comes after this and would find no tabs left to check.
+    discardUnusedChatFolder(tab);
   }
   tabs.clear();
   if (process.platform !== 'darwin') app.quit();

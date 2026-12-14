@@ -17,6 +17,7 @@
 
 const fs = require('node:fs');
 
+const { withModelCapabilities } = require('../src/model-vision');
 const {
   ZAI_PROVIDER,
   ZAI_BASE_URL,
@@ -232,6 +233,7 @@ async function main() {
         {
           id: 'deepseek/deepseek-chat-v3.1',
           name: 'DeepSeek V3.1',
+          supported_parameters: ['reasoning_effort'],
           context_length: 163840,
           pricing: { prompt: '0.00000027', completion: '0.0000011' },
           top_provider: { max_completion_tokens: 32768 },
@@ -248,6 +250,9 @@ async function main() {
     'openrouter: per-token pricing becomes per million',
     routerResolved[0].cost.input === 0.27 && routerResolved[0].cost.output === 1.1
   );
+  const routerRow = withModelCapabilities(openrouterModelEntries(routerResolved), { openrouter: routerResolved })[0];
+  check('openrouter: the picker carries declared reasoning without guessing tools',
+    routerRow.capabilities?.reasoning === true && routerRow.capabilities?.tools === false);
   check('openrouter: a live name replaces the shortlist label', routerResolved[0].name === 'DeepSeek V3.1');
   check('openrouter: no key means no catalog', (await resolveOpenRouterModels('')).length === 0);
 
@@ -495,6 +500,7 @@ async function main() {
         {
           id: 'kilo-auto/free',
           name: 'Auto Free',
+          supported_parameters: ['tools', 'reasoning'],
           context_length: 256000,
           pricing: { prompt: '0', completion: '0' },
           architecture: { input_modalities: ['text'], output_modalities: ['text'] },
@@ -510,6 +516,12 @@ async function main() {
   );
   check('kilo: a $0 route is tagged free', kiloResolved[1].plan === 'free');
   check('kilo: a vision route sees images', kiloResolved[0].vision === true);
+  const refreshedAuto = withModelCapabilities(kiloModelEntries(kiloResolved), { kilo: kiloResolved })
+    .find((model) => model.id === 'kilo-auto/free');
+  check('kilo: Auto Free displays the tool and reasoning capabilities from the catalog',
+    refreshedAuto?.capabilities?.tools === true && refreshedAuto?.capabilities?.reasoning === true);
+  check('kilo: catalog rows without capability metadata do not guess tool or reasoning support',
+    kiloResolved[0].capabilities?.tools === false && kiloResolved[0].capabilities?.reasoning === false);
   check('kilo: no key means no catalog', (await resolveKiloModels('')).length === 0);
   const kiloDynamic = kiloRowToModel({
     id: 'kilo-auto/efficient',

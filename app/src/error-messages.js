@@ -24,6 +24,24 @@
    */
 
   const MESSAGES = {
+    /* ------------------------- any provider's model ------------------------- */
+    'model.quota': {
+      en: 'Today’s free quota for this provider is used up. Try again tomorrow, or pick another model.',
+      th: 'โควต้าฟรีของค่ายนี้สำหรับวันนี้หมดแล้ว ลองใหม่พรุ่งนี้ หรือเลือกโมเดลอื่น',
+    },
+    'model.agreement': {
+      en: 'This model needs its licence accepted on the provider’s own site before it can be used. Pick another model for now.',
+      th: 'โมเดลนี้ต้องยอมรับเงื่อนไขบนเว็บของค่ายก่อนจึงใช้ได้ ตอนนี้เลือกโมเดลอื่นได้เลย',
+    },
+    'model.denied': {
+      en: 'Your account is not allowed to use this model. Pick another one.',
+      th: 'บัญชีของคุณใช้โมเดลนี้ไม่ได้ เลือกโมเดลอื่นได้เลย',
+    },
+    'model.unsupported': {
+      en: 'This model cannot work with the app. Pick another one.',
+      th: 'โมเดลนี้ใช้กับโปรแกรมไม่ได้ เลือกโมเดลอื่นได้เลย',
+    },
+
     /* ------------------------------ free-pi ------------------------------ */
     'fp.ads_required': {
       en: 'free-pi refused this turn because it did not see an ad. The app requests one before every turn, so press Send again. If it keeps happening, check your connection, then run `npx free-pi-cli@latest` once so the backend sees a current client.',

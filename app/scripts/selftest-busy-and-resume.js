@@ -57,10 +57,10 @@ function body(src, name) {
 const refresh = body(app, 'refreshSessionBusy');
 check('busy row: every open view is repainted', /for \(const view of views\.values\(\)\)/.test(refresh), refresh.slice(0, 200));
 check('busy row: the active view is no longer the only source', !/const view = activeView\(\);/.test(refresh));
-// The slot decision moved into rowSlotHtml(), which refreshSessionBusy() calls for every row.
-const slotHelper = body(app, 'rowSlotHtml');
-check('busy row: the dot is drawn for background tabs', /view\.tabId !== activeTabId/.test(slotHelper) && /rowSlotHtml\(view/.test(refresh), slotHelper.slice(0, 200));
-check('busy row: a settled view clears both the class and the dot', /classList\.toggle\('busy', busy\)/.test(refresh));
+check('busy row: only an open background tab shows the running label',
+  css.includes('.session-item.open.busy:not(.active) .s-background-work') &&
+  app.includes('<span class="s-background-work">'));
+check('busy row: a settled view clears the class that shows the label', /classList\.toggle\('busy', busy\)/.test(refresh));
 
 /* 2. An unfinished turn offers one press to carry on. */
 const render = body(app, 'renderActiveTab');

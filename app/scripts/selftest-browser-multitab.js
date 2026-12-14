@@ -207,6 +207,18 @@ check('a tab already handed over says so', /\[handed over\]/.test(browserResultC
 const noMatch = browserResultContent(findSpec, { tabs: [] });
 check('a search that matches nothing says so', /No tab matched/.test(noMatch));
 
+// An `open` that did not name its tab left the model guessing "1" or "2", every
+// follow-up was refused NOT_CLAIMED, and it told the user Chrome did not work.
+const opened = browserResultContent(openSpec, { tabId: 1953981632, url: 'https://shop.example/a', title: 'Shop' });
+check('an opened tab reaches the model by id', typeof opened === 'string' && opened.includes('1953981632'));
+check('an opened tab says to pass that id next', /Pass tab: 1953981632/.test(opened));
+
+// "No tab to hand over" must never read as "Chrome cannot be used".
+const bridgeWords = fs.readFileSync(path.join(__dirname, '..', 'src', 'browser-bridge.js'), 'utf8');
+const mainWords = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
+check('NOT_CLAIMED points at browser_open', /does not mean Chrome is unavailable/.test(bridgeWords));
+check('NO_TAB points at browser_open', /does NOT mean Chrome is unusable/.test(mainWords));
+
 fs.rmSync(dir, { recursive: true, force: true });
 
 if (failed) {

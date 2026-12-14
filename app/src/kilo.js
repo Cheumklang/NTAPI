@@ -25,6 +25,8 @@
  * flaky gateway never blocks a key the user just pasted.
  */
 
+const { catalogCapabilities } = require('./model-vision');
+
 const KILO_PROVIDER = 'kilo';
 const KILO_BASE_URL = 'https://ai-gateway.kilo.ai/api/v1';
 const KILO_PLAN = 'paid';
@@ -149,6 +151,7 @@ function kiloRowToModel(row) {
     contextWindow: Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : 131072,
     maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 16384,
     vision: Array.isArray(inputs) && inputs.includes('image'),
+    capabilities: catalogCapabilities(row),
     plan: free ? 'free' : 'paid',
     // A dynamic auto tier has no fixed price to show; a free row is $0.
     cost: free

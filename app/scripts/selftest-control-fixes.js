@@ -40,6 +40,7 @@ check('manifest version was bumped', JSON.parse(read('browser-extension/manifest
 check('a desktop failure is audited', /ok: false,\n\s*code: \(err && err\.code\) \|\| 'ERROR'/.test(main));
 check('the stop flag stops control in the running app', /argv\.includes\(STOP_CONTROL_FLAG\)[\s\S]{0,80}stopSystemControl\('hotkey'\)/.test(main));
 check('the GNOME stop key is installed only from the panel', /ipcMain\.handle\('system:installStop'/.test(main) && /api\.systemInstallStop/.test(app));
+check('the GNOME command is handed to gsettings as one string', /const stopControlValue = \(\) => JSON\.stringify\(stopControlCommand\(\)\)/.test(main) && !/'command', stopControlCommand\(\)/.test(main));
 check('the agent is told the stop key that really works', /function stopKeyLine\(\)/.test(fpb) && !/Ctrl\+Alt\+Esc; if a tool/.test(fpb));
 check('a near-empty window tree comes with a hint', /a browser keeps the web page itself out of the desktop accessibility tree/.test(fpb));
 

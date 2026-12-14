@@ -18,7 +18,7 @@
 'use strict';
 
 const { provisionalRows, MAX_PROVISIONAL } = require('../src/provisional');
-const { withVision } = require('../src/model-vision');
+const { withModelCapabilities } = require('../src/model-vision');
 const { resolveDeepSeekModels } = require('../src/deepseek');
 const { resolveNvidiaModels } = require('../src/nvidia');
 const { resolveAnthropicModels } = require('../src/anthropic');
@@ -111,7 +111,7 @@ async function main() {
   check('mistral drops embed and audio', !mi.some((m) => /embed|voxtral/.test(m.id)), ids(mi));
 
   /* --------------------------- the picker badge -------------------------- */
-  const marked = withVision(
+  const marked = withModelCapabilities(
     [
       { provider: 'zai', id: 'glm-4.6v' },
       { provider: 'zai', id: 'glm-4.6' },
@@ -125,9 +125,23 @@ async function main() {
   check('a row is marked when its model reads pictures', marked[0].vision === true);
   check('a text row stays unmarked', !marked[1].vision);
   check('the mark follows the provider, not just the id', marked[2].vision === true);
-  const crossed = withVision([{ provider: 'b', id: 'x' }], { a: [{ id: 'x', vision: true }] });
+  const crossed = withModelCapabilities([{ provider: 'b', id: 'x' }], { a: [{ id: 'x', vision: true }] });
   check('the same id on another provider is not marked', !crossed[0].vision);
-  check('an entry with no model stays as it was', !withVision([{ provider: 'a', id: 'y' }], {}).at(0).vision);
+  const unified = withModelCapabilities(
+    [{ provider: 'cloudflare', id: 'x' }, { provider: 'grok', id: 'x' }, { provider: 'free-pi', id: 'x' }, { provider: 'nvidia', id: 'x' }],
+    {
+      cloudflare: [{ id: 'x', functionCalling: true }],
+      grok: [{ id: 'x', reasoning: true }],
+      'free-pi': [{ id: 'x', capabilities: { tools: true } }],
+      nvidia: [{ id: 'x', vision: true }],
+    }
+  );
+  check('the shared picker marks Cloudflare tool support', unified[0].capabilities?.tools === true);
+  check('the shared picker marks Grok reasoning', unified[1].capabilities?.reasoning === true);
+  check('the shared picker uses metadata from FreePi', unified[2].capabilities?.tools === true);
+  check('the shared picker keeps NVIDIA image input and does not guess other flags',
+    unified[3].vision === true && !unified[3].capabilities);
+  check('an entry with no model stays as it was', !withModelCapabilities([{ provider: 'a', id: 'y' }], {}).at(0).vision);
 
   console.log(failures === 0 ? '\nAll provisional-model checks passed.' : `\n${failures} provisional check(s) failed.`);
   process.exit(failures === 0 ? 0 : 1);

@@ -1,5 +1,7 @@
 'use strict';
 
+const { isChatName } = require('./chat-folder');
+
 /**
  * Characters allowed in a chat-history folder name.
  *
@@ -51,6 +53,8 @@ function stripRoot(parts) {
  */
 function sessionDirNameFor(cwd, { legacy = false } = {}) {
   const all = segments(cwd);
+  // A chat's own folder files its history with the folder the person picked.
+  if (all.length > 1 && isChatName(all[all.length - 1])) all.pop();
   // Older builds kept the second segment no matter what it was, which is why a
   // drive-lettered path and a home path disagreed. `legacy` still reproduces
   // that spelling so history written by those builds can be found.

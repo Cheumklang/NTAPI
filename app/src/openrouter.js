@@ -21,6 +21,8 @@
  * here.
  */
 
+const { catalogCapabilities } = require('./model-vision');
+
 const OPENROUTER_PROVIDER = 'openrouter';
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 const OPENROUTER_PLAN = 'paid';
@@ -134,6 +136,7 @@ function openrouterRowToModel(row) {
     contextWindow: Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : 131072,
     maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 16384,
     vision: Array.isArray(inputs) && inputs.includes('image'),
+    capabilities: catalogCapabilities(row),
     plan: input === 0 && output === 0 ? 'free' : 'paid',
     cost: {
       input,

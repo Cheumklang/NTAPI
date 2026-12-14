@@ -44,7 +44,17 @@ function hideSkeleton() {
 // not sit there forever pretending to still be loading.
 setTimeout(hideSkeleton, 2500);
 const attachBar = el('attachments');
+const adSlot = el('adSlot');
 const slashMenu = el('slashMenu');
+const loginOverlay = el('loginOverlay');
+const loginCodeEl = el('loginCode');
+const loginStatus = el('loginStatus');
+const loginStatusText = el('loginStatusText');
+const loginError = el('loginError');
+const loginOpen = el('loginOpen');
+const loginCopy = el('loginCopy');
+const loginCancel = el('loginCancel');
+const loginTerminal = el('loginTerminal');
 
 /** free-pi allows 4 running sessions per account; restoring more just breaks sends. */
 const MAX_RESTORED_TABS = 4;
@@ -113,7 +123,11 @@ const STRINGS = {
     savedSessions: 'Saved sessions',
     new: '+ New',
     status: 'Status',
+    credits: 'Daily quota',
+    bonus: 'Bonus credits',
+    lane: 'Lane',
     resets: 'Resets',
+    refreshStatus: 'Refresh status',
     attach: 'Attach',
     stop: 'Stop',
     send: 'Send',
@@ -182,6 +196,7 @@ const STRINGS = {
     backgroundTooBig: 'That picture is over 20 MB — pick a smaller one.',
     backgroundUnsupported: 'That file is not an image this app can draw.',
     backgroundFailed: 'The picture could not be read.',
+    adFrom: 'Ad from FREEPI.AI',
     provider: 'Provider',
     coarenaSection: 'Coarena',
     coarenaKeyLabel: 'API key',
@@ -477,12 +492,6 @@ const STRINGS = {
       'Runs on your own computer: pictures stay here, and it is also chat model “This machine” in the picker.',
     modelCollapseAll: 'Collapse all',
     llamacppInstall: 'Install',
-    freepiSaveKey: 'Save key',
-    freepiGetApiKey: 'Get an API key at freepi.ai',
-    freepiKeySaved: 'API key saved — every chat you open from now uses it',
-    freepiKeyMissing: 'No API key yet — paste the one from freepi.ai/dashboard/api',
-    freepiKeyHint:
-      'Freepi now serves an OpenAI-compatible API: a key replaces the login. The first message of a new chat must also agree to their terms — reply "I agree to continue" when asked.',
     llamacppRemove: 'Remove model',
     llamacppRemoveTitle: 'Remove the local model?',
     llamacppRemoveSub:
@@ -545,11 +554,49 @@ const STRINGS = {
     providersIntro: 'One card per company. Each key is only used by the service named on its card.',
     freepiSection: 'FreePi',
     freepiGetKey: 'Sign in at freepi.ai',
+    resetOtherSession: 'Clear stuck session',
+    resetSessionDone: 'Cleared the other session — start a new chat now.',
+    resetSessionNone: 'No other session was running.',
+    resetSessionFailed: 'Could not clear the stuck session — check your connection and try again.',
+    resetSessionSignedOut: 'Sign in to free-pi first — Settings → Sign in…',
     accountSettings: 'Account',
     ntapiSection: 'NTAPI',
     ntapiHint: 'Uses your NTAPI account (GitHub sign-in) instead of an API key.',
     dataLocations: 'Data Locations',
     resetAll: 'Reset All Settings',
+    accountSection: 'Your account',
+    accountKind: 'Signed in as',
+    accountCredits: 'Credits today',
+    accountLane: 'Lane',
+    accountFile: 'Login token',
+    accountTokenMissing: 'No token yet — created when you sign in.',
+    accountTokenNote:
+      'Stays on this computer and is shared with the terminal CLI. It never travels with the app folder.',
+    accountError: 'Could not read account',
+    acctNone: 'Not signed in',
+    acctGuest: 'Guest (limited free credits)',
+    acctMember: 'Your own account',
+    signIn: 'Sign in…',
+    refreshAccount: 'Refresh',
+    signedIn: 'Signed in — opening your chat…',
+    loginTitle: 'Sign in to FreePi',
+    loginSub: 'Use your GitHub account. The browser opens automatically — confirm the code below.',
+    loginStepOpen: 'Open the GitHub sign-in page',
+    loginOpen: 'Open GitHub',
+    loginOpenHint: 'Click “Open GitHub” to continue.',
+    loginStepCode: 'Confirm this code',
+    loginCopy: 'Copy',
+    loginCopied: 'Copied',
+    loginWaiting: 'Waiting for you to approve in the browser…',
+    loginOpened: 'Browser opened — waiting for approval…',
+    loginSuccess: 'Signed in — opening your chat…',
+    loginRetry: 'Try again',
+    loginError: 'Sign-in failed. Try again.',
+    loginTerminal: 'Use terminal instead',
+    signOut: 'Sign out',
+    signInOpened:
+      'A terminal window opened. Sign in with GitHub (type /login if it does not start by itself), then type /exit to close the window. Back here, press Sign in again to refresh.',
+    signOutConfirm: 'Sign out on this computer? The next start will create a new guest session.',
     defaultTag: 'default',
     chooseFolder: 'Choose…',
     openFolder: 'Open',
@@ -564,6 +611,8 @@ const STRINGS = {
     open: 'Open',
     deleteFromDisk: 'Delete from disk…',
     deleteTitle: 'Delete this session?',
+    deleteSubFolder:
+      'Deletes the conversation AND the chat’s own folder with all {count} file(s) in it, permanently. It cannot be undone.',
     deleteSub: 'This removes the conversation from disk. It cannot be undone.',
     clearTitle: 'Clear this chat?',
     clearSub:
@@ -580,6 +629,8 @@ const STRINGS = {
     unknownError: 'unknown cause',
     noticeReasoningOverflow:
       'The model spent its whole output limit on reasoning and never answered. Retry, or pick a model that does not think first.',
+    noticeEmptyReply:
+      'The provider sent back no answer for this turn, so the work never started. Send the message again, or pick another model.',
     noticeCompactingForRoom:
       'Context was nearly full — compacted the history first, so the model has room to answer.',
     noticeThinkingLoop:
@@ -587,6 +638,13 @@ const STRINGS = {
     noticeThinkingLoopGaveUp:
       'The model kept looping in its reasoning, so this turn was stopped. Send it again or pick another model.',
     noticeClearUnlink: 'Chat closed, but its history file could not be deleted: {error}',
+    noticeClearFolder: 'Chat cleared, but its folder could not be deleted: {error}',
+    clearSubFolder:
+      'Deletes every message in this chat AND the chat’s own folder with all {count} file(s) in it, permanently. It cannot be undone. Files saved outside that folder are not touched.',
+    chatFoldersHead: 'Chat folders',
+    chatFoldersLabel: 'Give each new chat its own folder (in this workspace)',
+    chatFoldersHint:
+      'Chats then work apart from each other. /clear deletes the chat’s folder and everything in it, permanently. Off by default for code projects.',
     noticeClearOutsideStore:
       'Chat closed, but its history file is outside the app session store and was left on disk.',
     pinChat: 'Pin chat',
@@ -675,6 +733,7 @@ const STRINGS = {
     queueHeldSend: 'Send anyway',
     queueHeldSendTitle: 'Send the queued messages now, on top of the unfinished turn',
     pctUsed: '{n}% used',
+    spent: '{n} of {total} used',
     allowOnce: 'Allow',
     allowAlways: 'Always allow',
     approvalAlwaysDone: 'Approved from now on. The approval switch in the sidebar asks again.',
@@ -703,6 +762,14 @@ const STRINGS = {
     sysUnsupported: 'Desktop control is not available on this computer yet.',
     deny: 'Deny',
     approvalTitle: 'Allow this command?',
+    errorPickModel: 'Choose another model',
+    recommendedBadge: 'Recommended',
+    recommendedTip: 'Tested to work with the app on a free account',
+    outsideTitle: 'Let this chat use another folder?',
+    outsideSub: 'The AI is about to leave this chat’s folder.',
+    outsideOnce: 'Allow',
+    outsideAll: 'Allow all',
+    outsideHint: '“Allow all” lasts until this chat is closed · Esc = cancel',
     approvalSub: 'The agent wants to run',
     approvalSub2: 'in this folder.',
     signOutTitle: 'Sign out on this computer?',
@@ -869,7 +936,11 @@ const STRINGS = {
     savedSessions: 'แชทที่บันทึกไว้',
     new: '+ ใหม่',
     status: 'สถานะ',
+    credits: 'โควตาวันนี้',
+    bonus: 'เครดิตโบนัส',
+    lane: 'เลน',
     resets: 'รีเซ็ตใน',
+    refreshStatus: 'อัปเดตสถานะ',
     attach: 'แนบไฟล์',
     stop: 'หยุด',
     send: 'ส่ง',
@@ -938,6 +1009,7 @@ const STRINGS = {
     backgroundTooBig: 'รูปใหญ่เกิน 20 MB — เลือกรูปที่เล็กลง',
     backgroundUnsupported: 'ไฟล์นี้ไม่ใช่รูปที่โปรแกรมวาดได้',
     backgroundFailed: 'อ่านรูปไม่ได้',
+    adFrom: 'โฆษณาจาก FREEPI.AI',
     provider: 'ผู้ให้บริการ',
     coarenaSection: 'Coarena',
     coarenaKeyLabel: 'คีย์ API',
@@ -1226,12 +1298,6 @@ const STRINGS = {
     llamacppLocalNote: 'ทำงานบนเครื่องคุณเอง ภาพไม่ต้องส่งออก และใช้แชทได้ด้วย (โมเดล “This machine” ในรายการ)',
     modelCollapseAll: 'ย่อทั้งหมด',
     llamacppInstall: 'ติดตั้ง',
-    freepiSaveKey: 'บันทึกคีย์',
-    freepiGetApiKey: 'ขอคีย์ API ที่ freepi.ai',
-    freepiKeySaved: 'บันทึกคีย์แล้ว — แชทที่เปิดต่อจากนี้ใช้คีย์นี้',
-    freepiKeyMissing: 'ยังไม่มีคีย์ — วางคีย์จาก freepi.ai/dashboard/api',
-    freepiKeyHint:
-      'Freepi เปิด API แบบ OpenAI-compatible แล้ว ใช้คีย์แทนการ login · ข้อความแรกของแชทใหม่ต้องตอบยอมรับเงื่อนไขก่อน — พิมพ์ "I agree to continue" เมื่อระบบถาม',
     llamacppRemove: 'ลบโมเดล',
     llamacppRemoveTitle: 'ลบโมเดลบนเครื่องนี้?',
     llamacppRemoveSub:
@@ -1299,6 +1365,44 @@ const STRINGS = {
     ntapiHint: 'ใช้บัญชี NTAPI (เข้าสู่ระบบด้วย GitHub) แทน API key',
     dataLocations: 'ตำแหน่งข้อมูล',
     resetAll: 'รีเซ็ตทั้งหมด',
+    accountSection: 'บัญชีของคุณ',
+    accountKind: 'ล็อกอินเป็น',
+    accountCredits: 'โควตาวันนี้',
+    accountLane: 'เลน',
+    accountFile: 'ไฟล์ล็อกอิน',
+    accountTokenMissing: 'ยังไม่มีไฟล์ — จะสร้างขึ้นเมื่อล็อกอิน',
+    accountTokenNote:
+      'เก็บไว้ในเครื่องนี้เท่านั้น และใช้ร่วมกับ terminal CLI — ไม่ติดไปกับโฟลเดอร์แอป',
+    accountError: 'อ่านบัญชีไม่ได้',
+    acctNone: 'ยังไม่ได้ล็อกอิน',
+    acctGuest: 'ผู้เยี่ยมชม (credits จำกัด)',
+    acctMember: 'บัญชีของคุณเอง',
+    signIn: 'เข้าสู่ระบบ…',
+    refreshAccount: 'รีเฟรช',
+    resetOtherSession: 'ปิดเซสชันที่ค้าง',
+    resetSessionDone: 'ปิดเซสชันอื่นที่ค้างแล้ว — เปิดแชทใหม่ได้เลย',
+    resetSessionNone: 'ไม่มีเซสชันอื่นค้างอยู่',
+    resetSessionFailed: 'ปิดเซสชันค้างไม่สำเร็จ — เช็คการเชื่อมต่อแล้วลองใหม่',
+    resetSessionSignedOut: 'เข้าสู่ระบบ free-pi ก่อน — การตั้งค่า → เข้าสู่ระบบ…',
+    signedIn: 'ล็อกอินแล้ว — กำลังเปิดแชทให้…',
+    loginTitle: 'เข้าสู่ระบบ FreePi',
+    loginSub: 'ใช้บัญชี GitHub ของคุณ — เบราว์เซอร์จะเปิดขึ้นอัตโนมัติ ยืนยันรหัสด้านล่าง',
+    loginStepOpen: 'เปิดหน้าเข้าสู่ระบบ GitHub',
+    loginOpen: 'เปิด GitHub',
+    loginOpenHint: 'กด “เปิด GitHub” เพื่อดำเนินการต่อ',
+    loginStepCode: 'ยืนยันรหัสนี้',
+    loginCopy: 'คัดลอก',
+    loginCopied: 'คัดลอกแล้ว',
+    loginWaiting: 'กำลังรอการยืนยันในเบราว์เซอร์…',
+    loginOpened: 'เปิดเบราว์เซอร์แล้ว — กำลังรอการยืนยัน…',
+    loginSuccess: 'เข้าสู่ระบบแล้ว — กำลังเปิดแชท…',
+    loginRetry: 'ลองใหม่',
+    loginError: 'เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง',
+    loginTerminal: 'ใช้ terminal แทน',
+    signOut: 'ออกจากระบบ',
+    signInOpened:
+      'เปิดหน้าต่าง terminal แล้ว ล็อกอิน GitHub (ถ้าไม่ขึ้นเองให้พิมพ์ /login) เสร็จแล้วพิมพ์ /exit เพื่อปิดหน้าต่าง กลับมากดปุ่มนี้อีกครั้งเพื่อรีเฟรช',
+    signOutConfirm: 'ออกจากระบบบนเครื่องนี้? ครั้งถัดไปจะสร้าง guest session ใหม่',
     defaultTag: 'ค่าเริ่มต้น',
     chooseFolder: 'เลือกโฟลเดอร์…',
     openFolder: 'เปิด',
@@ -1313,6 +1417,7 @@ const STRINGS = {
     open: 'เปิด',
     deleteFromDisk: 'ลบออกจากเครื่อง…',
     deleteTitle: 'ลบแชทนี้?',
+    deleteSubFolder: 'ลบแชทนี้ และลบโฟลเดอร์ของแชทพร้อมไฟล์ข้างใน {count} ไฟล์ออกถาวร กู้คืนไม่ได้',
     deleteSub: 'แชทนี้จะถูกลบออกจากเครื่องถาวร กู้คืนไม่ได้',
     clearTitle: 'ล้างแชทนี้?',
     clearSub:
@@ -1329,6 +1434,8 @@ const STRINGS = {
     unknownError: 'ไม่ทราบสาเหตุ',
     noticeReasoningOverflow:
       'model ใช้เพดานผลลัพธ์หมดไปกับการคิดแล้วไม่ได้ตอบเลย — ลองส่งอีกครั้ง หรือเปลี่ยนไปใช้ model ที่ไม่ใช่สายคิดก่อนตอบ',
+    noticeEmptyReply:
+      'ผู้ให้บริการไม่ได้ส่งคำตอบกลับมาในรอบนี้ งานจึงยังไม่เริ่ม — ส่งข้อความอีกครั้ง หรือเปลี่ยนไปใช้ model อื่น',
     noticeCompactingForRoom:
       'บริบทเกือบเต็ม — บีบประวัติให้ก่อน เพื่อให้ model มีที่พอสำหรับคำตอบ',
     noticeThinkingLoop:
@@ -1336,6 +1443,13 @@ const STRINGS = {
     noticeThinkingLoopGaveUp:
       'model ยังคิดวนซ้ำอีกรอบ — หยุดงานนี้แล้ว ส่งอีกครั้งหรือเปลี่ยนไปใช้ model อื่น',
     noticeClearUnlink: 'ปิดแชทแล้ว แต่ลบไฟล์ประวัติไม่ได้: {error}',
+    noticeClearFolder: 'ล้างแชทแล้ว แต่ลบโฟลเดอร์ของแชทไม่ได้: {error}',
+    clearSubFolder:
+      'ลบข้อความในแชทนี้ และลบโฟลเดอร์ของแชทพร้อมไฟล์ข้างใน {count} ไฟล์ออกถาวร กู้คืนไม่ได้ · ไฟล์ที่บันทึกไว้นอกโฟลเดอร์นี้ไม่ถูกแตะ',
+    chatFoldersHead: 'โฟลเดอร์ของแชท',
+    chatFoldersLabel: 'แยกโฟลเดอร์ให้แชทใหม่แต่ละอัน (เฉพาะโฟลเดอร์งานนี้)',
+    chatFoldersHint:
+      'แต่ละแชทจะทำงานแยกกัน · /clear จะลบโฟลเดอร์ของแชทและทุกไฟล์ข้างในถาวร · โฟลเดอร์โปรเจกต์โค้ดปิดไว้เป็นค่าเริ่มต้น',
     noticeClearOutsideStore:
       'ปิดแชทแล้ว แต่ไฟล์ประวัติอยู่นอกโฟลเดอร์ของแอป จึงยังค้างอยู่ในเครื่อง',
     pinChat: 'ปักหมุดแชท',
@@ -1424,6 +1538,7 @@ const STRINGS = {
     queueHeldSend: 'ส่งเลย',
     queueHeldSendTitle: 'ส่งข้อความในคิวตอนนี้ ทั้งที่เทิร์นก่อนหน้ายังไม่จบ',
     pctUsed: 'ใช้ไป {n}%',
+    spent: 'ใช้ไป {n} จาก {total}',
     allowOnce: 'อนุญาต',
     allowAlways: 'อนุมัติเสมอ',
     approvalAlwaysDone: 'อนุมัติทุกครั้งไปแล้ว — เปิดให้ถามอีกครั้งได้ที่สวิตช์การอนุมัติในแถบข้าง',
@@ -1450,6 +1565,14 @@ const STRINGS = {
     sysUnsupported: 'เครื่องนี้ยังใช้การควบคุมเครื่องไม่ได้',
     deny: 'ปฏิเสธ',
     approvalTitle: 'อนุญาตให้รันคำสั่งนี้ไหม?',
+    errorPickModel: 'เลือกโมเดลอื่น',
+    recommendedBadge: 'แนะนำ',
+    recommendedTip: 'ทดสอบแล้วว่าใช้กับโปรแกรมได้บนบัญชีฟรี',
+    outsideTitle: 'ให้แชทนี้เข้าโฟลเดอร์อื่นไหม?',
+    outsideSub: 'AI กำลังจะออกนอกโฟลเดอร์ของแชทนี้',
+    outsideOnce: 'ยินยอม',
+    outsideAll: 'ยินยอมทั้งหมด',
+    outsideHint: '“ยินยอมทั้งหมด” มีผลจนกว่าจะปิดแชทนี้ · Esc = ยกเลิก',
     approvalSub: 'AI ต้องการรัน',
     approvalSub2: 'ในโฟลเดอร์นี้',
     signOutTitle: 'ออกจากระบบบนเครื่องนี้?',
@@ -1559,8 +1682,8 @@ let autoCompactOn = true;
 let appPrefs = {};
 // Title-bar identity (brand / owner / subtitle), loaded from prefs.
 let profile = {};
-// Last FreePi API-key snapshot shown in Settings.
-let freepiKeyStatus = null;
+// Last account snapshot shown in Settings.
+let accountData = null;
 // Sponsor strip config, as handed over by the main process. Null = no strip.
 let sponsor = null;
 
@@ -1669,6 +1792,8 @@ function applyLanguage() {
   }
   if (typeof renderBrowserChip === 'function') renderBrowserChip();
   if (typeof renderBrowserDialog === 'function') renderBrowserDialog();
+  // Re-render the status legend so "18% used" follows the language too.
+  if (lastUsage) applyUsageLabels(lastUsage);
   /*
    * Money follows the language: Thai reads baht. The rate is fetched once and
    * then reused, so this costs one request in a session; `ensureUsdThb` repaints
@@ -1805,12 +1930,10 @@ function refreshSessionBusy() {
 }
 
 /**
- * The left slot of a chat row. A background chat that is working shows a spinner;
- * one that finished while nobody was looking keeps a dot until the chat is opened
- * (green done, amber error, grey stopped). Otherwise the pin, if any.
+ * The left slot shows an unseen finish (green done, amber error, grey stopped)
+ * or the pin. A running background chat shows its status in the metadata row.
  */
 function rowSlotHtml(view, pinned) {
-  if (view?.busy && view.tabId !== activeTabId) return '<span class="s-spin"></span>';
   // The chat on screen keeps its dot too: a finish is shown wherever the reader is.
   if (view && !view.busy && view.doneUnseen) {
     return `<span class="s-done s-done-${view.doneUnseen}" title="${escapeHtml(t('doneRowHint'))}"></span>`;
@@ -3589,7 +3712,15 @@ function modelOptionButton(model, current) {
   const fav = favoriteModels.has(modelKey(model));
 
   const holder = document.createElement('div');
-  holder.className = 'model-row' + (model.vision ? ' vision' : '');
+  holder.className = 'model-row';
+
+  const capabilities = [];
+  if (model.recommended) capabilities.push(['todo_write', t('recommendedBadge'), t('recommendedTip')]);
+  if (model.vision) capabilities.push(['image', t('visionBadge'), t('modelVisionTip')]);
+  if (model.capabilities?.tools) capabilities.push(['agent_list', t('modelToolsBadge'), t('modelToolsTip')]);
+  if (model.capabilities?.reasoning) capabilities.push(['provider_call', t('modelReasoningBadge'), t('modelReasoningTip')]);
+  if (!capabilities.length) capabilities.push(['agent_message', t('modelTextBadge'), t('modelTextTip')]);
+  holder.style.setProperty('--model-capability-count', capabilities.length);
 
   const row = document.createElement('button');
   row.type = 'button';
@@ -3606,9 +3737,7 @@ function modelOptionButton(model, current) {
   row.dataset.search =
     `${provider} ${name} ${model.id} ${plan} ${plan === 'paid' ? 'paid เสียเงิน' : 'free ฟรี'}`.toLowerCase();
   row.tabIndex = -1;
-  // A row that reads a picture says so: whether the screenshot was understood
-  // or never seen is worth one glyph next to the star.
-  if (model.vision) row.setAttribute('aria-description', t('visionBadge'));
+  row.setAttribute('aria-description', capabilities.map(([, label]) => label).join(', '));
 
   const check = document.createElement('span');
   check.className = 'model-option-check';
@@ -3649,20 +3778,24 @@ function modelOptionButton(model, current) {
   star.setAttribute('aria-label', star.title);
   star.setAttribute('aria-pressed', String(fav));
 
-  holder.append(row);
-  if (model.vision) {
-    const eye = document.createElement('span');
-    eye.className = 'model-vision';
-    eye.title = t('visionBadge');
-    eye.setAttribute('role', 'img');
-    eye.setAttribute('aria-label', t('visionBadge'));
-    holder.append(eye);
+  const badges = document.createElement('span');
+  badges.className = 'model-capabilities';
+  badges.setAttribute('aria-hidden', 'true');
+  for (const [icon, label, description] of capabilities) {
+    const badge = document.createElement('span');
+    badge.className = icon === 'image' ? 'model-capability model-vision' : 'model-capability';
+    badge.dataset.label = label;
+    badge.dataset.description = description;
+    if (icon !== 'image') badge.innerHTML = FPToolIcon.icon(icon, 'model-capability-icon');
+    badges.append(badge);
   }
-  holder.append(star);
+  row.append(badges);
+  holder.append(row, star);
   return holder;
 }
 
 function renderModelMenu(models, current) {
+  hideModelTip();
   modelList.replaceChildren();
   const list = Array.isArray(models) ? models : [];
   loadCollapsedProviders();
@@ -3810,6 +3943,7 @@ function visibleModelOptions() {
 }
 
 function filterModelMenu() {
+  hideModelTip();
   const query = modelSearch.value.trim().toLowerCase();
   const freeOnly = Boolean(modelFreeOnly?.checked);
   /*
@@ -3952,7 +4086,10 @@ function renderModelPicker(view) {
    * the cost of switching chats, so an unchanged list only moves the selection.
    */
   const signature = `${typeof lang === 'string' ? lang : ''}|${models
-    .map((m) => `${m.provider}/${m.id}/${m.name || ''}/${m.free ? 1 : 0}`)
+    .map((m) => [
+      m.provider, m.id, m.name || '', m.free ? 1 : 0,
+      Boolean(m.vision), Boolean(m.capabilities?.tools), Boolean(m.capabilities?.reasoning),
+    ].join('/'))
     .join(',')}`;
   if (signature === modelPickerSignature && models.length) {
     modelSelect.value = current ? modelKey(current) : '';
@@ -4065,41 +4202,47 @@ function favoriteGroup(models, current) {
 
 /* --------------------- provider bubble on hover --------------------- */
 
-// A native title cannot show a logo, so the provider a row belongs to is shown
-// in a rounded bubble instead.
+// One bubble serves provider rows and their individual capability icons.
 const modelTip = el('modelTip');
 
-function showModelTip(row) {
+function showModelTip(row, capability) {
   if (!modelTip) return;
-  const provider = row.dataset.provider;
-  const logo = FPProvider.providerLogoPath(provider);
   modelTip.replaceChildren();
-  if (logo) {
-    const img = document.createElement('img');
-    img.src = logo;
-    img.alt = '';
-    modelTip.appendChild(img);
+  modelTip.classList.toggle('is-capability', Boolean(capability));
+  if (capability) {
+    const label = document.createElement('strong');
+    label.textContent = capability.dataset.label;
+    const description = document.createElement('span');
+    description.textContent = capability.dataset.description;
+    modelTip.append(label, description);
   } else {
-    const letter = document.createElement('span');
-    letter.className = 'model-tip-letter';
-    letter.textContent = FPProvider.providerInitial(provider);
-    modelTip.appendChild(letter);
+    const provider = row.dataset.provider;
+    const logo = FPProvider.providerLogoPath(provider);
+    if (logo) {
+      const img = document.createElement('img');
+      img.src = logo;
+      img.alt = '';
+      modelTip.appendChild(img);
+    } else {
+      const letter = document.createElement('span');
+      letter.className = 'model-tip-letter';
+      letter.textContent = FPProvider.providerInitial(provider);
+      modelTip.appendChild(letter);
+    }
+    const text = document.createElement('span');
+    text.textContent = FPProvider.providerLabel(provider);
+    modelTip.appendChild(text);
   }
-  const text = document.createElement('span');
-  text.textContent = FPProvider.providerLabel(provider);
-  modelTip.appendChild(text);
 
   modelTip.hidden = false;
-  const r = row.getBoundingClientRect();
+  const r = (capability || row).getBoundingClientRect();
   const w = modelTip.offsetWidth;
   const h = modelTip.offsetHeight;
-  let top = r.top - h - 8;
-  if (top < 8) top = r.bottom + 8;
-  let left = r.left;
-  if (left + w > window.innerWidth - 8) left = window.innerWidth - w - 8;
-  if (left < 8) left = 8;
-  modelTip.style.top = `${top}px`;
-  modelTip.style.left = `${left}px`;
+  const above = r.top - h - 8;
+  const top = above >= 8 ? above : Math.min(r.bottom + 8, window.innerHeight - h - 8);
+  const left = capability ? r.left + (r.width - w) / 2 : r.left;
+  modelTip.style.top = `${Math.max(8, top)}px`;
+  modelTip.style.left = `${Math.max(8, Math.min(left, window.innerWidth - w - 8))}px`;
 }
 
 function hideModelTip() {
@@ -4108,10 +4251,10 @@ function hideModelTip() {
 
 modelList.addEventListener('pointerover', (e) => {
   const row = e.target.closest?.('.model-option');
-  if (row) showModelTip(row);
+  if (row) showModelTip(row, e.target.closest('.model-capability'));
 });
 modelList.addEventListener('pointerout', (e) => {
-  if (!e.relatedTarget || !e.relatedTarget.closest?.('.model-option')) hideModelTip();
+  if (!e.relatedTarget?.closest?.('.model-option')) hideModelTip();
 });
 modelList.addEventListener('scroll', hideModelTip);
 modelPickerBtn.addEventListener('keydown', (e) => {
@@ -4653,7 +4796,9 @@ let coarenaStatusPromise = null;
  */
 function syncProviderChrome(view) {
   const chrome = FPProvider.providerChrome(view?.model);
+  const freePiUsage = el('freePiUsage');
   const providerUsage = el('providerUsage');
+  if (freePiUsage) freePiUsage.hidden = chrome.meter !== null;
   if (providerUsage) providerUsage.hidden = chrome.meter === null;
   // The pill follows the same split: FreePi's credit bar, or whichever provider
   // is paying and what it says about its own allowance.
@@ -4661,6 +4806,7 @@ function syncProviderChrome(view) {
   const stripProvider = el('statusProvider');
   if (stripFree) stripFree.hidden = chrome.meter !== null;
   if (stripProvider) stripProvider.hidden = chrome.meter === null;
+  if (!chrome.showAds) adSlot.hidden = true;
   paintProviderMeter(view);
   // The key can arrive while this tab is already open, so the meter fetches its
   // own status instead of relying on Settings having been opened.
@@ -5500,6 +5646,11 @@ function paintAutoCompact() {
   if (box) box.checked = autoCompactOn;
 }
 
+el('chatFolders')?.addEventListener('change', () => {
+  const on = Boolean(el('chatFolders').checked);
+  api.setPrefs({ chatFolders: on, workspace: activeView()?.cwd }).catch(() => {});
+});
+
 el('autoCompact')?.addEventListener('change', () => {
   autoCompactOn = Boolean(el('autoCompact').checked);
   api.setPrefs({ compaction: { enabled: autoCompactOn } }).catch(() => {});
@@ -6221,9 +6372,10 @@ let providerTileSelected = null;
 function providerStatusOf(id) {
   return (
     {
-      // FreePi is usable when its API key is saved and can still be read.
-      freepi: freepiKeyStatus
-        ? { configured: Boolean(freepiKeyStatus.configured), readable: Boolean(freepiKeyStatus.readable) }
+      // FreePi has a session rather than a key: signed in is what "usable" means,
+      // the same thing the tile tick says for a readable key.
+      freepi: accountData
+        ? { configured: Boolean(accountData.hasToken), readable: Boolean(accountData.hasToken) }
         : null,
       coarena: coarenaStatus,
       zro: zroStatus,
@@ -6761,7 +6913,9 @@ async function activateTabDirect(tabId) {  // A held message belongs to the tab 
   // must not fire a send they can no longer see, and must not leave a timer
   // ticking behind their back — the text goes back to that tab's composer.
   cancelAllHolds(tabId);
-  const state = await api.getTabState(tabId);
+  // Shown on screen, so this chat's dock badge goes away (the recovery reads
+  // elsewhere keep using getTabState and deliberately leave the count alone).
+  const state = await api.readTabState(tabId);
   applyTabState(state);
 }
 
@@ -6965,7 +7119,7 @@ async function renderSessionsNow(cwd) {
     const isActive = open && open[0] === activeTabId;
     btn.className = 'session-item' + (open ? ' open' : '') + (isActive ? ' active' : '');
     // refreshSessionBusy() finds the row by this attribute. Without it every
-    // busy/settled repaint missed the row, so the spinner stayed until a re-render.
+    // busy/settled repaint missed the row until a re-render.
     btn.dataset.sessionId = s.id;
     if (isActive) btn.setAttribute('aria-current', 'true');
     // The colour is drawn as a stripe down the left edge, so it shows for every
@@ -6975,9 +7129,8 @@ async function renderSessionsNow(cwd) {
 
     const busy = open?.[1]?.busy;
     const title = s.name || s.firstMessage || t('untitled');
-    // One status per row, always in the same place. The row on screen shows its
-    // state in the badge ("กำลังทำงาน" / "ปัจจุบัน"); a background chat shows a spinner
-    // or a done dot in the reserved left slot, so the chat name never shifts sideways.
+    // The active chat has its own badge. Background work belongs beside the
+    // date so it doesn't compete with the title or replace the pin.
     if (busy) btn.classList.add('busy');
     const marker = rowSlotHtml(open?.[1], s.pinned);
     btn.innerHTML = `
@@ -6986,7 +7139,10 @@ async function renderSessionsNow(cwd) {
         <span class="s-title">${escapeHtml(title)}</span>
         ${isActive ? `<span class="s-current${busy ? ' is-busy' : ''}">${t(busy ? 'workingBadge' : 'currentBadge')}</span>` : ''}
       </span>
-      <span class="s-meta">${escapeHtml(formatSessionDate(new Date(s.created || s.modified)))}</span>
+      <span class="s-meta">
+        <span class="s-date">${escapeHtml(formatSessionDate(new Date(s.created || s.modified)))}</span>
+        <span class="s-background-work">${t('workingBadge')}</span>
+      </span>
       ${sessionSnippets.has(s.id) ? `<span class="s-snippet">${escapeHtml(sessionSnippets.get(s.id))}</span>` : ''}
     `;
     btn.title = isActive
@@ -7290,32 +7446,46 @@ function showConfirmDialog({ kind, title, sub, target = '', meta = '', path = ''
   el('confirmDelete').focus();
 }
 
-function showConfirmDelete(cwd, session) {
+async function showConfirmDelete(cwd, session) {
+  const own = await api.deletePreview(cwd, session.path).catch(() => null);
   showConfirmDialog({
     kind: 'delete',
     state: { cwd, session },
     title: t('deleteTitle'),
-    sub: t('deleteSub'),
+    sub: own?.folder ? t('deleteSubFolder', { count: own.files }) : t('deleteSub'),
     target: session.name || session.firstMessage || t('untitled'),
     meta: formatSessionDate(new Date(session.modified)),
-    path: session.path || '',
+    path: own?.folder || session.path || '',
     action: t('delete'),
   });
 }
 
 /** `/clear`: delete the session text and its attached images, not skills/files. */
-function showConfirmClear(tabId) {
+async function showConfirmClear(tabId) {
   const view = views.get(tabId);
   if (!view) return;
+  // A chat with its own folder loses the files too, so the dialog has to say so.
+  const own = await api.clearPreview(tabId).catch(() => null);
   showConfirmDialog({
     kind: 'clear',
     state: { tabId },
     title: t('clearTitle'),
-    sub: t('clearSub'),
+    sub: own?.folder ? t('clearSubFolder', { count: own.files }) : t('clearSub'),
     target: view.label || view.name || t('untitled'),
     meta: t('clearMeta'),
-    path: view.sessionFile || t('clearNoFile'),
+    path: own?.folder || view.sessionFile || t('clearNoFile'),
     action: t('clearAction'),
+  });
+}
+
+/** Themed replacement for window.confirm on Sign out. */
+function showConfirmSignOut() {
+  showConfirmDialog({
+    kind: 'signOut',
+    title: t('signOutTitle'),
+    sub: t('signOutSub'),
+    target: t('signOutMeta'),
+    action: t('signOut'),
   });
 }
 
@@ -7411,6 +7581,11 @@ async function openSettings() {
   pollinationsStatus = settingsData?.pollinations || null;
   llamacppStatus = settingsData?.llamacpp || null;
   visionMode = settingsData?.visionMode || 'model';
+  const perChat = el('chatFolders');
+  if (perChat) {
+    perChat.checked = Boolean(settingsData?.chatFolders);
+    perChat.disabled = !settingsData?.hasWorkspace;
+  }
   paintCoarenaSettings();
   paintZroSettings();
   paintNvidiaSettings();
@@ -8994,65 +9169,227 @@ function paintPresence(s) {
 }
 
 // ---- account panel ----
-/** The FreePi row: the API-key card only — there is no login any more. */
-async function renderAccount() {
-  await paintFreePiKey();
-  paintProviderGrid();
-}
-
 /**
- * The Freepi Inference API key row (2026-12).
- *
- * A saved key is the account: the bridge stops asking for a login and points the
- * provider at inference.freepi.ai instead. The key is only checked by the first
- * real call, so the card says what it knows instead of claiming "verified".
+ * The FreePi row: one status line and a row of buttons, exactly like the keyed
+ * providers below it. The account details that used to sit in their own labelled
+ * grid (kind, credits, lane, token path) are folded into that one line, so the
+ * free lane stops looking more important than the paid ones.
  */
-async function paintFreePiKey() {
-  const hint = el('accountNote');
-  const input = el('freepiKeyInput');
-  const remove = el('freepiRemove');
-  if (!input) return;
-  let st = null;
-  try {
-    st = await api.freepiStatus();
-  } catch {}
-  freepiKeyStatus = st;
-  // `readable` is false when the stored key cannot be decrypted, so "saved"
-  // means both fields: something is configured and it can still be read.
-  const saved = Boolean(st?.configured && st?.readable);
-  if (remove) remove.hidden = !saved;
-  input.placeholder = saved ? `••••${st?.hint ? ` ${st.hint}` : ''}` : 'fp_…';
-  if (hint) {
-    hint.hidden = false;
-    hint.textContent = saved ? t('freepiKeySaved') : `${t('freepiKeyMissing')} · ${t('freepiKeyHint')}`;
+async function renderAccount() {
+  const status = el('accountStatus');
+  if (!status) return;
+  const note = el('accountNote');
+  note.hidden = true;
+
+  const st = await api.accountStatus();
+  accountData = st;
+  // FreePi's tick comes from this answer, so the grid has to be painted again
+  // once it arrives — otherwise it stays wrong until the next repaint.
+  paintProviderGrid();
+
+  // Reset sessions needs a sign-in: with no token it has nothing to clear.
+  const resetBtn = el('accountResetSession');
+  if (resetBtn) resetBtn.hidden = !st.hasToken;
+
+  const kind = !st.hasToken ? 'none' : st.guest ? 'guest' : 'member';
+  status.replaceChildren();
+  const kindSpan = document.createElement('span');
+  kindSpan.className = `acct-${kind}`;
+  kindSpan.textContent = t(kind === 'none' ? 'acctNone' : kind === 'guest' ? 'acctGuest' : 'acctMember');
+  status.appendChild(kindSpan);
+  if (st.credits !== null) status.append(` · ${t('accountCredits')} ${st.credits}`);
+  if (st.lane) status.append(` · ${t('accountLane')} ${st.lane}`);
+
+  const tokenDisplay = st.hasToken
+    ? st.credentialsPath.startsWith(st.home)
+      ? `%USERPROFILE%${st.credentialsPath.slice(st.home.length)}`
+      : st.credentialsPath
+    : t('accountTokenMissing');
+
+  // The token path keeps its place, just as a muted footnote with the full path
+  // in the tooltip instead of a row of its own.
+  const tokenNote = el('accountTokenNote');
+  tokenNote.textContent = t('accountTokenNote');
+  tokenNote.title = `${t('accountFile')}: ${tokenDisplay}`;
+
+  const folder = el('accountFolder');
+  folder.hidden = !(st.hasToken && st.credentialsDir);
+
+  el('accountSignOut').disabled = !st.hasToken;
+
+  const signInBtn = el('accountSignIn');
+  if (signInBtn) signInBtn.textContent = st.hasToken ? t('refreshAccount') : t('signIn');
+
+  if (st.error) {
+    note.hidden = false;
+    note.textContent = `${t('accountError')}: ${st.error}`;
   }
 }
 
-el('freepiSave')?.addEventListener('click', async () => {
-  const input = el('freepiKeyInput');
-  const key = String(input?.value || '').trim();
-  const res = await api.freepiSetKey(key).catch((err) => ({ ok: false, error: errorText(err) }));
-  if (!res?.ok) {
-    showNotice(res?.error || t('freepiKeyMissing'));
+/** After a sign-in, open the most recent chat if the window has no tab yet. */
+async function ensureSessionOpen() {
+  if (views.size > 0) {
+    showNotice(null);
+    return true;
+  }
+  const boot = await api.boot();
+  if (!boot.lastCwd) return false;
+  try {
+    const resumed = await api.resumeRecent(boot.lastCwd);
+    applyTabState(resumed.state);
+    showNotice(null);
+    return true;
+  } catch (err) {
+    showNotice(errorText(err));
+    return false;
+  }
+}
+
+/** Refresh the account panel and open the most recent chat. */
+async function refreshAccountAndOpen() {
+  await renderAccount();
+  const note = el('accountNote');
+  if (note) {
+    note.hidden = false;
+    note.textContent = t('signedIn');
+  }
+  const opened = await ensureSessionOpen();
+  if (opened) closeSettings();
+}
+
+let loginActive = false;
+
+function closeLoginModal() {
+  if (loginOverlay) loginOverlay.hidden = true;
+  loginActive = false;
+}
+
+async function startInAppLogin() {
+  if (loginActive) return;
+  const res = await api.authStart();
+  if (res?.alreadySignedIn) {
+    await refreshAccountAndOpen();
     return;
   }
-  if (input) input.value = '';
-  showNotice(t('freepiKeySaved'), 3000);
-  await renderAccount();
-  paintProviderGrid();
+  if (!res?.ok) {
+    showNotice(res?.error || t('loginError'));
+    return;
+  }
+
+  loginActive = true;
+  if (loginError) {
+    loginError.hidden = true;
+    loginError.textContent = '';
+  }
+  if (loginStatus) loginStatus.hidden = false;
+  if (loginStatusText) {
+    loginStatusText.textContent = res.browserOpened ? t('loginWaiting') : t('loginOpenHint');
+  }
+  if (loginCodeEl) loginCodeEl.textContent = res.confirmCode || '----';
+  if (loginCopy) loginCopy.textContent = t('loginCopy');
+  if (loginOpen) {
+    loginOpen.textContent = t('loginOpen');
+    loginOpen.disabled = false;
+  }
+  loginOverlay.hidden = false;
+  // Keep the focus on the primary action; focusing Copy gives it a warning-like
+  // ring that reads as an error.
+  loginOpen?.focus();
+}
+
+el('accountSignIn').addEventListener('click', async () => {
+  const st = await api.accountStatus();
+  if (st.hasToken) {
+    await refreshAccountAndOpen();
+    return;
+  }
+  await startInAppLogin();
 });
 
-el('freepiRemove')?.addEventListener('click', async () => {
-  await api.freepiClearKey().catch(() => {});
-  const input = el('freepiKeyInput');
-  if (input) input.value = '';
-  await renderAccount();
-  paintProviderGrid();
+el('accountResetSession')?.addEventListener('click', async () => {
+  const res = await api.resetFreePiSession();
+  if (!res?.ok) {
+    showNotice(t(res?.code === 'signed_out' ? 'resetSessionSignedOut' : 'resetSessionFailed'), 5000);
+    return;
+  }
+  showNotice(t(res.released ? 'resetSessionDone' : 'resetSessionNone'), 5000);
 });
 
+loginOpen?.addEventListener('click', async () => {
+  if (!loginActive) {
+    await startInAppLogin();
+    return;
+  }
+  const res = await api.authOpenBrowser();
+  if (res?.ok && loginStatusText) loginStatusText.textContent = t('loginOpened');
+});
+
+loginCopy?.addEventListener('click', async () => {
+  const res = await api.authCopyCode();
+  if (res?.ok) {
+    loginCopy.textContent = t('loginCopied');
+    setTimeout(() => {
+      if (loginCopy) loginCopy.textContent = t('loginCopy');
+    }, 1500);
+  }
+});
+
+loginCancel?.addEventListener('click', async () => {
+  await api.authCancel();
+  closeLoginModal();
+});
+
+loginTerminal?.addEventListener('click', async () => {
+  await api.authCancel();
+  closeLoginModal();
+  const res = await api.accountSignIn();
+  if (res?.ok && res.alreadySignedIn) {
+    await refreshAccountAndOpen();
+    return;
+  }
+  const note = el('accountNote');
+  if (note) {
+    note.hidden = false;
+    note.textContent = res?.ok ? t('signInOpened') : res?.error || t('loginError');
+  }
+});
+
+api.onAuthStatus(async (p) => {
+  if (!p) return;
+  if (p.status === 'pending') {
+    if (loginStatusText) {
+      loginStatusText.textContent = p.opened ? t('loginOpened') : t('loginWaiting');
+    }
+    return;
+  }
+  if (p.status === 'done') {
+    closeLoginModal();
+    await refreshAccountAndOpen();
+    showNotice(t('loginSuccess'));
+    return;
+  }
+  if (p.status === 'error') {
+    loginActive = false;
+    if (loginStatus) loginStatus.hidden = true;
+    if (loginError) {
+      loginError.hidden = false;
+      loginError.textContent = p.message || t('loginError');
+    }
+    if (loginOpen) loginOpen.textContent = t('loginRetry');
+  }
+});
+
+el('accountSignOut').addEventListener('click', () => {
+  showConfirmSignOut();
+});
+
+// "Open" reveals the folder holding the login token; "Sign in at freepi.ai" is
+// the link-style row the other providers use for their key pages.
+el('accountFolder')?.addEventListener('click', () => {
+  const dir = accountData?.credentialsDir;
+  if (dir) api.revealPath(dir);
+});
 el('accountGetKey')?.addEventListener('click', () => {
-  // The owner's referral link (2026-12-12): the button credits the account it
-  // was set up with, then the dashboard's API page is one click away.
   api.openExternal('https://freepi.ai/?ref=3tygm5kd').catch(() => {});
 });
 
@@ -9087,6 +9424,12 @@ el('confirmDelete').addEventListener('click', async () => {
 
   if (state.kind === 'llamacppRemove') {
     await llamaCppCall(() => api.llamacppRemove());
+    return;
+  }
+
+  if (state.kind === 'signOut') {
+    await api.accountSignOut();
+    await renderAccount();
     return;
   }
 
@@ -10300,6 +10643,12 @@ const SLASH_COMMANDS = [
       const view = activeView();
       if (view?.busy) api.abort(view.tabId);
     },
+  },
+  {
+    name: '/usage',
+    en: 'Refresh credits and status',
+    th: 'อัปเดตเครดิตและสถานะ',
+    run: () => el('refreshUsage').click(),
   },
   {
     name: '/reload',
@@ -12329,6 +12678,46 @@ stopBtn.addEventListener('click', async () => {
   setPaused(false);
 });
 
+/* ----------------------------- status panel ----------------------------- */
+
+/**
+ * Status is polled in the background so the user always sees a live credit
+ * balance and a countdown to the refill. Countdown ticks every 15s locally
+ * (no network), the numbers refresh every 90s and right after each turn.
+ */
+let usageRefillAt = null;
+let usageTimer = null;
+/** Last successful /me/stats payload — reused to re-render labels on language change. */
+let lastUsage = null;
+
+function setResets(text, title) {
+  const node = el('usageResets');
+  if (!node) return;
+  node.textContent = text;
+  node.title = title || '';
+}
+
+/** Recompute "Resets in ..." from the cached timestamp — no network call. */
+function tickResets() {
+  if (!usageRefillAt || Number.isNaN(usageRefillAt.getTime())) {
+    setResets('—');
+    return;
+  }
+  const diffMs = usageRefillAt.getTime() - Date.now();
+  if (diffMs <= 0) {
+    setResets(lang === 'th' ? 'ตอนนี้' : 'now');
+    return;
+  }
+
+  // Same formatter as the tool cards, in countdown mode: under a minute used to
+  // read "0 นาที", which looks like the reset already happened.
+  const countdown = formatSpan(diffMs, { decimals: 0 });
+
+  // Show the wall-clock moment too, so "8 h" is actionable: "| 13/11 10:00".
+  const when = formatShortDateTime(usageRefillAt);
+  setResets(`${countdown} | ${when}`, usageRefillAt.toLocaleString());
+}
+
 /**
  * Wall-clock time the way the app writes it: a colon between hours and minutes
  * in both languages, 24-hour for Thai (`14:21 น.`) and 12-hour with AM/PM for
@@ -12455,6 +12844,97 @@ function paintNumber(node, target, format = (v) => String(Math.round(v)), option
   };
   numberTweens.set(node, requestAnimationFrame(step));
 }
+
+/** Paint the credits / percentage / bar from a /me/stats payload. */
+function applyUsageLabels(d) {
+  const remaining = d.remaining_credits_today;
+  const allowance = d.allowance_credits;
+  const bonus = d.bonus_wallet_credits ?? d.premium_credits;
+
+  if (typeof remaining === 'number' && typeof allowance === 'number' && allowance > 0) {
+    paintNumber(el('usageCost'), remaining, (v) => `${Math.round(v).toLocaleString()} / ${allowance.toLocaleString()}`);
+    const usedPct = Math.max(0, Math.min(100, Math.round((1 - remaining / allowance) * 100)));
+    el('usageCost').title = `${usedPct}%`;
+
+    const fill = el('usageBarFill');
+    fill.style.width = `${usedPct}%`;
+    // Green while comfortable, amber when getting low, red when nearly gone.
+    fill.className = 'usage-bar-fill' + (usedPct >= 90 ? ' danger' : usedPct >= 70 ? ' warn' : '');
+    paintNumber(el('usagePct'), usedPct, pctText);
+    el('usageUsed').textContent = t('spent', {
+      n: (allowance - remaining).toLocaleString(),
+      total: allowance.toLocaleString(),
+    });
+  } else {
+    el('usageBarFill').style.width = '0%';
+    el('usagePct').textContent = '—';
+    el('usageUsed').textContent = '';
+    if (typeof remaining === 'number') {
+      paintNumber(el('usageCost'), remaining, (v) => Math.round(v).toLocaleString());
+    } else {
+      el('usageCost').textContent = '—';
+      el('usageCost').removeAttribute('data-value');
+    }
+  }
+
+  el('usageTokens').textContent =
+    typeof bonus === 'number' && bonus > 0 ? `+${bonus.toLocaleString()}` : '0';
+  el('usageContext').textContent = d.lane || d.tier || '—';
+
+  usageRefillAt =
+    typeof d.refill_at === 'string' && !Number.isNaN(new Date(d.refill_at).getTime())
+      ? new Date(d.refill_at)
+      : null;
+  tickResets();
+}
+
+async function refreshUsage({ silent = false } = {}) {
+  if (!silent) {
+    el('usageCost').textContent = '…';
+    el('usageCost').removeAttribute('data-value');
+  }
+  let res;
+  try {
+    res = await api.fetchUsage();
+  } catch (err) {
+    res = { ok: false, error: err?.message || String(err) };
+  }
+
+  if (!res || !res.ok) {
+    lastUsage = null;
+    el('usageCost').textContent = 'n/a';
+    el('usageCost').removeAttribute('data-value');
+    el('usageCost').title = res?.error || '';
+    el('usageTokens').textContent = '—';
+    el('usageContext').textContent = '—';
+    el('usageBarFill').style.width = '0%';
+    el('usagePct').textContent = '—';
+    el('usageUsed').textContent = '';
+    usageRefillAt = null;
+    setResets('—');
+    return;
+  }
+
+  lastUsage = res.data || {};
+  applyUsageLabels(lastUsage);
+}
+
+function startUsagePolling() {
+  stopUsagePolling();
+  refreshUsage({ silent: true });
+  // Numbers every 90s, countdown every 15s.
+  usageTimer = setInterval(() => refreshUsage({ silent: true }), 90000);
+  setInterval(tickResets, 15000);
+}
+
+function stopUsagePolling() {
+  if (usageTimer) {
+    clearInterval(usageTimer);
+    usageTimer = null;
+  }
+}
+
+el('refreshUsage').addEventListener('click', () => refreshUsage());
 
 /* ------------------------- status pill (topbar) ------------------------- */
 
@@ -13141,6 +13621,10 @@ el('activityStop').addEventListener('click', async () => {
   clearActivity();
   await api.browserAutopilot(false).catch(() => null);
 });
+
+
+// Refresh the balance as soon as a turn ends — it just spent credits.
+api.onSettled(() => refreshUsage({ silent: true }));
 
 // Keyboard shortcuts for tabs.
 window.addEventListener('keydown', (e) => {
@@ -13859,6 +14343,18 @@ function appendErrorBanner(text, scroll = true, options) {
   body.className = 'error-banner-text';
   body.textContent = `${t('errorPrefix')}: ${text}`;
   div.appendChild(body);
+  if (typeof options?.onPick === 'function') {
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'ghost small error-retry';
+    pick.textContent = t('errorPickModel');
+    // Not the banner's own click, and not the menu's click-outside-to-close.
+    pick.addEventListener('click', (e) => {
+      e.stopPropagation();
+      options.onPick();
+    });
+    div.appendChild(pick);
+  }
   if (onRetry) {
     const actions = document.createElement('div');
     actions.className = 'error-banner-actions';
@@ -13952,7 +14448,11 @@ api.onError((p) => {
   appendErrorBanner(
     `${body}${suffix}`,
     true,
-    p.limit || p.upgrade ? { onRetry: () => retryTurn(view) } : {}
+    {
+      ...(p.limit || p.upgrade ? { onRetry: () => retryTurn(view) } : {}),
+      // A model problem has one way out: choose another, so offer the list.
+      ...(String(p.key || '').startsWith('model.') ? { onPick: () => el('modelPickerBtn').click() } : {}),
+    }
   );
 });
 
@@ -14063,6 +14563,71 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('focus', () => reconcileBusy());
 
+/* ------------------------------ ads ------------------------------ */
+
+/**
+ * Ads keep free-pi free — the backend refuses completions for a client that
+ * never shows one. Render whatever the bridge fetched for this turn, and open
+ * the click-through in the real browser (never in this window).
+ */
+let currentAd = null;
+
+function renderAd(ad) {
+  if (!adSlot) return;
+  if (!ad || !ad.creative) {
+    adSlot.hidden = true;
+    return;
+  }
+  currentAd = ad;
+  const brand = ad.creative.brand_name ? ` · ${ad.creative.brand_name}` : '';
+  adSlot.querySelector('.ad-headline').textContent = `${ad.creative.headline || 'Sponsored'}${brand}`;
+  const body = adSlot.querySelector('.ad-text');
+  body.textContent = ad.creative.body || '';
+  body.hidden = !ad.creative.body;
+  adSlot.querySelector('.ad-cta').textContent = ad.creative.cta || 'Open';
+  adSlot.title = t('adFrom');
+  adSlot.hidden = false;
+}
+
+function openCurrentAd() {
+  if (!currentAd?.click_url) return;
+  api.openAd(currentAd.click_url).catch(() => {});
+}
+
+if (adSlot) {
+  adSlot.addEventListener('click', openCurrentAd);
+  adSlot.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openCurrentAd();
+    }
+  });
+  adSlot.tabIndex = 0;
+  adSlot.querySelector('.ad-cta')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openCurrentAd();
+  });
+}
+
+// The main process decides whether a rotation is due: focused window, idle tab,
+// and at least a minute since the current creative was shown. Auto-rotation is
+// always on — the renderer only polls; main enforces the one-minute minimum.
+const AD_ROTATE_POLL_MS = 60 * 1000;
+setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
+  if (!activeTabId) return;
+  const view = views.get(activeTabId);
+  if (!view || view.busy) return;
+  api.rotateAd({ tabId: activeTabId, auto: true }).catch(() => {});
+}, AD_ROTATE_POLL_MS);
+
+api.onAd((p) => {
+  // A stray ad must never paint over a Coarena turn.
+  const view = activeView();
+  if (view && !FPProvider.isFreePiProvider(view.model?.provider)) return;
+  renderAd(p?.ad);
+});
+
 api.onModelChanged((p) => {
   const view = viewFor(p);
   if (!view) return;
@@ -14076,6 +14641,10 @@ api.onModelChanged((p) => {
     syncProviderChrome(view);
     if (p.model?.provider === 'coarena') ensureCoarenaStatus(true).catch(() => {});
   }
+  // Coming back to FreePi needs a banner; main decides whether one is due.
+  if (FPProvider.isFreePiProvider(p.model?.provider)) {
+    api.rotateAd({ tabId: view.tabId, auto: true }).catch(() => {});
+  }
 });
 
 api.onSessionName((p) => {
@@ -14087,6 +14656,51 @@ api.onSessionName((p) => {
 });
 
 api.onApprovalRequest((p) => showApproval(p));
+
+/* ------------------------- leaving the folder ------------------------- */
+
+// Calls can arrive together (several tools, several chats): one card at a time.
+const outsideQueue = [];
+
+function paintOutside() {
+  const next = outsideQueue[0];
+  el('outsideOverlay').hidden = !next;
+  if (!next) return;
+  const view = views.get(next.tabId);
+  el('outsideChat').textContent = view?.label || view?.name || '';
+  el('outsidePath').textContent = next.command ? `${next.target}\n\n${next.command}` : next.target;
+  // Enter on arrival must not let anything through.
+  el('outsideDeny').focus();
+}
+
+function dropOutside(id) {
+  const at = outsideQueue.findIndex((q) => q.id === id);
+  if (at < 0) return;
+  outsideQueue.splice(at, 1);
+  paintOutside();
+}
+
+function answerOutside(choice) {
+  const current = outsideQueue[0];
+  if (!current) return;
+  dropOutside(current.id);
+  api.respondOutside(current.id, choice).catch(() => {});
+}
+
+api.onOutsideRequest((p) => {
+  outsideQueue.push(p);
+  if (outsideQueue.length === 1) paintOutside();
+});
+api.onOutsideClosed((p) => dropOutside(p.id));
+el('outsideOnce').addEventListener('click', () => answerOutside('once'));
+el('outsideAll').addEventListener('click', () => answerOutside('all'));
+el('outsideDeny').addEventListener('click', () => answerOutside('deny'));
+el('outsideOverlay').addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  e.stopPropagation();
+  answerOutside('deny');
+});
 
 /* ---------------------------- approval UI ---------------------------- */
 
@@ -14462,6 +15076,14 @@ for (const radio of approvalRadios()) {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (!el('loginOverlay').hidden) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      api.authCancel().catch(() => {});
+      closeLoginModal();
+    }
+    return;
+  }
   if (!el('settingsOverlay').hidden) {
     if (e.key === 'Escape') closeSettings();
     return;
@@ -14511,6 +15133,8 @@ boot()
   // A boot that throws must not leave the window blank with the splash gone.
   .catch((err) => console.error('[boot]', err && err.stack ? err.stack : err))
   .then(signalUiReady);
+startUsagePolling();
+window.addEventListener('beforeunload', stopUsagePolling);
 
 
 /* ===================================================================== */
@@ -14706,6 +15330,13 @@ Object.assign(STRINGS.en, {
   star: 'Add to favorites',
   unstar: 'Remove from favorites',
   visionBadge: 'Reads images',
+  modelToolsBadge: 'Can call tools',
+  modelReasoningBadge: 'Supports reasoning',
+  modelTextBadge: 'Text chat',
+  modelVisionTip: 'Attach a photo or screenshot for the model to describe or answer questions about.',
+  modelToolsTip: 'The model can call tools available in this chat, such as reading a file.',
+  modelReasoningTip: 'The model supports a reasoning mode for working through harder questions.',
+  modelTextTip: 'Type a message and get a text reply.',
   tokensUsed: '{total} tokens used (sent {sent} · replied {replied})',
   tokensNote:
     'Sent {sent} — prompt {input}, cache {cache}. Replied {replied} — reasoning {reasoning}. The turn asked {calls} time(s).',
@@ -14713,6 +15344,7 @@ Object.assign(STRINGS.en, {
   settingsItem: 'Settings',
   searchItem: 'Search conversation',
   attachItem: 'Attach image',
+  usageItem: 'Refresh credits',
   languageItem: 'Switch language',
   stopItem: 'Stop the running turn',
 });
@@ -14903,6 +15535,13 @@ Object.assign(STRINGS.th, {
   star: 'เพิ่มในรายการโปรด',
   unstar: 'เอาออกจากรายการโปรด',
   visionBadge: 'ดูรูปได้',
+  modelToolsBadge: 'เรียกใช้เครื่องมือได้',
+  modelReasoningBadge: 'รองรับการคิดวิเคราะห์',
+  modelTextBadge: 'แชทข้อความ',
+  modelVisionTip: 'แนบรูปหรือภาพหน้าจอให้โมเดลอธิบายหรือตอบคำถามเกี่ยวกับรูปนั้นได้',
+  modelToolsTip: 'โมเดลเรียกเครื่องมือที่เปิดใช้ในแชทได้ เช่น เครื่องมืออ่านไฟล์',
+  modelReasoningTip: 'โมเดลรองรับโหมดคิดวิเคราะห์สำหรับโจทย์ที่ต้องคิดหลายขั้น',
+  modelTextTip: 'พิมพ์ข้อความถามและรับคำตอบเป็นข้อความได้',
   tokensUsed: 'ใช้ไป {total} โทเคน (ส่ง {sent} · ตอบ {replied})',
   tokensNote:
     'ส่ง {sent} — prompt {input}, cache {cache} · ตอบ {replied} — คิด {reasoning} · เทิร์นนี้ถาม {calls} ครั้ง',
@@ -14910,6 +15549,7 @@ Object.assign(STRINGS.th, {
   settingsItem: 'ตั้งค่า',
   searchItem: 'ค้นหาในบทสนทนา',
   attachItem: 'แนบรูป',
+  usageItem: 'อัปเดตเครดิต',
   languageItem: 'สลับภาษา',
   stopItem: 'หยุดงานที่กำลังรัน',
 });
@@ -15230,6 +15870,7 @@ function paletteActions() {
     { id: 'redo', label: t('redo'), hint: '', run: () => redoLastMessage() },
     { id: 'compact', label: t('compact'), hint: '/compact', run: () => compactConversation() },
     { id: 'export', label: t('export'), hint: '/export', run: () => exportConversation() },
+    { id: 'usage', label: t('usageItem'), hint: '/usage', run: () => el('refreshUsage').click() },
     { id: 'attach', label: t('attachItem'), hint: '', run: () => el('attachBtn').click() },
     {
       id: 'lang',

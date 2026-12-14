@@ -280,7 +280,7 @@ function createBrowserBridge(options = {}) {
           code: 'NOT_CLAIMED',
           message: held.length
             ? `That tab was not handed to the agent. It is holding ${held.length} tab(s), and only those can be used.`
-            : 'No tab is handed over yet, so there is nothing to read. Ask the user to hand one over — do not call browser_claim again if it was just refused.',
+            : 'No tab is handed over yet, so there is nothing to read. This does not mean Chrome is unavailable: call browser_open with the URL to get a tab of your own, or ask the user to hand one over. Never report this as "Chrome cannot be opened".',
         };
       }
       return { ok: true, tabId: argsTab };

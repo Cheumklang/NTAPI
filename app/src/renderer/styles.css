@@ -454,9 +454,7 @@ body {
 }
 .session-item.is-other .s-meta { opacity: .85; }
 .session-item.active {
-  background: linear-gradient(90deg, rgba(124, 92, 255, .30), rgba(124, 92, 255, .08));
-  border-color: rgba(124, 92, 255, .8);
-  box-shadow: 0 3px 14px rgba(124, 92, 255, .18);
+  background: var(--surface-3);
 }
 .session-item.active .s-title { color: var(--text); font-weight: 700; }
 .session-item .s-row { display: flex; align-items: center; gap: 6px; }
@@ -655,7 +653,10 @@ body {
 .usage-row { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .usage-row .mono { color: var(--text); font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 
-/* The meter swaps with the provider: every keyed provider shows its own limits. */
+/* The meter swaps with the provider: free-pi shows usage, Coarena shows limits.
+   `display: contents` keeps the wrapper out of the flex layout. */
+#freePiUsage { display: contents; }
+#freePiUsage[hidden] { display: none; }
 #providerUsage { display: flex; flex-direction: column; gap: 4px; }
 #providerUsage[hidden] { display: none; }
 
@@ -978,6 +979,7 @@ button { font-family: inherit; }
 .status-group[hidden] { display: none; }
 .status-num { color: var(--text); font-variant-numeric: tabular-nums; }
 .status-num.mono { font-family: var(--mono); }
+.status-sep { color: #3a4356; }
 
 /* The bar carried by the pill. Same colours as the panel's bar, a third of the
  * height: at 30px tall a 6px bar reads as a stripe, not a meter. */
@@ -1360,20 +1362,25 @@ html[data-theme='dark'] .model-group-head:hover { background: #1c2231; }
    button (buttons cannot hold buttons). */
 .model-row { position: relative; display: flex; align-items: center; }
 .model-row[hidden] { display: none; }
-.model-row .model-option { padding-right: 36px; }
-/* The eye sits between the row and its star: one glyph answers "will this model
-   see my screenshot", and the row keeps room for it only when it is drawn. */
-.model-row.vision .model-option { padding-right: 52px; }
-.model-vision {
+.model-row .model-option {
+  padding-right: calc(36px + 16px * var(--model-capability-count, 0));
+}
+.model-capabilities {
   position: absolute;
   right: 31px;
   top: 50%;
   transform: translateY(-50%);
+  display: inline-flex;
+  gap: 4px;
+  color: var(--muted);
+}
+.model-capability, .model-capability-icon {
+  display: block;
   width: 12px;
   height: 12px;
+}
+.model-vision {
   background: url("assets/vision.svg") center / 12px 12px no-repeat;
-  opacity: 0.65;
-  pointer-events: none;
 }
 .model-star {
   position: absolute;
@@ -1418,6 +1425,16 @@ html[data-theme='dark'] .model-group-head:hover { background: #1c2231; }
   pointer-events: none;
   animation: tip-pop .12s ease-out;
 }
+.model-tip.is-capability {
+  max-width: min(280px, calc(100vw - 16px));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  line-height: 1.4;
+}
+.model-tip.is-capability span { font-weight: 400; }
 .model-tip[hidden] { display: none; }
 .model-tip img { width: 18px; height: 18px; object-fit: contain; display: block; border-radius: 50%; }
 .model-tip .model-tip-letter {
@@ -2137,6 +2154,75 @@ mark.tx-hit.is-current {
   padding: 11px 14px;
   overflow-wrap: anywhere;
 }
+
+/* ---------------- ad banner ---------------- */
+
+.ad-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 16px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  background: var(--bg-2);
+  border-radius: 9px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  width: auto;
+}
+.ad-slot:hover { border-color: #3b4257; border-left-color: var(--accent); background: var(--bg-3); }
+.ad-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ad-slot[hidden] { display: none; }
+
+/* The caption names the source instead of shouting "AD": two words and a domain
+ * say who is paying, which is the part a reader actually wants to know. It is a
+ * label, not a chip — no border, no letterspacing, or it starts competing with
+ * the headline next to it. */
+.ad-tag {
+  flex: 0 0 auto;
+  max-width: 132px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ad-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ad-headline {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ad-text {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ad-cta {
+  flex: 0 0 auto;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ad-cta:hover { background: rgba(124, 92, 255, .14); }
 
 /* ---------------- composer ---------------- */
 
@@ -3403,57 +3489,16 @@ mark.tx-hit.is-current {
   margin-top: 4px;
 }
 
-/* ---------------- sidebar session states ---------------- */
-
-.session-item.open { border-left: 2px solid rgba(124, 92, 255, .5); padding-left: 8px; }
-
-/*
- * An open row that is already dimmed by its colour keeps the colour, not the
- * open marker: the user chose the colour, the open state is incidental.
- */
-.session-item.open[data-color] { border-left-color: var(--swatch); }
-.session-item.active {
-  border-color: rgba(124, 92, 255, .8);
-  border-left: 3px solid var(--accent);
-  padding-left: 8px;
-  background: linear-gradient(90deg, rgba(124, 92, 255, .30), rgba(124, 92, 255, .08));
-  box-shadow: 0 3px 14px rgba(124, 92, 255, .18);
-}
-
 /* ---------------- pins and colours ---------------- */
 
-/*
- * The colour is a stripe down the left edge, not a tint of the whole row: a tint
- * would fight `.active` (which already owns the background) and eight tinted
- * rows are harder to tell apart than eight stripes. These rules come after the
- * `.active` / `.open` block on purpose — those set `border-left`, which sits in
- * exactly the same place, so the user's chosen colour has to win.
- */
+/* Only a user-selected colour paints a stripe down the left edge. */
 .session-item[data-color],
 .session-item[data-color].open,
 .session-item[data-color].active {
   border-left: 4px solid var(--swatch);
-  /*
-   * One edge per row. `.active` paints a purple border all the way round, and on
-   * a coloured row that sat directly against the 4px stripe — two frames sharing
-   * an edge, three once the inset ring below was counted. The colour the user
-   * chose owns the edge; the gradient background and the glow still say "this is
-   * the open chat".
-   */
   border-top-color: transparent;
   border-right-color: transparent;
   border-bottom-color: transparent;
-  /*
-   * Text must land in one column on every row. With `box-sizing: border-box`
-   * the text offset is border-left + padding-left, and a plain row is 1+9 = 10.
-   * A 4px stripe therefore needs 6px here; `.open` and `.active` above were
-   * adjusted the same way so every state agrees at 10px.
-   */
-  padding-left: 6px;
-}
-.session-item[data-color].active {
-  /* The stripe is already the colour: the active state adds only its glow. */
-  box-shadow: 0 3px 14px rgba(124, 92, 255, .18);
 }
 
 /*
@@ -3488,13 +3533,38 @@ mark.tx-hit.is-current {
   padding: 6px 8px;
 }
 .s-rename:focus { outline: none; box-shadow: 0 0 0 2px rgba(124, 92, 255, .45); }
-/*
- * The running marker, drawn inside the row's reserved left slot (see
- * `.s-pin-slot`) rather than in front of the title: a glyph inside the title
- * pushed the chat name sideways for the length of every turn.
- */
-.s-spin {
-  display: inline-block;
+/* Place running status on the date line without using title space. */
+.session-item .s-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.s-date {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.s-background-work { display: none; }
+.session-item.open.busy:not(.active) .s-background-work {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  white-space: nowrap;
+  color: var(--text);
+}
+.s-background-work::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3ecf8e;
+}
+
+.login-status .s-spin {
+  flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -3503,7 +3573,7 @@ mark.tx-hit.is-current {
   animation: sspin .7s linear infinite;
 }
 @keyframes sspin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .s-spin { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .login-status .s-spin { animation: none; } }
 /* A background chat that finished while nobody was looking. Cleared when it is opened. */
 .s-done {
   display: inline-block;
@@ -3606,9 +3676,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   inset: -1px;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow: 0 3px 14px rgba(124, 92, 255, .36),
-    0 0 0 1px rgba(186, 164, 255, .95),
-    0 0 20px 4px rgba(124, 92, 255, .6);
+  box-shadow: 0 0 0 1px rgba(186, 164, 255, .95),
+    0 0 8px rgba(124, 92, 255, .44),
+    0 0 16px 1px rgba(124, 92, 255, .36);
   opacity: 0;
   animation: session-breathe 1.2s cubic-bezier(.35, 0, .6, 1) infinite;
   will-change: opacity;
@@ -4202,6 +4272,60 @@ html[data-theme='light'] .provider-tile[data-provider='openrouter'] .provider-ti
   margin-bottom: 10px;
 }
 
+/* ---------------- in-app sign-in ---------------- */
+
+.login-dialog { width: min(460px, 92vw); }
+.login-dialog button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.login-step { display: flex; gap: 12px; margin: 14px 0; }
+.login-step-num {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent);
+  background: rgba(124, 92, 255, .14);
+  border: 1px solid rgba(124, 92, 255, .35);
+}
+.login-step-body { flex: 1; min-width: 0; }
+.login-step-title { font-size: 13px; color: var(--text); margin-bottom: 8px; }
+
+.login-code-row { display: flex; align-items: center; gap: 10px; }
+.login-code {
+  font-size: 24px;
+  letter-spacing: 3px;
+  font-weight: 600;
+  color: var(--accent-2);
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 12px;
+  user-select: all;
+}
+
+.login-status {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 16px 0 4px;
+}
+.login-error {
+  margin: 10px 0 4px;
+  padding: 8px 10px;
+  color: var(--danger);
+  font-size: 13px;
+  border: 1px solid rgba(255, 95, 109, .3);
+  background: rgba(255, 95, 109, .08);
+  border-radius: 8px;
+}
+
 /* ---------------- settings: profile fields ---------------- */
 
 .settings-hint {
@@ -4309,8 +4433,22 @@ html[data-theme='light'] .provider-tile[data-provider='openrouter'] .provider-ti
 
 /* ---------------- settings: account panel ---------------- */
 
+/* The FreePi row is laid out like every other provider row, so the account
+   details live on the one status line and the styles here cover just the colour
+   of the account kind plus the two muted footnotes. */
+.acct-member { color: var(--accent-2); }
+.acct-guest { color: var(--warn); }
+.acct-none { color: var(--muted); }
+
 .account-note {
   margin-top: 8px;
+}
+
+.account-token-note {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+  margin: 2px 0 6px;
 }
 
 button.ghost.danger { color: #ff8a94; border-color: rgba(255, 95, 109, .32); }
@@ -5587,6 +5725,11 @@ html[lang="th"] .about-name-th {
   .model-picker-plan { display: none; }
   .model-picker-btn { padding-right: 6px; }
 }
+@media (max-width: 860px) {
+  .status-group#statusFree .status-sep,
+  .status-group#statusFree #usagePct { display: none; }
+}
+
 /* --------------------------- desktop control ---------------------------
  *
  * One chip on the workspace row, one panel behind it, and a strip at the foot
@@ -5963,6 +6106,8 @@ textarea.ntfy-input { resize: vertical; min-height: 44px; line-height: 1.4; }
  * frame of the count. Tabular figures give every digit the same width, so the
  * number moves only when its value does.
  */
+#usagePct,
+#usageCost,
 #contextPct,
 #contextBarPct {
   font-variant-numeric: tabular-nums;
@@ -6027,6 +6172,7 @@ textarea.ntfy-input { resize: vertical; min-height: 44px; line-height: 1.4; }
  * (`100.0%`, six characters) and right-aligning inside it keeps the box still
  * while the digits still move.
  */
+#usagePct,
 #contextPct,
 #contextBarPct {
   display: inline-block;
@@ -8144,7 +8290,12 @@ body { background: var(--bg); }
 }
 #sidebar .brand-icon { border-radius: 9px; }
 
-.session-list { padding: 2px 4px 12px; }
+/* Extend the scrollport into the sidebar gutters so it can show the glow.
+   The matching padding keeps the cards aligned with their original edges. */
+.session-list {
+  margin-inline: -10px;
+  padding: 2px 14px 12px;
+}
 .session-search {
   background: var(--vs-field);
   padding: 0 12px;

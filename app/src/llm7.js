@@ -1,5 +1,7 @@
 'use strict';
 
+const { catalogCapabilities } = require('./model-vision');
+
 /**
  * LLM7.io (api.llm7.io) provider.
  *
@@ -140,6 +142,7 @@ function normalizeModel(raw) {
       ? raw.modalities.input.includes('image')
       : Boolean(raw?.capabilities?.vision),
     reasoning: Boolean(raw?.reasoning ?? raw?.capabilities?.reasoning),
+    capabilities: catalogCapabilities(raw),
     pricing,
     // turbo is the free-token lane; everything else (pro) bills allowance or
     // balance. The explicit plan wins over model-filter's price heuristic,

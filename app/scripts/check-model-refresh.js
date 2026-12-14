@@ -35,6 +35,7 @@ function bigCatalog() {
       plan: i % 20 === 0 ? 'free' : 'paid',
       planNote: i % 20 === 0 ? '' : '$0.30/$1.10',
       freeTier: i % 20 === 0,
+      ...(i === 0 ? { vision: true, capabilities: { tools: true, reasoning: true } } : {}),
     });
   }
   for (let i = 0; i < 24; i += 1) {
@@ -108,6 +109,24 @@ app.whenReady().then(async () => {
     openModelMenu();
     const rows = document.querySelectorAll('#modelList .model-option').length;
     const groups = document.querySelectorAll('#modelList .model-group').length;
+    const target = document.querySelector('.model-option[aria-selected="true"]');
+    const tip = el('modelTip');
+    const labels = [...target.querySelectorAll('.model-capability')].map((badge) => {
+      const rect = badge.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      if (hit?.closest('.model-capability') !== badge) return null;
+      hit.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+      const bounds = tip.getBoundingClientRect();
+      return {
+        heading: tip.querySelector('strong')?.textContent,
+        description: tip.querySelector('span')?.textContent,
+        visible: !tip.hidden && bounds.left >= 0 && bounds.right <= innerWidth,
+      };
+    });
+    target.querySelector('.model-option-name').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    const providerTip = !tip.hidden && !tip.classList.contains('is-capability') && tip.textContent.includes('OpenRouter');
+    el('modelList').dispatchEvent(new Event('scroll'));
+    const scrollHidesTip = tip.hidden;
     const collapseAll = el('modelCollapseAll');
     const collapseAllExists = Boolean(collapseAll);
     if (collapseAll) {
@@ -116,7 +135,7 @@ app.whenReady().then(async () => {
     }
     const allCollapsed = [...document.querySelectorAll('#modelList .model-group')]
       .every((group) => group.classList.contains('collapsed') && group.querySelector('.model-group-body').hidden);
-    return { renderMs: Math.round(renderMs), rows, groups, collapseAllExists, allCollapsed };
+    return { renderMs: Math.round(renderMs), rows, groups, collapseAllExists, allCollapsed, labels, providerTip, scrollHidesTip };
   })()`).catch((err) => ({ error: err.message }));
 
   if (painted.error) {
@@ -126,6 +145,12 @@ app.whenReady().then(async () => {
     check('a whole catalog renders as rows', painted.rows === MODELS.length, painted);
     check('it renders fast enough to open a menu', painted.renderMs < 1200, painted.renderMs);
     check('the providers stay grouped', painted.groups === 3, painted.groups);
+    check('each capability icon has a distinct visible hover explanation',
+      painted.labels.length === 3 &&
+      new Set(painted.labels.map((item) => item?.heading)).size === 3 &&
+      painted.labels.every((item) => item?.visible && item.description?.length > 12), painted.labels);
+    check('the provider tooltip still works over the model name', painted.providerTip);
+    check('scrolling the model list hides the tooltip', painted.scrollHidesTip);
     check('collapse-all button folds every provider', painted.collapseAllExists && painted.allCollapsed, painted);
   }
 

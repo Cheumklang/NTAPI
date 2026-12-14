@@ -144,18 +144,14 @@ check('every row reserves the pin slot, so titles line up', () => {
   must(css, 'width: 14px', 'the reserved slot has no fixed width');
 });
 
-check('the running spinner does not push the title aside', () => {
-  // It has to share the reserved left slot: a marker in front of the title shifted
-  // every chat name to the right for the length of the turn.
-  if (!/<span class="s-pin-slot" aria-hidden="true">\$\{marker\}/.test(renderer)) {
-    throw new Error('the reserved slot does not carry the running marker');
-  }
-  if (/<span class="s-title">\$\{busy/.test(renderer)) {
-    throw new Error('the spinner is back in front of the title');
-  }
-  const spin = /\.s-spin \{[\s\S]*?\n\}/.exec(css);
-  if (!spin) throw new Error('no .s-spin rule');
-  if (/margin-right/.test(spin[0])) throw new Error('.s-spin still reserves space beside the title');
+check('the running status is beside the date, outside the title row', () => {
+  const row = renderer.slice(renderer.indexOf('btn.innerHTML = `', renderer.indexOf('const marker = rowSlotHtml')));
+  const meta = row.indexOf('<span class="s-meta">');
+  const status = row.indexOf('<span class="s-background-work">');
+  const end = row.indexOf('${sessionSnippets.has');
+  if (!(meta > 0 && status > meta && status < end)) throw new Error('status is outside the metadata');
+  must(css, '.session-item.open.busy:not(.active) .s-background-work');
+  if (renderer.includes('<span class="s-spin">')) throw new Error('session title still shows a spinner');
 });
 
 check('the row is repainted when a turn starts and when it ends', () => {
@@ -171,11 +167,9 @@ check('the row is repainted when a turn starts and when it ends', () => {
 });
 
 check('the busy mark stays off the row that is already on screen', () => {
-  // One status per row. The row on screen names its state in the badge; a spinner
-  // only sits in the left slot of a background chat (rowSlotHtml decides).
   must(renderer, "if (busy) btn.classList.add('busy')");
-  must(renderer, 'view.tabId !== activeTabId');
-  if (/<span class="s-title">\$\{busy/.test(renderer)) throw new Error('the spinner is back in front of the title');
+  must(css, '.s-background-work { display: none; }');
+  must(css, '.session-item.open.busy:not(.active) .s-background-work');
 });
 
 check('the selected chat breathes through its shadow, not its border', () => {

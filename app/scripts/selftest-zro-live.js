@@ -55,6 +55,7 @@ if (!key) {
     sdk,
     sessionManager: sdk.SessionManager.create(cwd, path.join(root, 'sessions')),
     zroKey: key,
+    resolveFreePiAuth: async () => null,
     skillsAgentDir: path.join(root, 'agent'),
     imagesDir: path.join(root, 'images'),
     downloadsDir: path.join(root, 'downloads'),

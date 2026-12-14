@@ -1,5 +1,7 @@
 'use strict';
 
+const { catalogCapabilities } = require('./model-vision');
+
 /**
  * A catalog row for an id the hand list does not name yet.
  *
@@ -46,12 +48,14 @@ function provisionalRows({
     const cap = Number(
       listed.max_output_tokens ?? listed.max_completion_tokens ?? listed.outputTokenLimit
     );
+    const capabilities = catalogCapabilities(listed);
     out.push({
       id,
       name: id,
       contextWindow: Number.isFinite(ctx) && ctx > 0 ? ctx : contextWindow,
       maxTokens: Number.isFinite(cap) && cap > 0 ? cap : maxTokens,
       vision: Boolean(vision(id)),
+      ...(capabilities.tools || capabilities.reasoning ? { capabilities } : {}),
       cost: null,
     });
   }

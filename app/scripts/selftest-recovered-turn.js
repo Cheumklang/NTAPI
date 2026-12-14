@@ -241,6 +241,25 @@ check(
   /const answerLost = Boolean\(partialKey\) && !alreadyIn\('assistant', partialKey, true\)/.test(main),
 );
 
+/* --------- the note that landed under a perfectly good answer (2026-12-14) */
+
+// A compaction replaces the messages it covers with a summary, so the question
+// stops being a `user` entry while it is still on the record. `alreadyIn` then
+// said "lost" and the note wrote the same round into the transcript again — this
+// time right under an answer that had arrived fine, so one turn read as two.
+check(
+  'a turn that ended with its own answer is not recovered',
+  /function scheduleTurnRecovery\(tabId, tab, event, \{ completed = false \} = \{\}\)[\s\S]{0,700}?if \(completed\) return;/.test(main)
+);
+check(
+  'the settle hands that verdict to the recovery',
+  /scheduleTurnRecovery\(tabId, tab, event, \{ completed \}\)/.test(main)
+);
+check(
+  'and completed is still what a stop answer means',
+  /const completed =\s*\n?\s*lastMessage\?\.role === 'assistant' && lastMessage\.stopReason === 'stop' && !emptyReply/.test(main)
+);
+
 /* ------------------- the restart that drew the answer twice (2026-11-27) */
 
 // The provider writes its message a beat after the turn settles, so the note can

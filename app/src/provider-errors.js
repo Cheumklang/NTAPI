@@ -9,6 +9,14 @@ const { MESSAGES } = require('./error-messages');
  * logs and tests expect. This map is how the same sentence gets a key the
  * renderer can translate into the language the user picked.
  */
+/** Problems that read the same whichever provider reports them. */
+const MODEL_PROBLEMS = [
+  [/daily free allocation|used up your daily/i, 'model.quota'],
+  [/model agreement/i, 'model.agreement'],
+  [/not allowed to access/i, 'model.denied'],
+  [/does not have config|enable-auto-tool-choice|does not support (?:tools|function)|support tool use|decommissioned/i, 'model.unsupported'],
+];
+
 const KEY_BY_TEXT = new Map(Object.entries(MESSAGES).map(([key, entry]) => [entry.en, key]));
 
 /**
@@ -245,7 +253,10 @@ function parseProviderError(raw) {
 function friendlyProviderError(raw, { provider } = {}) {
   const { code, message, status, text } = parseProviderError(raw);
   let hint = null;
-  if (provider === 'coarena') {
+  const about = MODEL_PROBLEMS.find(([pattern]) => pattern.test(text));
+  if (about) {
+    hint = MESSAGES[about[1]].en;
+  } else if (provider === 'coarena') {
     if (code && COARENA_HINTS[code]) hint = COARENA_HINTS[code];
     else if (status === '401') hint = COARENA_HINTS.invalid_api_key;
     else if (status === '402') hint = COARENA_HINTS.insufficient_quota;
@@ -329,6 +340,33 @@ function friendlyProviderError(raw, { provider } = {}) {
   return { text: `${hint}${suffix}`, code, key, status, freeModels };
 }
 
+/**
+ * A 200 that carries no answer at all.
+ *
+ * FreePi's gateway answers a failed upstream with a canned sentence and a
+ * `stop` finish reason — "I could not produce a reply for this turn. Please send
+ * your message again." Read as a finished turn, the work the user asked for
+ * never started and the window sat there looking done (2026-12-14).
+ */
+// Only a reply that *is* that sentence counts: a real answer quoting it (while
+// explaining this very fault, say) must not be thrown away and asked again.
+const DEAD_END_REPLY =
+  /^["'\s]*(?:sorry[,.!]?\s+)?(?:i\s+)?(?:could not produce a reply|please send your message again|failed to (?:generate|produce) a response)/i;
+const DEAD_END_MAX_LENGTH = 200;
+
+function isDeadEndReply(message) {
+  const parts = Array.isArray(message?.content) ? message.content : [];
+  if (parts.some((part) => part.type === 'toolCall')) return false;
+  const text = parts
+    .filter((part) => part.type === 'text')
+    .map((part) => part.text || '')
+    .join('')
+    // FreePi can append its own notice behind an invisible separator.
+    .split('\u2063')[0]
+    .trim();
+  return !text || (text.length <= DEAD_END_MAX_LENGTH && DEAD_END_REPLY.test(text));
+}
+
 module.exports = {
   KEY_BY_TEXT,
   ERROR_HINTS,
@@ -342,4 +380,5 @@ module.exports = {
   parseProviderError,
   parseFreeTierModels,
   friendlyProviderError,
+  isDeadEndReply,
 };

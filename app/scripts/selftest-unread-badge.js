@@ -167,6 +167,25 @@ check('opening a session clears its digit', /activeTabId = tabId;\n\s*markRead\(
 check('focusing the window clears the session on screen', /win\.on\('focus', \(\) => markRead\(activeTabId\)\)/.test(main));
 check('the dock number goes through Electron', /app\.setBadgeCount\(count\)/.test(main));
 
+/* ------------------------- opening really clears it -------------------------
+ * Switching chat in the renderer goes through `tab:state` with the read flag; a
+ * background re-read of state must not take a digit away from a session the
+ * reader never looked at.
+ */
+const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'preload.js'), 'utf8');
+const renderer = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8');
+
+check(
+  'showing a chat asks for its state as read',
+  /async function activateTabDirect[\s\S]{0,600}?api\.readTabState\(tabId\)/.test(renderer),
+  (renderer.match(/activateTabDirect[\s\S]{0,400}/) || [''])[0].slice(0, 200)
+);
+check('the read flag reaches the main process', /opts\.read\)\s*markRead\(tabId\)/.test(main));
+check(
+  'a plain getTabState does not clear a digit',
+  !/getTabState[^\n]*markRead/.test(preload) && /readTabState: [^\n]*read: true/.test(preload)
+);
+
 if (failed) {
   console.error(`\n${failed} unread-badge check(s) failed.`);
   process.exit(1);

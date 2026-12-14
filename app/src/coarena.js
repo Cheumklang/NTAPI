@@ -1,5 +1,7 @@
 'use strict';
 
+const { catalogCapabilities } = require('./model-vision');
+
 /**
  * Coarena Model API client.
  *
@@ -139,6 +141,7 @@ function normalizeModel(raw) {
   const pricing = raw?.pricing && typeof raw.pricing === 'object'
     ? { prompt: raw.pricing.prompt, completion: raw.pricing.completion }
     : undefined;
+  const capabilities = catalogCapabilities(raw);
   const model = {
     id,
     name: typeof raw?.display_name === 'string' && raw.display_name ? raw.display_name : id,
@@ -146,6 +149,7 @@ function normalizeModel(raw) {
     contextWindow: finiteOr(raw?.context_length, DEFAULT_CONTEXT_WINDOW),
     maxTokens: finiteOr(raw?.max_completion_tokens, finiteOr(raw?.max_tokens, DEFAULT_MAX_TOKENS)),
     vision: Boolean(raw?.capabilities?.vision),
+    ...(capabilities.tools || capabilities.reasoning ? { capabilities } : {}),
     pricing,
   };
   const tier = planFromFreeTier(model);

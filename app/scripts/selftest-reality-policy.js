@@ -66,7 +66,7 @@ check('ignores a non-string prompt', hooks[0].fn({ systemPrompt: null }) === und
 const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'freepi-bridge.js'), 'utf8');
 check(
   'the extension is registered in the session factory',
-  /downloadsPolicyExtension,\s*\n\s*realityPolicyExtension,/.test(source)
+  /downloadsPolicyExtension,[\s\S]{0,400}?realityPolicyExtension,/.test(source)
 );
 check('exported for tests', typeof bridge.realityPolicyRule === 'function' && bridge.realityPolicyExtension.name === 'freepi-reality-policy');
 

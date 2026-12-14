@@ -155,9 +155,6 @@ contextBridge.exposeInMainWorld('freepi', {
   onNtfyEvent: on('ntfy:event'),
   // The local vision model (llama.cpp). Setup downloads ~5.8 GB and reports
   // progress on `onLlamaCppProgress`, so the window can paint a real bar.
-  freepiStatus: () => ipcRenderer.invoke('freepi:status'),
-  freepiSetKey: (key) => ipcRenderer.invoke('freepi:setKey', { key }),
-  freepiClearKey: () => ipcRenderer.invoke('freepi:clearKey'),
   llamacppStatus: () => ipcRenderer.invoke('llamacpp:status'),
   llamacppSetup: () => ipcRenderer.invoke('llamacpp:setup'),
   llamacppCancel: () => ipcRenderer.invoke('llamacpp:cancel'),
@@ -175,7 +172,10 @@ contextBridge.exposeInMainWorld('freepi', {
   activateTab: (tabId) => ipcRenderer.invoke('tab:activate', tabId),
   closeTab: (tabId) => ipcRenderer.invoke('tab:close', tabId),
   listTabs: () => ipcRenderer.invoke('tab:list'),
-  getTabState: (tabId) => ipcRenderer.invoke('tab:state', tabId),
+  getTabState: (tabId, opts) => ipcRenderer.invoke('tab:state', tabId, opts),
+  // Same call, and it also clears that chat's dock badge: use it when the chat
+  // is being shown to the reader, not when state is re-read in the background.
+  readTabState: (tabId) => ipcRenderer.invoke('tab:state', tabId, { read: true }),
   getTabBusy: (tabId) => ipcRenderer.invoke('tab:busy', tabId),
   // Unsent composer text, kept against the session file so it survives a restart.
   tabDraft: (tabId, text) => ipcRenderer.invoke('tab:draft', { tabId, text }),
@@ -187,6 +187,8 @@ contextBridge.exposeInMainWorld('freepi', {
   exportSessionFile: (opts) => ipcRenderer.invoke('session:exportFile', opts),
   deleteSession: (cwd, sessionPath) => ipcRenderer.invoke('session:delete', { cwd, sessionPath }),
   clearSession: (tabId) => ipcRenderer.invoke('session:clear', tabId),
+  clearPreview: (tabId) => ipcRenderer.invoke('session:clearPreview', tabId),
+  deletePreview: (cwd, sessionPath) => ipcRenderer.invoke('session:deletePreview', { cwd, sessionPath }),
   renameSession: (tabId, name) => ipcRenderer.invoke('session:rename', { tabId, name }),
   renameSessionFile: (cwd, sessionPath, name) =>
     ipcRenderer.invoke('session:renameFile', { cwd, sessionPath, name }),
@@ -205,6 +207,7 @@ contextBridge.exposeInMainWorld('freepi', {
   // Resume the turn that just stopped on a spent allowance, from the window.
   retryPrompt: (tabId) => ipcRenderer.invoke('prompt:retry', tabId),
   setModel: (tabId, provider, id) => ipcRenderer.invoke('model:set', { tabId, provider, id }),
+  fetchUsage: () => ipcRenderer.invoke('usage:fetch'),
   // USD → THB for the token panel's cost line (memoised for six hours).
   getUsdThb: () => ipcRenderer.invoke('fx:usdThb'),
 
@@ -258,6 +261,9 @@ contextBridge.exposeInMainWorld('freepi', {
   // A compaction that is still running: the bar stays until `running: false`.
   onCompaction: on('agent:compaction'),
   onError: on('agent:error'),
+  onAd: on('ads:show'),
+  openAd: (url) => ipcRenderer.invoke('ads:open', url),
+  rotateAd: (opts) => ipcRenderer.invoke('ads:rotate', opts),
   onSettled: on('agent:settled'),
   onRecovered: on('agent:recovered'),
   onTurnStart: on('agent:turnStart'),
@@ -272,6 +278,9 @@ contextBridge.exposeInMainWorld('freepi', {
   onModelChanged: on('model:changed'),
   onSessionName: on('session:name'),
   onApprovalRequest: on('approval:request'),
+  onOutsideRequest: on('outside:request'),
+  onOutsideClosed: on('outside:closed'),
+  respondOutside: (id, choice) => ipcRenderer.invoke('outside:respond', { id, choice }),
   respondApproval: (id, allow, opts = {}) =>
     ipcRenderer.invoke('approval:respond', { id, allow, ...opts }),
   getApprovalMode: () => ipcRenderer.invoke('approval:getMode'),
@@ -287,9 +296,22 @@ contextBridge.exposeInMainWorld('freepi', {
   onSystemState: on('system:state'),
   onSystemStopped: on('system:stopped'),
   onLog: on('app:log'),
+
+  // Account on this machine (each computer signs in with its own allowance).
+  accountStatus: () => ipcRenderer.invoke('account:status'),
+  accountSignIn: () => ipcRenderer.invoke('account:signIn'),
+  accountSignOut: () => ipcRenderer.invoke('account:signOut'),
+  resetFreePiSession: () => ipcRenderer.invoke('account:resetSession'),
+
+  // In-app GitHub sign-in (browser connect flow).
+  authStart: () => ipcRenderer.invoke('auth:start'),
+  authCancel: () => ipcRenderer.invoke('auth:cancel'),
+  authOpenBrowser: () => ipcRenderer.invoke('auth:openBrowser'),
+  authCopyCode: () => ipcRenderer.invoke('auth:copyCode'),
   copyText: (text) => ipcRenderer.invoke('app:copyText', String(text ?? '')),
   // `/reload`: a fresh process, so new skills and pulled code are read.
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
+  onAuthStatus: on('auth:status'),
 
   // Custom frameless window controls.
   minimize: () => ipcRenderer.send('win:minimize'),
