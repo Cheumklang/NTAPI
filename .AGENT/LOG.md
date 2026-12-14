@@ -5283,3 +5283,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 
 ## 2026-12-14 — ผู้ช่วยในแชทเดียวกัน
 - helper_start/helper_result แก้ไฟล์ได้ ผ่านการอนุญาตเดิม · คิวหน้าอนุญาต · ยังไม่ commit · ยังไม่ลองโมเดลจริง/Windows
+
+**2026-12-14 (Ubuntu) — ปล่อย v0.9.25 (คำสั่ง "commit push ปล่อย update")**
+- commit `6a0040e` (ผู้ช่วยทำงานในแชทเดียวกัน · โมเดลฟรี FreePi ครบ 10 ตัว · ตรวจรายการโมเดลเองตอนเปิดโปรแกรม · แถวถามโมเดลอื่นพร้อมโลโก้) + bump 0.9.24→0.9.25 + แท็ก `v0.9.25` push พร้อม HEAD
+- `npm test` 148/148 · check:sara ผ่าน ก่อน commit
+- CI success (run 49335622959) · Release success (49335623103) · Prune success (49336169367) · `NTAPI-releases` เหลือ v0.9.25 รุ่นเดียว
+- `NTAPI-Setup-0.9.25.exe` 230,181,810 bytes · sha256 `683fe056…` · PROVENANCE record-release 625 + anchor + verify OK
+- DeepSeek V4.1 Flash FreePi: ไม่มีโค้ดใหม่ ตัวแก้อยู่ใน v0.9.24 แล้ว (ยืนยันด้วย selftest-compaction-memory)

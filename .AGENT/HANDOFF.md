@@ -1,3 +1,11 @@
+> **📌 2026-12-14 (Ubuntu) — ปล่อย v0.9.25 แล้ว (คำสั่ง "commit push ปล่อย update")**
+> commit `6a0040e` + แท็ก `v0.9.25` · CI success · Release success · Prune success · `NTAPI-releases` เหลือ v0.9.25 รุ่นเดียว
+> `NTAPI-Setup-0.9.25.exe` 230,181,810 bytes · sha256 `683fe056…` · `latest.yml` + `.blockmap` ขึ้นครบ
+> เนื้อรุ่น: ผู้ช่วยทำงานในแชทเดียวกัน · โมเดลฟรี FreePi ครบ 10 ตัว · ตรวจรายการโมเดลเองตอนเปิดโปรแกรม · แถวถามโมเดลอื่นพร้อมโลโก้
+> `npm test` 148/148 · `check:sara` ผ่าน · PROVENANCE record-release 625 + anchor + verify OK
+> **DeepSeek V4.1 Flash ของ FreePi:** ไม่มีโค้ดใหม่ในรอบนี้ — ตัวแก้ (`remindFreePiTask` ใน `compaction-memory.js` · `PREFERRED_FREE_PI_MODEL` ใน `provider-plan.js`) อยู่ใน v0.9.24 แล้ว และ `selftest-compaction-memory` ผ่าน
+> **ค้าง:** ไม่ได้ลองรุ่น Windows จริงหลังติดตั้ง · เรื่องโฆษณา FreePi "Using free-pi from another tool?" ยังรอผู้ใช้เลือก
+
 > **📌 2026-12-14 (Ubuntu) — ปล่อย v0.9.24 แล้ว (คำสั่ง "commit push build")**
 > ## 2026-12-14 — ผู้ช่วยทำงานในแชทเดียวกัน (ยังไม่ commit)
 > `app/src/helper-agent.js`: `helper_start` (คืนทันที) / `helper_result` · session ในหน่วยความจำ · read/grep/find/ls/write/edit/bash · ใช้เจ้าที่ติ๊กใน "ถามโมเดลเจ้าอื่น" (ไม่รวม FreePi) · 2 ตัวพร้อมกัน / 4 ต่อคำถาม · 10 นาที
