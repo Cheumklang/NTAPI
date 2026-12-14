@@ -1,4 +1,8 @@
 > **📌 2026-12-14 (Ubuntu) — ปล่อย v0.9.21 แล้ว (รวบงานค้างทั้งวัน)**
+
+> **📌 2026-12-14 — ลบแชทที่ยังไม่ได้พิมพ์แล้วโฟลเดอร์ `chat-…` ค้าง (แก้ใน 0.9.22)**
+> `app/src/main.js` `session:delete` เรียก `discardUnusedChatFolder` กับแท็บที่ปิด + เช็คใน `selftest-chat-folder.js` · `npm test` 145/145 · ปล่อยรุ่น 0.9.22 แล้ว
+
 > `npm test` 145/145 · commit `9eb1bf9` + แท็ก `v0.9.21` · CI Release success · `NTAPI-Setup-0.9.21.exe` (220 MB) + `latest.yml` อยู่บน `Cheumklang/NTAPI-releases` เหลือรุ่นเดียว · provenance record-release + anchor seq 597 `OK`
 > งานที่ยังไม่ทำ: ไม่ได้ลองรุ่น Windows จริงหลังติดตั้ง
 

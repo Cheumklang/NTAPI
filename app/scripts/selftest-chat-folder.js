@@ -45,5 +45,8 @@ check('off for a code project', !cf.chatFoldersOn(base));
 check('the person can override either way', cf.chatFoldersOn(base, { [base]: true }));
 fs.rmSync(base, { recursive: true, force: true });
 
+const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+check('deleting a never-saved chat removes its folder', /closed\.forEach\(discardUnusedChatFolder\)/.test(main));
+
 if (failed) process.exit(1);
 console.log('\nAll chat folder checks passed');

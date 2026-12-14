@@ -7083,6 +7083,7 @@ ipcMain.handle('session:delete', async (_e, { cwd, sessionPath } = {}) => {
 
   // Read before the file goes: it is what names the chat's folder.
   const folder = chatFolderOfSession(cwd, target);
+  const closed = [];
 
   for (const [tabId, tab] of [...tabs.entries()]) {
     const file = tab.handle?.session?.sessionFile;
@@ -7092,6 +7093,7 @@ ipcMain.handle('session:delete', async (_e, { cwd, sessionPath } = {}) => {
       tabs.delete(tabId);
       if (activeTabId === tabId) activeTabId = tabs.keys().next().value || null;
       markRead(tabId);
+      closed.push(tab);
     }
   }
 
@@ -7104,6 +7106,9 @@ ipcMain.handle('session:delete', async (_e, { cwd, sessionPath } = {}) => {
   }
   removePendingTurnFile(continuationFile(target));
   sessionListCache.clear();
+
+  // A chat with no message yet has no file to name its folder; its tab does.
+  closed.forEach(discardUnusedChatFolder);
 
   // The chat's own folder goes with it, unless another chat still works there.
   if (

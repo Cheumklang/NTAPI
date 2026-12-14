@@ -5229,3 +5229,4 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - รวบงานค้าง 87 ไฟล์ (โฟลเดอร์แชทแยก, การ์ดโมเดลที่ใช้ได้จริง, กันออกนอกโฟลเดอร์, คืนล็อกอิน FreePi, คำอธิบายไอคอนความสามารถ)
 - `npm test` 145/145 · bump 0.9.20 → 0.9.21 · commit `9eb1bf9` tag `v0.9.21` push แล้ว
 - CI Release success: `NTAPI-Setup-0.9.21.exe` + `latest.yml` บน NTAPI-releases (รุ่นเดียว) · provenance record-release/anchor seq 597
+- แก้: ลบแชทที่ยังไม่ได้พิมพ์แล้วโฟลเดอร์แชทค้าง (session:delete)
