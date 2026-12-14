@@ -10,7 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const bridge = require('../src/freepi-bridge');
+const bridge = require('../src/ntapi-bridge');
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -63,7 +63,7 @@ check('ignores a non-string prompt', hooks[0].fn({ systemPrompt: null }) === und
 
 // A guard that recognised the heading but the factory were never registered
 // would pass every test above and change nothing in the app.
-const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'freepi-bridge.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'ntapi-bridge.js'), 'utf8');
 check(
   'the extension is registered in the session factory',
   /downloadsPolicyExtension,[\s\S]{0,400}?realityPolicyExtension,/.test(source)

@@ -19,7 +19,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { app, safeStorage } = require('electron');
 
-const { createFreePiSession } = require('../src/freepi-bridge');
+const { createFreePiSession } = require('../src/ntapi-bridge');
 const { createProviderKeyStore } = require('../src/provider-key');
 const { sdkCandidatePaths } = require('../src/sdk-path');
 

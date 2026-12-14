@@ -26,11 +26,11 @@ function check(name, ok, detail) {
 const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const main = read('src/main.js');
-const bridgeSrc = read('src/freepi-bridge.js');
+const bridgeSrc = read('src/ntapi-bridge.js');
 const appSrc = read('src/renderer/app.js');
 const html = read('src/renderer/index.html');
 const preload = read('src/preload.js');
-const freepi = read('src/freepi-bridge.js');
+const freepi = read('src/ntapi-bridge.js');
 const linux = read('src/system/linux.js');
 const win = read('src/system/windows.js');
 const uiaPath = path.join(root, 'src/system/uia.ps1');
@@ -45,7 +45,7 @@ const index = read('src/system/index.js');
 const helperPath = path.join(root, 'src/system/atspi.py');
 let systemScreenshotContent = null;
 try {
-  ({ systemScreenshotContent } = require(path.join(root, 'src/freepi-bridge.js')));
+  ({ systemScreenshotContent } = require(path.join(root, 'src/ntapi-bridge.js')));
 } catch {
   // The bridge needs the SDK to load; the source checks above still run.
 }
@@ -391,7 +391,7 @@ for (const key of ['sysTitle', 'sysWarn', 'sysConfirmTitle', 'sysStoppedHotkey',
 
 /* -------------------------------------------------------------- the tools */
 
-const tools = require(path.join(root, 'src/freepi-bridge.js'));
+const tools = require(path.join(root, 'src/ntapi-bridge.js'));
 const toolNames = Object.keys(tools.SYSTEM_TOOLS);
 check('eleven desktop tools, no more', toolNames.length === 11, toolNames.join());
 check(

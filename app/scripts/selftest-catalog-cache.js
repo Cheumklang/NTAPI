@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { catalogCacheForTests } = require('../src/freepi-bridge');
+const { catalogCacheForTests } = require('../src/ntapi-bridge');
 const { catalogCache, cachedCatalog, loadCatalogCache, saveCatalogCache } = catalogCacheForTests;
 
 let failed = 0;
@@ -151,7 +151,7 @@ async function main() {
   const me = await cachedCatalog('me', 'tok-strict', async () => ({ credits: 1 }), null, 5 * 60 * 1000, { stale: false });
   check('account: an expired answer is fetched again, not served', me.credits === 1, JSON.stringify(me));
 
-  const bridgeSrc = fs.readFileSync(path.join(__dirname, '../src/freepi-bridge.js'), 'utf8');
+  const bridgeSrc = fs.readFileSync(path.join(__dirname, '../src/ntapi-bridge.js'), 'utf8');
   check('account: the real check never serves an old answer', /cachedCatalog\(\s*'me',[\s\S]{0,800}AUTH_TTL_MS,[\s\S]{0,120}\{ stale: false \}/.test(bridgeSrc));
 
   /* An entry can carry a shorter clock than a catalog: the account check. */

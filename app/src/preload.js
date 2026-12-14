@@ -303,7 +303,7 @@ contextBridge.exposeInMainWorld('freepi', {
   accountStatus: () => ipcRenderer.invoke('account:status'),
   accountSignIn: () => ipcRenderer.invoke('account:signIn'),
   accountSignOut: () => ipcRenderer.invoke('account:signOut'),
-  resetFreePiSession: () => ipcRenderer.invoke('account:resetSession'),
+  resetNtapiSession: () => ipcRenderer.invoke('account:resetSession'),
 
   // In-app GitHub sign-in (browser connect flow).
   authStart: () => ipcRenderer.invoke('auth:start'),

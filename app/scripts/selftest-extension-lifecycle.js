@@ -29,7 +29,7 @@ function check(name, condition, detail) {
   console.log(`FAIL ${name}${detail ? `\n     ${detail}` : ''}`);
 }
 
-const bridge = fs.readFileSync(path.join(root, 'src', 'freepi-bridge.js'), 'utf8');
+const bridge = fs.readFileSync(path.join(root, 'src', 'ntapi-bridge.js'), 'utf8');
 
 check(
   'the session binds its extensions, which is what emits session_start',

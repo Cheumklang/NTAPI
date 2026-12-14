@@ -451,7 +451,7 @@ async function main() {
    * free rows are put first. If the button ever grew its own path, the picker
    * would quietly go back to offering paid rows and fields-only models.
    */
-  const bridgeSource = fs.readFileSync(require.resolve('../src/freepi-bridge'), 'utf8');
+  const bridgeSource = fs.readFileSync(require.resolve('../src/ntapi-bridge'), 'utf8');
   check(
     'cloudflare: the update-model-list button refreshes it',
     /'cloudflare',\s*activeCloudflareKey,\s*\(\)\s*=>\s*applyCloudflareKey\(activeCloudflareKey\)/.test(bridgeSource)

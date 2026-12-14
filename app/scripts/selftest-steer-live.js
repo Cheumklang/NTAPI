@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const bridge = require('../src/freepi-bridge');
+const bridge = require('../src/ntapi-bridge');
 
 function resolveSdk() {
   const npxRoot = path.join(os.homedir(), 'AppData', 'Local', 'npm-cache', '_npx');

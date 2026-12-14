@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const { isGuardedTool, mcpToolLabel } = require('../src/freepi-bridge');
+const { isGuardedTool, mcpToolLabel } = require('../src/ntapi-bridge');
 
 let failed = 0;
 function check(name, ok, detail) {

@@ -30,7 +30,7 @@ check('zero disables the override', providerIdleTimeoutMs({ FREEPI_PROVIDER_IDLE
 check('garbage falls back', providerIdleTimeoutMs({ FREEPI_PROVIDER_IDLE_TIMEOUT_MS: 'soon' }) === DEFAULT_PROVIDER_IDLE_TIMEOUT_MS);
 check('negative falls back', providerIdleTimeoutMs({ FREEPI_PROVIDER_IDLE_TIMEOUT_MS: '-1' }) === DEFAULT_PROVIDER_IDLE_TIMEOUT_MS);
 
-const bridge = fs.readFileSync(path.join(__dirname, '..', 'src', 'freepi-bridge.js'), 'utf8');
+const bridge = fs.readFileSync(path.join(__dirname, '..', 'src', 'ntapi-bridge.js'), 'utf8');
 check('the bridge actually sets httpIdleTimeoutMs', /httpIdleTimeoutMs:\s*providerIdleTimeoutMs\(\)/.test(bridge));
 
 if (failed) {

@@ -46,7 +46,7 @@ const show = (label, messages) => {
     await session.prompt('second question');
     show('before undo', session.messages);
 
-    // Exactly what src/freepi-bridge.js undo() does.
+    // Exactly what src/ntapi-bridge.js undo() does.
     const users = session.getUserMessagesForForking();
     console.log(`\nuser entries: ${users.length} → last entryId=${users[users.length - 1]?.entryId}`);
     const last = users[users.length - 1];

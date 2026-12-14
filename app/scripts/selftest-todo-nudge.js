@@ -42,7 +42,7 @@ r.onToolResult(result(), open);
 r.reset();
 check('a new user prompt resets the count', r.onToolResult(result(), open) === undefined);
 
-const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/freepi-bridge.js'), 'utf8');
+const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/ntapi-bridge.js'), 'utf8');
 check('every session wires the nudger to tool results', /pi\.on\('tool_result', \(event\) => todoNudger\.onToolResult\(event, todoState\.items\)\)/.test(src));
 check('the todo tool asks for updates step by step', /done the moment it is finished/.test(src));
 

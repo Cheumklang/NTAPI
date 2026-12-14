@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = path.join(__dirname, '..', 'src');
-const bridge = fs.readFileSync(path.join(SRC, 'freepi-bridge.js'), 'utf8');
+const bridge = fs.readFileSync(path.join(SRC, 'ntapi-bridge.js'), 'utf8');
 const main = fs.readFileSync(path.join(SRC, 'main.js'), 'utf8');
 const renderer = fs.readFileSync(path.join(SRC, 'renderer', 'app.js'), 'utf8');
 

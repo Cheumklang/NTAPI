@@ -9,7 +9,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { loadAppMcpConfig } = require('../src/freepi-bridge');
+const { loadAppMcpConfig } = require('../src/ntapi-bridge');
 
 let failed = 0;
 function check(name, ok, detail) {

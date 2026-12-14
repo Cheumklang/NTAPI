@@ -7,7 +7,7 @@
 'use strict';
 
 const { BROWSER_TOOLS, browserGuardedTools } = require('../src/browser-bridge');
-const { isGuardedTool, browserToolSpecs, browserLocalToolSpecs } = require('../src/freepi-bridge');
+const { isGuardedTool, browserToolSpecs, browserLocalToolSpecs } = require('../src/ntapi-bridge');
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -88,7 +88,7 @@ check(
 // `tools` option replaces the selection rather than adding to it, so a tool that
 // is registered but not named there is invisible to the model — which is exactly
 // how the agent ended up with a browser it could not see.
-const { allBrowserToolNames } = require('../src/freepi-bridge');
+const { allBrowserToolNames } = require('../src/ntapi-bridge');
 const allowListed = allBrowserToolNames();
 const registered = [...specs, ...local].map((s) => s.name);
 check('every registered browser tool is allow-listed', registered.every((n) => allowListed.includes(n)), registered.filter((n) => !allowListed.includes(n)).join(', '));

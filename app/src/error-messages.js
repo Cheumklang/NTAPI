@@ -68,8 +68,8 @@
       th: 'แพ็กฟรีทำได้ครั้งละหนึ่งคำขอ — รอให้คำขอเดิมเสร็จก่อน',
     },
     'fp.concurrent_session': {
-      en: 'This account is already at its session limit. Close other FreePi windows/tabs or run /close-other-session in the terminal, then retry.',
-      th: 'บัญชีนี้เปิดเซสชันครบจำนวนแล้ว ปิดหน้าต่าง/แท็บ FreePi อื่น หรือรัน /close-other-session ในเทอร์มินัล แล้วลองใหม่',
+      en: 'This account is already at its session limit. Close other NTAPI windows/tabs or run /close-other-session in the terminal, then retry.',
+      th: 'บัญชีนี้เปิดเซสชันครบจำนวนแล้ว ปิดหน้าต่าง/แท็บ NTAPI อื่น หรือรัน /close-other-session ในเทอร์มินัล แล้วลองใหม่',
     },
     'fp.context_ceiling': {
       en: "This conversation is too large for free-pi's context limit — start a new session.",
@@ -398,8 +398,8 @@
       th: 'ลบคีย์ {label} แล้ว — สลับไปใช้ {provider}/{id} ให้เรียบร้อย',
     },
     'notice.keyRemovedNoProvider': {
-      en: '{label} key removed — this tab has no provider left. Add a key or sign in to FreePi.',
-      th: 'ลบคีย์ {label} แล้ว — แท็บนี้ไม่เหลือผู้ให้บริการ เพิ่มคีย์หรือเข้าสู่ระบบ FreePi ก่อน',
+      en: '{label} key removed — this tab has no provider left. Add a key or sign in to NTAPI.',
+      th: 'ลบคีย์ {label} แล้ว — แท็บนี้ไม่เหลือผู้ให้บริการ เพิ่มคีย์หรือเข้าสู่ระบบ NTAPI ก่อน',
     },
     'notice.attachmentFailed': {
       en: 'Could not save attachment: {error}',

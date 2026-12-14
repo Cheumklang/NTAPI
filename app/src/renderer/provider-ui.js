@@ -37,8 +37,8 @@
 
   /** Bundled marks, resolved relative to the renderer page. */
   const PROVIDER_LOGOS = {
-    'free-pi': 'assets/providers/freepi.svg',
-    'free-pi-defense': 'assets/providers/freepi.svg',
+    'free-pi': 'assets/providers/ntapi.png',
+    'free-pi-defense': 'assets/providers/ntapi.png',
     coarena: 'assets/providers/coarena.svg',
     zro: 'assets/providers/zro.svg',
     nvidia: 'assets/providers/nvidia.svg',
@@ -60,11 +60,9 @@
 
   /** Human-facing provider name; unknown providers pass through unchanged. */
   function providerLabel(provider) {
-    // The free lane is FreePi's service (freepi.ai), reached with a GitHub
-    // sign-in, so it is named after the service rather than this app. The
-    // provider id stays `free-pi`: that is what the backend and the saved
-    // settings use.
-    if (FREE_PI_PROVIDERS.has(provider)) return 'FreePi';
+    // The free lane is this app's own provider; the id stays `free-pi` because
+    // that is what the backend and saved settings use.
+    if (FREE_PI_PROVIDERS.has(provider)) return 'NTAPI';
     if (provider === COARENA_PROVIDER) return 'Coarena';
     if (provider === ZRO_PROVIDER) return 'Zro';
     if (provider === NVIDIA_PROVIDER) return 'NVIDIA';

@@ -25,7 +25,7 @@ const {
   checkUploadFiles,
 } = require('../src/browser-bridge');
 const { createClaims } = require('../src/browser-claims');
-const { browserToolSpecs, browserResultContent } = require('../src/freepi-bridge');
+const { browserToolSpecs, browserResultContent } = require('../src/ntapi-bridge');
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -174,7 +174,7 @@ const bridgeSrc = read('src/browser-bridge.js');
 check('opening a tab records it as the agent\'s own', /rememberOwnership\(cmd, callArgs, result\)/.test(bridgeSrc) && /cmd === 'open'/.test(bridgeSrc));
 check('closing a tab forgets it', /cmd === 'close'/.test(bridgeSrc) && /claims\.disown\(id\)/.test(bridgeSrc));
 
-const prompt = read('src/freepi-bridge.js');
+const prompt = read('src/ntapi-bridge.js');
 check('the prompt says a site with no tab is reachable', /call browser_open with the URL/.test(prompt));
 check('the prompt no longer forbids opening its own tabs', !/Do not guess URLs or open your own tabs/.test(prompt));
 check('the prompt names the two kinds of usable tab', /tabs the user handed over, or tabs you opened yourself/.test(prompt));

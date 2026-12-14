@@ -437,7 +437,7 @@ async function main() {
    * panel already holds rather than asking for a server or a token. */
   const planTools = require('../src/provider-plan').FREE_PI_TOOL_NAMES;
   check('the agent may notify the phone', planTools.includes('ntfy_send'), planTools);
-  const bridgeSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'freepi-bridge.js'), 'utf8');
+  const bridgeSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'ntapi-bridge.js'), 'utf8');
   check('the bridge registers the tool', bridgeSource.includes("name: 'ntfy_send'"));
   check('it publishes through the app, not its own room', bridgeSource.includes('ntfy.publish({'));
   check(

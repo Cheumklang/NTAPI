@@ -211,7 +211,7 @@ async function main() {
   check('files: a hostile name still lands inside the folder', escaped.startsWith(path.join(dir, 'generated') + path.sep), escaped);
 
   /* ---- the tool wiring, read from the two sources ---- */
-  const bridge = fs.readFileSync(path.join(__dirname, '..', 'src', 'freepi-bridge.js'), 'utf8');
+  const bridge = fs.readFileSync(path.join(__dirname, '..', 'src', 'ntapi-bridge.js'), 'utf8');
   check('tool: the extension is registered with the session', /providerApiExtension/.test(bridge));
   check('tool: the provider list comes from the table', /listAccess\(/.test(bridge));
   check('tool: the call is made through callProvider', /callProvider\(/.test(bridge));

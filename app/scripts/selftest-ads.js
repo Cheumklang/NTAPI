@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const bridge = require('../src/freepi-bridge');
+const bridge = require('../src/ntapi-bridge');
 
 const credentials = path.join(os.homedir(), '.free-pi', 'agent', 'credentials.json');
 const token = JSON.parse(fs.readFileSync(credentials, 'utf8')).token;

@@ -18,7 +18,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const bridge = read('src/browser-bridge.js');
 const ext = read('browser-extension/background.js');
 const main = read('src/main.js');
-const fpb = read('src/freepi-bridge.js');
+const fpb = read('src/ntapi-bridge.js');
 const svc = read('src/ntfy-service.js');
 const app = read('src/renderer/app.js');
 

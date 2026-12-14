@@ -40,7 +40,7 @@ const ERROR_HINTS = {
   rolling_cap: 'Over the rolling spend cap on the free tier — wait for the retry window.',
   concurrent: 'Only one request at a time on the free tier — wait for the current one to finish.',
   concurrent_session:
-    'This account is already at its session limit. Close other FreePi windows/tabs or run /close-other-session in the terminal, then retry.',
+    'This account is already at its session limit. Close other NTAPI windows/tabs or run /close-other-session in the terminal, then retry.',
   context_ceiling: "This conversation is too large for free-pi's context limit — start a new session.",
   context_too_long: 'This conversation is too long — start a new session (or /compact in the terminal).',
   context_too_long_for_fallback:

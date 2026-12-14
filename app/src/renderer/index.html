@@ -1355,10 +1355,10 @@
                   </button>
                   <button type="button" class="provider-tile" data-provider="freepi" aria-pressed="false">
                     <span class="provider-tile-logo-wrap">
-                      <img class="provider-tile-logo" src="assets/providers/freepi.svg" alt="" aria-hidden="true" />
+                      <img class="provider-tile-logo" src="assets/providers/ntapi.png" alt="" aria-hidden="true" />
                       <span class="provider-tile-tick" aria-hidden="true" hidden>&#10003;</span>
                     </span>
-                    <span class="provider-tile-name" data-i18n="freepiSection">FreePi</span>
+                    <span class="provider-tile-name" data-i18n="freepiSection">NTAPI</span>
                   </button>
                   <button type="button" class="provider-tile" data-provider="google" aria-pressed="false">
                     <span class="provider-tile-logo-wrap">
@@ -1458,9 +1458,9 @@
                        among the others: its own tile, its own card. -->
                   <div class="provider-card" id="freepiRow" data-provider="freepi">
                     <div class="provider-card-head">
-                      <img class="provider-logo" src="assets/providers/freepi.svg" alt="" aria-hidden="true" />
+                      <img class="provider-logo" src="assets/providers/ntapi.png" alt="" aria-hidden="true" />
                       <div class="provider-info">
-                        <span class="provider-name" data-i18n="freepiSection">FreePi</span>
+                        <span class="provider-name" data-i18n="freepiSection">NTAPI</span>
                         <p id="accountStatus" class="settings-hint">&mdash;</p>
                       </div>
                     </div>
@@ -2056,9 +2056,14 @@
       </div>
     </div>
 
+
+    <!-- A picture opened on top of the chat. Clicking anywhere that is not the
+         picture closes it; the × is there for anyone who does not guess that. -->
+    <!-- In-app sign-in: the code, the browser hand-off, and a terminal escape
+         hatch for anyone whose browser never opens. -->
     <div id="loginOverlay" class="overlay" hidden>
       <div class="dialog login-dialog" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
-        <h2 id="loginTitle" data-i18n="loginTitle">Sign in to free-pi</h2>
+        <h2 id="loginTitle" data-i18n="loginTitle">Sign in to NTAPI</h2>
         <p class="dialog-sub" data-i18n="loginSub">
           Use your GitHub account. The browser opens automatically — confirm the code below.
         </p>
@@ -2095,8 +2100,6 @@
       </div>
     </div>
 
-    <!-- A picture opened on top of the chat. Clicking anywhere that is not the
-         picture closes it; the × is there for anyone who does not guess that. -->
     <div id="imageViewer" class="image-viewer" role="dialog" aria-modal="true" data-i18n-aria="ariaImage" aria-label="Image" hidden>
       <button id="imageViewerClose" class="image-viewer-close" type="button" data-i18n-aria="ariaClose" aria-label="Close">×</button>
       <figure class="image-viewer-stage">

@@ -3,7 +3,7 @@
 /**
  * session-reset unit test.
  *
- * resetFreePiSession() calls the same endpoint free-pi-cli's
+ * resetNtapiSession() calls the same endpoint free-pi-cli's
  * /close-other-session uses (POST /session/reset) so a user can free a stale
  * free-pi session from inside the app when the account is full
  * (`concurrent_session`). Tested against a fake fetch and a temp credentials
@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { resetFreePiSession } = require('../src/session-reset');
+const { resetNtapiSession } = require('../src/session-reset');
 
 let failures = 0;
 function check(name, fn) {
@@ -35,7 +35,7 @@ async function run() {
   const credPath = path.join(dir, 'credentials.json');
   const baseUrl = 'https://api.freepi.ai';
 
-  const noCred = await resetFreePiSession({ credentialsPath: path.join(dir, 'missing.json'), baseUrl });
+  const noCred = await resetNtapiSession({ credentialsPath: path.join(dir, 'missing.json'), baseUrl });
   check('no credentials file -> signed_out', () => {
     assert.strictEqual(noCred.ok, false);
     assert.strictEqual(noCred.code, 'signed_out');
@@ -43,7 +43,7 @@ async function run() {
 
   fs.writeFileSync(credPath, JSON.stringify({ token: 'tok-123' }));
 
-  const released = await resetFreePiSession({
+  const released = await resetNtapiSession({
     credentialsPath: credPath,
     baseUrl,
     fetchImpl: async (url, init) => {
@@ -58,7 +58,7 @@ async function run() {
     assert.strictEqual(released.released, true);
   });
 
-  const none = await resetFreePiSession({
+  const none = await resetNtapiSession({
     credentialsPath: credPath,
     baseUrl,
     fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ released: false }) }),
@@ -68,7 +68,7 @@ async function run() {
     assert.strictEqual(none.released, false);
   });
 
-  const server = await resetFreePiSession({
+  const server = await resetNtapiSession({
     credentialsPath: credPath,
     baseUrl,
     fetchImpl: async () => ({ ok: false, status: 500 }),
@@ -78,7 +78,7 @@ async function run() {
     assert.strictEqual(server.code, 'server');
   });
 
-  const net = await resetFreePiSession({
+  const net = await resetNtapiSession({
     credentialsPath: credPath,
     baseUrl,
     fetchImpl: async () => {

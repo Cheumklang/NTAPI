@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const bridge = require('../src/freepi-bridge');
+const bridge = require('../src/ntapi-bridge');
 
 function resolveSdk() {
   const candidates = [process.env.NTAPI_SDK_PATH, process.env.FREEPI_SDK_PATH].filter(Boolean);

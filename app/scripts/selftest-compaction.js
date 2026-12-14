@@ -31,7 +31,7 @@ function check(name, condition, detail) {
 }
 
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
-const bridge = read('src/freepi-bridge.js');
+const bridge = read('src/ntapi-bridge.js');
 const main = read('src/main.js');
 const preload = read('src/preload.js');
 const html = read('src/renderer/index.html');

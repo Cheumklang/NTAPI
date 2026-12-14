@@ -1,7 +1,7 @@
 /*
  * Does the Pause button actually freeze the agent between steps?
  *
- * The pause gate (freepi-bridge createPauseGate) blocks the *next* tool_call while
+ * The pause gate (ntapi-bridge createPauseGate) blocks the *next* tool_call while
  * a step already in flight is left to finish — the "pause the clock" the Stop
  * button cannot do. This drives a real NVIDIA session (the free key), asks the
  * model to run one shell command and then a second, pauses while the first is in
@@ -23,7 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { app, safeStorage } = require('electron');
 
-const { createFreePiSession } = require('../src/freepi-bridge');
+const { createFreePiSession } = require('../src/ntapi-bridge');
 const { createProviderKeyStore } = require('../src/provider-key');
 const { sdkCandidatePaths } = require('../src/sdk-path');
 

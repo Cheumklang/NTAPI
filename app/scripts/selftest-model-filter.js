@@ -96,7 +96,7 @@ check(
 
 // --- the bridge really uses the tagger, in every path ---
 
-const bridge = fs.readFileSync(path.join(__dirname, '..', 'src', 'freepi-bridge.js'), 'utf8');
+const bridge = fs.readFileSync(path.join(__dirname, '..', 'src', 'ntapi-bridge.js'), 'utf8');
 check('the FreePi catalog is tagged', /tagPlans\(catalogModelsFor\(/.test(bridge));
 check('the defense catalog is tagged', /tagPlans\(defenseModelsFor\(/.test(bridge));
 

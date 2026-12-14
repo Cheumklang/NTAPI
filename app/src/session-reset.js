@@ -21,7 +21,7 @@ const fs = require('node:fs');
  * @param {{ credentialsPath: string, baseUrl: string, fetchImpl?: Function }} [options]
  * @returns {Promise<{ok: boolean, released?: boolean, code?: string, error?: string}>}
  */
-async function resetFreePiSession({ credentialsPath, baseUrl, fetchImpl = fetch } = {}) {
+async function resetNtapiSession({ credentialsPath, baseUrl, fetchImpl = fetch } = {}) {
   let jwt = '';
   try {
     jwt = JSON.parse(await fs.promises.readFile(credentialsPath, 'utf8')).token || '';
@@ -47,4 +47,4 @@ async function resetFreePiSession({ credentialsPath, baseUrl, fetchImpl = fetch 
   }
 }
 
-module.exports = { resetFreePiSession };
+module.exports = { resetNtapiSession };

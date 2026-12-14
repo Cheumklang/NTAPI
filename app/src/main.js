@@ -73,12 +73,12 @@ app.setName('FreePi');
 // shortcut/installer entry; electron-builder stamps this same id.
 app.setAppUserModelId('ai.ntapi.desktop');
 
-const bridge = require('./freepi-bridge');
+const bridge = require('./ntapi-bridge');
 const { messagesBeforeCompaction } = require('./compacted-history');
 const { HISTORY_WINDOW, HISTORY_CHUNK, historyWindowStart, historyChunkStart } = require('./history-window');
 const { withoutTodoReminder } = require('./todo-nudge');
 const { createLlamaCpp } = require('./llamacpp');
-const { resetFreePiSession } = require('./session-reset');
+const { resetNtapiSession } = require('./session-reset');
 const {
   createBrowserBridge,
   EXTENSION_ID,
@@ -7542,7 +7542,7 @@ async function deliverPeerMessage(fromTabId, toTabId, text) {
 }
 
 /* Pause/Play: freeze the agent between steps without killing the step in flight.
- * The gate lives in the session (see freepi-bridge createPauseGate); here we only
+ * The gate lives in the session (see ntapi-bridge createPauseGate); here we only
  * flip it per tab and tell the window so its button can show the state. */
 ipcMain.handle('prompt:pause', async (_e, tabId) => {
   const { tabId: id, tab } = tabFor(tabId);
@@ -8412,7 +8412,7 @@ ipcMain.handle('account:status', async () => {
  * account allows 4 running sessions; closed tabs still count server-side).
  */
 ipcMain.handle('account:resetSession', async () =>
-  resetFreePiSession({
+  resetNtapiSession({
     credentialsPath: bridge.getCredentialsPath(),
     baseUrl: bridge.resolveBaseUrl(),
   })
