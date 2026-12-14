@@ -17,7 +17,7 @@ function check(name, condition, detail) {
   console.log(`FAIL ${name}${detail ? `\n     ${detail}` : ''}`);
 }
 
-check('free-pi label', UI.providerLabel('free-pi') === 'NTAPI' && UI.providerLabel('free-pi-defense') === 'NTAPI');
+check('free-pi label', UI.providerLabel('free-pi') === 'FreePi' && UI.providerLabel('free-pi-defense') === 'FreePi');
 check('coarena label', UI.providerLabel('coarena') === 'Coarena');
 check('zro label', UI.providerLabel('zro') === 'Zro');
 check('nvidia label', UI.providerLabel('nvidia') === 'NVIDIA');
@@ -25,7 +25,7 @@ check('tokenharbor label', UI.providerLabel('tokenharbor') === 'Token Harbor');
 check('llm7 label', UI.providerLabel('llm7') === 'LLM7.io');
 check('anthropic label', UI.providerLabel('anthropic') === 'Claude');
 check('google label', UI.providerLabel('google') === 'Gemini');
-check('free-pi logo', UI.providerLogoPath('free-pi') === 'assets/providers/ntapi.png');
+check('free-pi logo', UI.providerLogoPath('free-pi') === 'assets/providers/freepi.svg');
 check('defense logo', UI.providerLogoPath('free-pi-defense') === UI.providerLogoPath('free-pi'));
 check('coarena logo', UI.providerLogoPath('coarena') === 'assets/providers/coarena.svg');
 check('zro logo', UI.providerLogoPath('zro') === 'assets/providers/zro.svg');
@@ -46,9 +46,9 @@ const groups = UI.groupModelsByProvider([
   { provider: 'broken', name: 'no id' },
 ]);
 check('groups by visible provider', groups.length === 3, JSON.stringify(groups));
-const freePiGroup = groups.find((g) => g.label === 'NTAPI');
+const freePiGroup = groups.find((g) => g.label === 'FreePi');
 check('free-pi ids share one group', freePiGroup?.models.length === 3);
-check('providers are sorted A-Z', groups.map((g) => g.label).join() === 'Coarena,NTAPI,Zro');
+check('providers are sorted A-Z', groups.map((g) => g.label).join() === 'Coarena,FreePi,Zro');
 check('models inside a group are sorted A-Z', freePiGroup?.models.map((m) => m.name).join() === 'A,C,E');
 check('group keeps logo', groups.every((g) => g.logo.startsWith('assets/providers/')));
 check('defense-only group', UI.groupModelsByProvider([{ provider: 'free-pi-defense', id: 'x' }])[0]?.logo === UI.providerLogoPath('free-pi'));

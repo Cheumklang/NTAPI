@@ -1223,7 +1223,7 @@ async function createFreePiSession(options) {
   });
   if (!plan.available && !localChatPort()) {
     throw new Error(
-      'No AI provider available — sign in to NTAPI, add a provider key in Settings (Coarena, Zro, NVIDIA, Token Harbor, TokenRouter, LLM7, DeepSeek, Claude, Gemini, z.ai, OpenRouter, Kilo, Cloudflare, Mistral, Grok, Pollinations, OpenAI), or switch the local model on.'
+      'No AI provider available — sign in to FreePi, add a provider key in Settings (Coarena, Zro, NVIDIA, Token Harbor, TokenRouter, LLM7, DeepSeek, Claude, Gemini, z.ai, OpenRouter, Kilo, Cloudflare, Mistral, Grok, Pollinations, OpenAI), or switch the local model on.'
     );
   }
   log(
@@ -1911,7 +1911,7 @@ async function createFreePiSession(options) {
         name: 'web_search',
         label: 'Web Search',
         description:
-          'Search the web for current information. With NTAPI connected it returns a numbered list of results with title, URL, publish date and page text. Without FreePi it uses the OpenRouter key the user saved and returns a sourced answer.',
+          'Search the web for current information. With FreePi connected it returns a numbered list of results with title, URL, publish date and page text. Without FreePi it uses the OpenRouter key the user saved and returns a sourced answer.',
         promptSnippet: 'Search the web for current information',
         parameters: {
           type: 'object',
@@ -1950,7 +1950,7 @@ async function createFreePiSession(options) {
             }
             const why = problems.length
               ? problems.join(' ')
-              : 'No search key is saved. Save an OpenRouter, Google (Gemini) or OpenAI key in Settings, or connect NTAPI.';
+              : 'No search key is saved. Save an OpenRouter, Google (Gemini) or OpenAI key in Settings, or connect FreePi.';
             return {
               content: [{ type: 'text', text: `Web search could not run. ${why}` }],
               details: { ok: false },
@@ -1981,7 +1981,7 @@ async function createFreePiSession(options) {
         name: 'docs_lookup',
         label: 'Docs Lookup',
         description:
-          'Look up documentation for a third-party library by package name. With NTAPI connected it returns the matching library title, id and documentation text. Without FreePi it returns the package readme from npm or PyPI.',
+          'Look up documentation for a third-party library by package name. With FreePi connected it returns the matching library title, id and documentation text. Without FreePi it returns the package readme from npm or PyPI.',
         promptSnippet: 'Look up library documentation',
         parameters: {
           type: 'object',
@@ -2115,7 +2115,7 @@ async function createFreePiSession(options) {
         name: 'free_pi_usage',
         label: 'My Usage',
         description:
-          'Report how much of the free daily allowance is used, purchased credit, and account tier. Read-only, no arguments. When NTAPI is not connected it lists the providers connected here instead.',
+          'Report how much of the free daily allowance is used, purchased credit, and account tier. Read-only, no arguments. When FreePi is not connected it lists the providers connected here instead.',
         promptSnippet: 'Check remaining free-pi allowance',
         parameters: { type: 'object', properties: {} },
         async execute() {
@@ -2125,7 +2125,7 @@ async function createFreePiSession(options) {
               content: [
                 {
                   type: 'text',
-                  text: `NTAPI is not connected, so there is no NTAPI allowance to read. Providers connected here: ${connected.join(', ') || 'none'}.`,
+                  text: `FreePi is not connected, so there is no FreePi allowance to read. Providers connected here: ${connected.join(', ') || 'none'}.`,
                 },
               ],
               details: { ok: false },
