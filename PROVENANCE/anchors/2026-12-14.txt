@@ -52,3 +52,9 @@ head_seq 655
 head_hash b21d9ba630392b079d80ab9b0380506898bd6df68c712a059702349cfa5df989
 git_head 3d7731ba9cea88133647116d723c989d7805f722
 verify must print this head_hash
+date 2026-12-14T23:16:25.918Z
+entries 660
+head_seq 660
+head_hash 45d7d9448a86a95bb146f150014af897301fd25d46b3ed85f5145ba25656df95
+git_head 07578340d5a5f90648f8fa52d2de82b2afef880f
+verify must print this head_hash
