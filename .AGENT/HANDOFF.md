@@ -1,6 +1,8 @@
 > ## 2026-12-15 (Ubuntu) — ปล่อย v0.9.26: รายการโมเดลจากข้อมูลจริง (คำสั่ง "commit push build ปล่อยอัปเดต")
 > รวมงานค้างทั้งก้อน: `catalog-facts.js` (ข้อมูลสดชนะตารางพิมพ์มือ · ราคาไม่รู้ = unknown) · เพดานจำนวนที่ฝังในโค้ดถูกถอด (provisional/NVIDIA/TokenRouter) · ปุ่มดึงรายการบอกเหตุผลที่พลาด + จำนวนที่ซ่อน และเก็บลง `catalogs.json` · z.ai รุ่นฟรี · Pollinations ย้ายไป `gen.pollinations.ai` · ถามโมเดลเจ้าอื่นเรียงตามชื่อ · โลโก้ z.ai
-> `npm test` 149/149 · `check:sara` ผ่าน · bump 0.9.25 → 0.9.26 · commit + แท็ก `v0.9.26`
+> `npm test` 149/149 · `check:sara` ผ่าน · bump 0.9.25 → 0.9.26 · commit `902440e` + แท็ก `v0.9.26`
+> CI ผ่าน · Release v0.9.26 ขึ้น `NTAPI-releases` · `NTAPI-Setup-0.9.26.exe` 230,198,894 bytes · sha256 `fc33eb0b…` · `latest.yml` 342 bytes ชี้ 0.9.26 · prune เหลือรุ่นเดียว (แท็กเก่าหาย เหลือ v0.9.20 ค้างจากเดิม)
+> PROVENANCE record-release 639 + anchor + verify `OK 639`
 > release body ตั้งใจให้มีแต่สิ่งที่ผู้ใช้เห็น (ไม่มีชื่อไฟล์/สคริปต์/CI/ADS)
 > **ยังไม่ตรวจ:** คีย์จริงของ openai/anthropic/google/deepseek/grok/mistral/zai/zro/tokenharbor/tokenrouter/cloudflare · Grok เครดิตหมด · Coarena 503 · Windows
 
