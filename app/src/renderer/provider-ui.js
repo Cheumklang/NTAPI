@@ -1,5 +1,5 @@
 /**
- * Provider presentation helpers for FreePi Desktop.
+ * Provider presentation helpers for NTAPI.
  *
  * Dependency-free and CSP-safe: loaded as a plain classic script before app.js,
  * it exposes pure functions only and never touches the DOM. It is also loadable

@@ -62,12 +62,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await evaluate(
     ws,
     `(async () => {
-       const list = await window.freepi.listTabs();
+       const list = await window.ntapi.listTabs();
        if (list && list.length) {
-         window.applyTabState(await window.freepi.getTabState(list[0].tabId));
+         window.applyTabState(await window.ntapi.getTabState(list[0].tabId));
          return true;
        }
-       const opened = await window.freepi.openTab({ cwd: ${JSON.stringify(process.cwd())} });
+       const opened = await window.ntapi.openTab({ cwd: ${JSON.stringify(process.cwd())} });
        window.applyTabState(opened.state);
        return true;
      })()`,
@@ -124,7 +124,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     `(async () => {
        const input = document.getElementById('input');
        const typed = input.value;
-       const skills = await window.freepi.listSkills();
+       const skills = await window.ntapi.listSkills();
        // Clear the composer so the throwaway profile does not leave a draft.
        input.value = '';
        input.dispatchEvent(new Event('input', { bubbles: true }));

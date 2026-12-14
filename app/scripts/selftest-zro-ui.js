@@ -98,16 +98,16 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
   const tab = await evaluate(
     ws,
     `(async () => {
-       const list = await window.freepi.listTabs();
+       const list = await window.ntapi.listTabs();
        if (list && list.length) return list[0];
-       const opened = await window.freepi.openTab({ cwd: ${JSON.stringify(process.cwd())} });
+       const opened = await window.ntapi.openTab({ cwd: ${JSON.stringify(process.cwd())} });
        window.applyTabState(opened.state);
        return { tabId: opened.tabId };
      })()`,
     true
   );
 
-  const saved = await evaluate(ws, `window.freepi.zroSetKey(${JSON.stringify(KEY)})`, true);
+  const saved = await evaluate(ws, `window.ntapi.zroSetKey(${JSON.stringify(KEY)})`, true);
 
   const options = await waitFor(
     ws,
@@ -118,7 +118,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
 
   await evaluate(
     ws,
-    `window.freepi.setModel(${JSON.stringify(tab.tabId)}, 'zro', 'deepseek-v4.1-flash')`,
+    `window.ntapi.setModel(${JSON.stringify(tab.tabId)}, 'zro', 'deepseek-v4.1-flash')`,
     true
   );
   await sleep(1200);
@@ -138,7 +138,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
      })()`
   );
 
-  const cleared = await evaluate(ws, `window.freepi.zroClearKey()`, true);
+  const cleared = await evaluate(ws, `window.ntapi.zroClearKey()`, true);
   await sleep(1500);
 
   const after = await evaluate(

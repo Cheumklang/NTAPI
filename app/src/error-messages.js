@@ -68,8 +68,8 @@
       th: 'แพ็กฟรีทำได้ครั้งละหนึ่งคำขอ — รอให้คำขอเดิมเสร็จก่อน',
     },
     'fp.concurrent_session': {
-      en: 'This account is already at its session limit. Close other FreePi windows/tabs or run /close-other-session in the terminal, then retry.',
-      th: 'บัญชีนี้เปิดเซสชันครบจำนวนแล้ว ปิดหน้าต่าง/แท็บ FreePi อื่น หรือรัน /close-other-session ในเทอร์มินัล แล้วลองใหม่',
+      en: 'This account is already at its session limit. Close other chats that use FreePi, or run /close-other-session in the terminal, then retry.',
+      th: 'บัญชีนี้เปิดเซสชันครบจำนวนแล้ว ปิดแชทอื่นที่ใช้ FreePi หรือรัน /close-other-session ในเทอร์มินัล แล้วลองใหม่',
     },
     'fp.context_ceiling': {
       en: "This conversation is too large for free-pi's context limit — start a new session.",

@@ -62,7 +62,7 @@ const image =
   fs.mkdirSync(sessionDir, { recursive: true });
 
   let lastAd = null;
-  const handle = await bridge.createFreePiSession({
+  const handle = await bridge.createNtapiSession({
     cwd,
     sessionManager: sdk.SessionManager.create(cwd, sessionDir),
     sdk,

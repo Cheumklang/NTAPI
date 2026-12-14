@@ -186,11 +186,11 @@ check(
   html.indexOf('theme-boot.js') < html.indexOf('styles.css')
 );
 check('boot reads it synchronously', /getThemeSync\(\)/.test(boot));
-// The preload exposes the bridge as `freepi`, not `api`: reading the wrong name
+// The preload exposes the bridge as `ntapi`, not `api`: reading the wrong name
 // made a saved theme silently ignored, which is exactly how the dark flash came
 // back and how the light theme looked broken. scripts/check-shell-usable.js
 // catches it in a real window; this pins the name in the source as well.
-check('boot uses the name the preload actually exposes', /window\.freepi \|\| window\.api/.test(boot));
+check('boot uses the name the preload actually exposes', /window\.ntapi \|\| window\.api/.test(boot));
 check('boot never throws on a broken prefs file', /catch\s*\{/.test(boot));
 check('a value from a future version leaves dark in place', /else if \(theme === 'dark'\)/.test(boot));
 

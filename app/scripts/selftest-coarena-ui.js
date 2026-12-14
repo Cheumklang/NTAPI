@@ -101,16 +101,16 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
   const tab = await evaluate(
     ws,
     `(async () => {
-       const list = await window.freepi.listTabs();
+       const list = await window.ntapi.listTabs();
        if (list && list.length) return list[0];
-       const opened = await window.freepi.openTab({ cwd: ${JSON.stringify(process.cwd())} });
+       const opened = await window.ntapi.openTab({ cwd: ${JSON.stringify(process.cwd())} });
        return { tabId: opened.tabId };
      })()`,
     true
   );
   const tabId = tab.tabId;
 
-  const saved = await evaluate(ws, `window.freepi.coarenaSetKey(${JSON.stringify(KEY)})`, true);
+  const saved = await evaluate(ws, `window.ntapi.coarenaSetKey(${JSON.stringify(KEY)})`, true);
 
   const options = await waitFor(
     ws,
@@ -125,7 +125,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
     throw new Error('no Coarena models appeared in the dropdown');
   }
 
-  await evaluate(ws, `window.freepi.setModel(${JSON.stringify(tabId)}, 'coarena', ${JSON.stringify(first.value.split('||')[1])})`, true);
+  await evaluate(ws, `window.ntapi.setModel(${JSON.stringify(tabId)}, 'coarena', ${JSON.stringify(first.value.split('||')[1])})`, true);
   await sleep(1200);
 
   const switched = await evaluate(
@@ -143,7 +143,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 20000) {
      })()`
   );
 
-  const cleared = await evaluate(ws, `window.freepi.coarenaClearKey()`, true);
+  const cleared = await evaluate(ws, `window.ntapi.coarenaClearKey()`, true);
   await sleep(1500);
 
   const after = await evaluate(

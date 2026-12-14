@@ -42,7 +42,9 @@ case "$mode" in
       /bin/sh -c '
         chown -R nt:nt /home/nt/.local/share/ntapi 2>/dev/null
         HOME=/home/nt; export HOME
-        "$1" --no-sandbox --password-store=basic --user-data-dir=/root/.config/FreePi ${3:+--ozone-platform=wayland} "$2"
+        # profile folder renamed FreePi -> NTAPI: copy the old one once
+        [ -d /root/.config/FreePi ] && [ ! -e /root/.config/NTAPI ] && cp -a /root/.config/FreePi /root/.config/NTAPI
+        "$1" --no-sandbox --password-store=basic --user-data-dir=/root/.config/NTAPI ${3:+--ozone-platform=wayland} "$2"
         rc=$?
         chown -R nt:nt /home/nt/.local/share/ntapi 2>/dev/null || echo "NTAPI: chown data root failed" >&2
         exit $rc

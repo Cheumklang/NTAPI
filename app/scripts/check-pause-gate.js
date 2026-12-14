@@ -23,7 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { app, safeStorage } = require('electron');
 
-const { createFreePiSession } = require('../src/ntapi-bridge');
+const { createNtapiSession } = require('../src/ntapi-bridge');
 const { createProviderKeyStore } = require('../src/provider-key');
 const { sdkCandidatePaths } = require('../src/sdk-path');
 
@@ -66,7 +66,7 @@ async function main() {
   const sdk = resolveSdk();
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ntapi-pause-'));
   const manager = sdk.SessionManager.create(cwd, cwd);
-  const handle = await createFreePiSession({
+  const handle = await createNtapiSession({
     cwd,
     sessionManager: manager,
     sdk,

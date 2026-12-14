@@ -12,10 +12,9 @@
 (function () {
   'use strict';
   try {
-    // The preload exposes the bridge as `freepi` (its historical name); `api` is
-    // accepted too so a rename in the preload cannot silently turn this off and
-    // bring back the dark flash.
-    const bridge = window.freepi || window.api;
+    // `api` is accepted too so a rename in the preload cannot silently turn this
+    // off and bring back the dark flash.
+    const bridge = window.ntapi || window.api;
     const theme = bridge && typeof bridge.getThemeSync === 'function' ? bridge.getThemeSync() : null;
     if (theme === 'light') document.documentElement.dataset.theme = 'light';
     else if (theme === 'dark') document.documentElement.dataset.theme = 'dark';

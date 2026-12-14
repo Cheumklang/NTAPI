@@ -1,5 +1,5 @@
 /**
- * Mini Markdown renderer for FreePi Desktop.
+ * Mini Markdown renderer for NTAPI.
  *
  * Deliberately dependency-free and CSP-safe: the file is loaded as a plain
  * classic script, never injects inline handlers, and escapes every character it
@@ -397,7 +397,7 @@
   /** Copy text to the clipboard, with a fallback for older Electron windows. */
   function copyText(text) {
     try {
-      if (root.freepi?.copyText) return root.freepi.copyText(text);
+      if (root.ntapi?.copyText) return root.ntapi.copyText(text);
     } catch {}
     try {
       return navigator.clipboard.writeText(text);

@@ -968,9 +968,9 @@ function migrateLegacyPrefs() {
     if (!fs.existsSync(legacy)) return;
     fs.mkdirSync(path.dirname(prefsPath()), { recursive: true });
     fs.copyFileSync(legacy, prefsPath());
-    console.log('[freepi] migrated prefs from', legacy);
+    console.log('[ntapi] migrated prefs from', legacy);
   } catch (err) {
-    console.log('[freepi] prefs migration skipped:', err.message);
+    console.log('[ntapi] prefs migration skipped:', err.message);
   }
 }
 
@@ -3852,7 +3852,7 @@ async function attachTab(tabId, manager, cwd) {
   // Bounded by the fetch's own 4 s timeout.
   await clientVersionReady;
   const bridgeStarted = Date.now();
-  const handle = await bridge.createFreePiSession({
+  const handle = await bridge.createNtapiSession({
     cwd,
     sessionManager: manager,
     sdk,

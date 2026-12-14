@@ -602,7 +602,7 @@ function createAdsClient(options) {
   }
 
   const extension = {
-    name: 'freepi-desktop-ads',
+    name: 'ntapi-freepi-ads',
     factory(pi) {
       // Every free-pi completion carries the turn id the ad was fetched for.
       // A Coarena request has no ad behind it, so the header would be noise
@@ -823,7 +823,7 @@ function realityPolicyRule() {
  * exercise it without opening one.
  */
 const realityPolicyExtension = {
-  name: 'freepi-reality-policy',
+  name: 'ntapi-reality-policy',
   factory(pi) {
     pi.on('before_agent_start', (event) => {
       if (!event || typeof event.systemPrompt !== 'string') return;
@@ -871,7 +871,7 @@ function createPauseGate() {
   };
 }
 
-async function createFreePiSession(options) {
+async function createNtapiSession(options) {
   const {
     cwd = process.cwd(),
     sessionManager,
@@ -1281,7 +1281,7 @@ async function createFreePiSession(options) {
   }
 
   const providerExtension = {
-    name: 'freepi-desktop-provider',
+    name: 'ntapi-provider',
     factory(pi) {
       piApi = pi;
       if (plan.freePi) {
@@ -1613,7 +1613,7 @@ async function createFreePiSession(options) {
    * commands are in the guarded list, so pi's tool_call hook asks first.
    */
   const browserExtension = {
-    name: 'freepi-desktop-browser',
+    name: 'ntapi-browser',
     factory(pi) {
       if (!browserBridge) return;
 
@@ -1754,7 +1754,7 @@ async function createFreePiSession(options) {
   }
 
   const systemExtension = {
-    name: 'freepi-desktop-system',
+    name: 'ntapi-system',
     factory(pi) {
       if (!systemBridge) return;
 
@@ -1831,7 +1831,7 @@ async function createFreePiSession(options) {
   };
 
   const downloadsPolicyExtension = {
-    name: 'freepi-downloads-policy',
+    name: 'ntapi-downloads-policy',
     factory(pi) {
       if (!downloadsDir) return;
       pi.on('before_agent_start', (event) => {
@@ -1850,7 +1850,7 @@ async function createFreePiSession(options) {
   };
 
   const binaryGuardExtension = {
-    name: 'freepi-binary-guard',
+    name: 'ntapi-binary-guard',
     factory(pi) {
       // Raw binaries (a stray `cat` of an .exe, `strings`, hexdumps) cost tokens on
       // every later request in the session and teach the model nothing.
@@ -1862,7 +1862,7 @@ async function createFreePiSession(options) {
   };
 
   const userProfileExtension = {
-    name: 'freepi-user-profile',
+    name: 'ntapi-user-profile',
     factory(pi) {
       // Read each turn, so a change in Settings applies to the next message.
       pi.on('before_agent_start', (event) => {
@@ -1874,7 +1874,7 @@ async function createFreePiSession(options) {
   };
 
   const chatGuardExtension = {
-    name: 'freepi-chat-guard',
+    name: 'ntapi-chat-guard',
     factory(pi) {
       pi.on('tool_call', async (event, ctx) => {
         if (!chatGuard) return undefined;
@@ -1891,7 +1891,7 @@ async function createFreePiSession(options) {
   };
 
   const modelHealthExtension = {
-    name: 'freepi-model-health',
+    name: 'ntapi-model-health',
     factory(pi) {
       // A model that refuses every turn leaves the picker (see model-usable.js).
       pi.on('message_end', (event) => {
@@ -1905,7 +1905,7 @@ async function createFreePiSession(options) {
   };
 
   const extraToolsExtension = {
-    name: 'freepi-desktop-tools',
+    name: 'ntapi-tools',
     factory(pi) {
       pi.registerTool({
         name: 'web_search',
@@ -2169,7 +2169,7 @@ async function createFreePiSession(options) {
    * also means the tool is only registered when a publish path was handed in.
    */
   const ntfyExtension = {
-    name: 'freepi-desktop-ntfy',
+    name: 'ntapi-ntfy',
     factory(pi) {
       if (!ntfy || typeof ntfy.publish !== 'function') return;
       pi.registerTool({
@@ -2221,7 +2221,7 @@ async function createFreePiSession(options) {
   /** Per-user-turn image look budget, so a QC loop cannot run away. */
   let reviewState = null;
   const visionExtension = {
-    name: 'freepi-desktop-vision',
+    name: 'ntapi-vision',
     factory(pi) {
       // Render work is finished by the user watching the video, not by the model
       // opening every frame. State the rule once per system prompt.
@@ -2437,7 +2437,7 @@ async function createFreePiSession(options) {
   const todoNudger = createTodoNudger();
 
   const todoExtension = {
-    name: 'freepi-desktop-todo',
+    name: 'ntapi-todo',
     factory(pi) {
       pi.on('before_agent_start', () => {
         todoNudger.reset();
@@ -2503,7 +2503,7 @@ async function createFreePiSession(options) {
   // app; the other agent gets them as a prompt and the person sees a notice line.
   const agentPeersExtension = agentPeers
     ? {
-        name: 'freepi-desktop-agent-peers',
+        name: 'ntapi-agent-peers',
         factory(pi) {
           pi.registerTool({
             name: 'agent_list',
@@ -2556,7 +2556,7 @@ async function createFreePiSession(options) {
   // They run on this computer and need no FreePi backend, so every provider
   // gets them. Registered in every session, like `todo`.
   const localReadExtension = {
-    name: 'freepi-desktop-local-read',
+    name: 'ntapi-local-read',
     factory(pi) {
       pi.registerTool({
         name: 'web_fetch',
@@ -2636,7 +2636,7 @@ async function createFreePiSession(options) {
 
   const askUserExtension = askUser
     ? {
-        name: 'freepi-desktop-ask-user',
+        name: 'ntapi-ask-user',
         factory(pi) {
           pi.registerTool({
             name: 'ask_user',
@@ -2754,7 +2754,7 @@ const askModelProviders = askableProviders(providerApiAccess);
 const askBudget = createAskBudget();
 const askModelExtension = askModelProviders.length
   ? {
-      name: 'freepi-desktop-ask-model',
+      name: 'ntapi-ask-model',
       factory(pi) {
         pi.on('before_agent_start', () => askBudget.reset());
         pi.registerTool({
@@ -2810,7 +2810,7 @@ const askModelExtension = askModelProviders.length
   : null;
 const providerApiExtension = providerApiAccess.length
   ? {
-      name: 'freepi-desktop-provider-apis',
+      name: 'ntapi-provider-apis',
       factory(pi) {
         pi.registerTool({
           name: 'provider_call',
@@ -4841,7 +4841,7 @@ function loadAppMcpConfig(dir) {
 }
 
 module.exports = {
-  createFreePiSession,
+  createNtapiSession,
   // Tests only: the catalog cache, so a restart's saved answers and the hashed
   // ids they are filed under can be checked without a network or an app.
   catalogCacheForTests: { catalogCache, cachedCatalog, loadCatalogCache, saveCatalogCache },

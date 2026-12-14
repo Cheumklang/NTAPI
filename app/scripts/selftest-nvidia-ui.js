@@ -98,16 +98,16 @@ async function waitFor(ws, expression, ok, timeoutMs = 25000) {
   const tab = await evaluate(
     ws,
     `(async () => {
-       const list = await window.freepi.listTabs();
+       const list = await window.ntapi.listTabs();
        if (list && list.length) return list[0];
-       const opened = await window.freepi.openTab({ cwd: ${JSON.stringify(process.cwd())} });
+       const opened = await window.ntapi.openTab({ cwd: ${JSON.stringify(process.cwd())} });
        window.applyTabState(opened.state);
        return { tabId: opened.tabId };
      })()`,
     true
   );
 
-  const saved = await evaluate(ws, `window.freepi.nvidiaSetKey(${JSON.stringify(KEY)})`, true);
+  const saved = await evaluate(ws, `window.ntapi.nvidiaSetKey(${JSON.stringify(KEY)})`, true);
 
   const options = await waitFor(
     ws,
@@ -117,7 +117,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 25000) {
   const option = (options || []).find((o) => String(o.value).startsWith('nvidia||'));
   const modelId = option ? String(option.value).split('||')[1] : '';
 
-  await evaluate(ws, `window.freepi.setModel(${JSON.stringify(tab.tabId)}, 'nvidia', ${JSON.stringify(modelId)})`, true);
+  await evaluate(ws, `window.ntapi.setModel(${JSON.stringify(tab.tabId)}, 'nvidia', ${JSON.stringify(modelId)})`, true);
   await sleep(1200);
 
   const switched = await evaluate(
@@ -136,7 +136,7 @@ async function waitFor(ws, expression, ok, timeoutMs = 25000) {
      })()`
   );
 
-  const cleared = await evaluate(ws, `window.freepi.nvidiaClearKey()`, true);
+  const cleared = await evaluate(ws, `window.ntapi.nvidiaClearKey()`, true);
   await sleep(1800);
 
   const after = await evaluate(

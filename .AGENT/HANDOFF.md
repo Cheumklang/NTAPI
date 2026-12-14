@@ -1,4 +1,14 @@
+> **📌 2026-12-14 (Ubuntu) — ปล่อย v0.9.24 แล้ว (คำสั่ง "commit push build")**
+> คอมมิตงานค้างเปลี่ยนชื่อภายใน FreePi → NTAPI (`window.ntapi`, extension `ntapi-*`, log `[ntapi]`, `StartupWMClass` = NTAPI, โปรไฟล์ root ใน `ntapi-launch.sh`) · `npm test` 147/147 · check:sara ผ่าน · bump 0.9.23 → 0.9.24 · แท็ก `v0.9.24` push พร้อม HEAD · ยังไม่ได้ลอง Windows จริงหลังติดตั้ง
+
 > **📌 2026-12-14 (Ubuntu) — ปล่อย v0.9.21 แล้ว (รวบงานค้างทั้งวัน)**
+
+> ## 2026-12-14 — เปลี่ยนชื่อส่วนของโปรแกรมจาก FreePi เป็น NTAPI (ยังไม่ commit)
+> **ผู้ใช้สั่ง:** ส่วนที่ต้องใช้ของ FreePi ให้เก็บไว้ ส่วนที่ควรเป็นชื่อโปรแกรมต้องเป็น NTAPI
+> **เปลี่ยน:** `window.freepi`→`window.ntapi` · `createFreePiSession`→`createNtapiSession` · ชื่อ extension `freepi-*`→`ntapi-*` (โฆษณา = `ntapi-freepi-ads`) · log `[freepi]`→`[ntapi]` · คอมเมนต์ "FreePi Desktop" · ข้อความ error session limit · `StartupWMClass` (package.json, ntapi.desktop + `~/.local/share/applications/ntapi.desktop`) · โปรไฟล์ root ใน `ntapi-launch.sh` (คัดลอกของเก่าครั้งเดียว)
+> **คงไว้:** provider id `free-pi*`, ชื่อ/โลโก้การ์ด, โฆษณา, โควตา, `api.freepi.ai`, `~/.free-pi`, ตัวแปรของบริการ · ของเก่าเพื่อความเข้ากันได้: `FREEPI_DATA_DIR`, `FREEPI_SDK_PATH`, `.freepi-attachments`, การย้ายโฟลเดอร์ `FreePi`/`Freepiai`
+> **ตรวจแล้ว:** `npm test` 147/147 · check:sara · เปิดแอปจากซอร์ส: `window.ntapi` ใช้ได้, WM_CLASS = `NTAPI` · ยังไม่ลอง: โหมด pkexec (root) และ Windows
+> **ขั้นถัดไป:** ผู้ใช้ปิดแล้วเปิดแอปใหม่ · รอคำสั่ง commit/ปล่อย
 
 > **📌 2026-12-14 — ครอปรูปโปรไฟล์ได้ (ปล่อยใน 0.9.23)**
 > `renderer/app.js` `cropPicture` + `<dialog id="cropDialog">` ใน `index.html`/`styles.css` ลาก/ซูมเลือกส่วนของรูป · ลองรูปแนวตั้งในแอปทดสอบผ่าน · `npm test` 146/146

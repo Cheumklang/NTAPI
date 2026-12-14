@@ -5258,3 +5258,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - `app.setName('NTAPI')` (เดิมคงชื่อ FreePi ไว้กันคีย์ถอดไม่ได้) + `src/user-data-migration.js` คัดลอกโปรไฟล์ `%APPDATA%\FreePi` → `%APPDATA%\NTAPI` ครั้งเดียวตอนเปิด (รวม `Local State` = กุญแจ safeStorage) จึงคีย์เดิมยังใช้ได้; โฟลเดอร์เก่าไม่ลบ, ไม่ทับโปรไฟล์ที่ใช้แล้ว, ล้มเหลวแบบไม่ทำให้แอปเปิดไม่ได้
 - เทสต์ใหม่ `selftest-user-data-migration.js` (9 ข้อ) อยู่ใน `npm test` → 147/147 · ทดสอบเปิดจริงด้วย HOME ชั่วคราว: ล็อก `[userData] copied ...` + `ui ready`, ไฟล์ `NTAPI/Local State` ถูกคัดลอก
 - ยังไม่ทดสอบบน Windows VM — ต้องลองก่อนถือว่าจบ (คีย์ที่ `encrypted:true` คือกรณีจริง)
+
+## 2026-12-14 — ชื่อส่วนของโปรแกรมเป็น NTAPI
+- เปลี่ยน bridge/ชื่อ session/extension/log/WMClass จาก FreePi เป็น NTAPI · ส่วนของบริการ FreePi คงเดิม · `npm test` 147/147 · ยังไม่ commit
+
+## 2026-12-14 (Ubuntu) — ปล่อย v0.9.24
+- คำสั่งผู้ใช้: "commit push build ปล่อยอัปเดต" → งานค้างเปลี่ยนชื่อภายใน FreePi → NTAPI
+- npm test 147/147 · check:sara ผ่าน · bump 0.9.23 → 0.9.24 · แท็ก v0.9.24

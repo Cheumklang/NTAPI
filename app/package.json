@@ -1,7 +1,7 @@
 {
   "name": "ntapi-desktop",
   "productName": "NTAPI",
-  "version": "0.9.23",
+  "version": "0.9.24",
   "description": "รวม AI ที่มีโควตาฟรีไว้ในที่เดียว ลองก่อนจ่ายรายเดือน",
   "main": "src/main.js",
   "scripts": {
@@ -119,7 +119,7 @@
           "GenericName": "Free AI Hub",
           "Comment": "รวม AI ที่มีโควตาฟรีไว้ในที่เดียว",
           "Categories": "Network;Chat;",
-          "StartupWMClass": "FreePi"
+          "StartupWMClass": "NTAPI"
         }
       }
     },

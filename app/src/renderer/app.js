@@ -1,6 +1,6 @@
 'use strict';
 
-const api = window.freepi;
+const api = window.ntapi;
 const MD = window.FPMarkdown;
 const FPProvider = window.FPProvider;
 

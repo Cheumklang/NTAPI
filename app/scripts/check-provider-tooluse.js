@@ -37,7 +37,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { app, safeStorage } = require('electron');
 
-const { createFreePiSession } = require('../src/ntapi-bridge');
+const { createNtapiSession } = require('../src/ntapi-bridge');
 const { createProviderKeyStore } = require('../src/provider-key');
 const { sdkCandidatePaths } = require('../src/sdk-path');
 
@@ -76,7 +76,7 @@ function parseArgs(argv) {
   return { wanted, options };
 }
 
-/** Provider key file → the option name createFreePiSession wants. */
+/** Provider key file → the option name createNtapiSession wants. */
 const KEY_FILES = [
   ['coarena', 'coarena.json', 'coarenaKey'],
   ['zro', 'zro.json', 'zroKey'],
@@ -130,7 +130,7 @@ function readKeys(dir) {
 /** One real session, exactly as the app builds it, with nothing but this probe in it. */
 async function openSession({ sdk, cwd, dir, keys }) {
   const manager = sdk.SessionManager.create(cwd, dir);
-  const handle = await createFreePiSession({
+  const handle = await createNtapiSession({
     cwd,
     sessionManager: manager,
     sdk,

@@ -100,7 +100,7 @@ if (!key) {
   fs.writeFileSync(imagePath, solidPng(64, [220, 20, 20]));
 
   const makeSession = (extra = {}) =>
-    bridge.createFreePiSession({
+    bridge.createNtapiSession({
       cwd,
       sdk,
       sessionManager: sdk.SessionManager.create(cwd, path.join(root, `sessions-${Date.now()}`)),

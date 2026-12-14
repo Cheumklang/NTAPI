@@ -70,7 +70,7 @@ async function evaluate(ws, expression, awaitPromise = false) {
 
   const preload = await evaluate(
     ws,
-    `({ onAd: typeof window.freepi?.onAd, openAd: typeof window.freepi?.openAd, sendPrompt: typeof window.freepi?.sendPrompt })`
+    `({ onAd: typeof window.ntapi?.onAd, openAd: typeof window.ntapi?.openAd, sendPrompt: typeof window.ntapi?.sendPrompt })`
   );
 
   // Wait for the restored session(s) to fetch their ad.
@@ -112,7 +112,7 @@ async function evaluate(ws, expression, awaitPromise = false) {
   );
 
   // The ad click-through must refuse anything that is not https.
-  const guard = await evaluate(ws, `window.freepi.openAd('javascript:alert(1)')`, true);
+  const guard = await evaluate(ws, `window.ntapi.openAd('javascript:alert(1)')`, true);
 
   console.log(JSON.stringify({ preload, ad, state, render, guard, consoleErrors }, null, 2));
   ws.close();

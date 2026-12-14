@@ -68,7 +68,7 @@ check(
   'the extension is registered in the session factory',
   /downloadsPolicyExtension,[\s\S]{0,400}?realityPolicyExtension,/.test(source)
 );
-check('exported for tests', typeof bridge.realityPolicyRule === 'function' && bridge.realityPolicyExtension.name === 'freepi-reality-policy');
+check('exported for tests', typeof bridge.realityPolicyRule === 'function' && bridge.realityPolicyExtension.name === 'ntapi-reality-policy');
 
 if (failed) {
   console.error(`\n${failed} reality-policy check(s) failed`);

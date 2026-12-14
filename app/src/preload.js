@@ -8,7 +8,7 @@ const on = (channel) => (cb) => {
   return () => ipcRenderer.removeListener(channel, listener);
 };
 
-contextBridge.exposeInMainWorld('freepi', {
+contextBridge.exposeInMainWorld('ntapi', {
   pickFolder: () => ipcRenderer.invoke('fs:pickFolder'),
   pickImages: () => ipcRenderer.invoke('fs:pickImages'),
   pickChatBackground: () => ipcRenderer.invoke('fs:pickChatBackground'),

@@ -63,7 +63,7 @@ async function evaluate(ws, expression, awaitPromise = false) {
     ws,
     `(async () => {
        const cwd = ${JSON.stringify(REPO)};
-       const opened = await window.freepi.openTab({ cwd });
+       const opened = await window.ntapi.openTab({ cwd });
        window.applyTabState(opened.state);
 
        const box = document.createElement('div');
@@ -71,11 +71,11 @@ async function evaluate(ws, expression, awaitPromise = false) {
        await appendImagePreviews(box, 'rendered shots/ui-render.png for review', cwd);
 
        const img = box.querySelector('img');
-       const good = await window.freepi.readImage(cwd, 'shots/ui-render.png');
-       const absolute = await window.freepi.readImage(cwd, cwd + '\\\\shots\\\\ui-render.png');
-       const outside = await window.freepi.readImage(cwd, '..\\\\secret.png');
-       const missing = await window.freepi.readImage(cwd, 'shots/nope.png');
-       const svg = await window.freepi.readImage(cwd, 'shots/logo.svg');
+       const good = await window.ntapi.readImage(cwd, 'shots/ui-render.png');
+       const absolute = await window.ntapi.readImage(cwd, cwd + '\\\\shots\\\\ui-render.png');
+       const outside = await window.ntapi.readImage(cwd, '..\\\\secret.png');
+       const missing = await window.ntapi.readImage(cwd, 'shots/nope.png');
+       const svg = await window.ntapi.readImage(cwd, 'shots/logo.svg');
 
        return {
          images: box.querySelectorAll('img').length,

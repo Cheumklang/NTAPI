@@ -78,7 +78,7 @@ const key = String(process.env.COARENA_KEY || '').trim();
   if (noProviders) {
     let error = null;
     try {
-      await bridge.createFreePiSession({ ...options, coarenaKey: null });
+      await bridge.createNtapiSession({ ...options, coarenaKey: null });
     } catch (err) {
       error = err;
     }
@@ -97,7 +97,7 @@ const key = String(process.env.COARENA_KEY || '').trim();
     process.exit(2);
   }
 
-  const handle = await bridge.createFreePiSession({ ...options, coarenaKey: key });
+  const handle = await bridge.createNtapiSession({ ...options, coarenaKey: key });
   try {
     check('standalone session uses Coarena', handle.session.model?.provider === 'coarena', handle.session.model?.provider);
     check('Coarena models are listed', handle.modelList.some((m) => m.provider === 'coarena'));

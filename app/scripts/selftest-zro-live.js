@@ -50,7 +50,7 @@ if (!key) {
     fs.mkdirSync(path.join(root, dir), { recursive: true });
   }
 
-  const handle = await bridge.createFreePiSession({
+  const handle = await bridge.createNtapiSession({
     cwd,
     sdk,
     sessionManager: sdk.SessionManager.create(cwd, path.join(root, 'sessions')),
