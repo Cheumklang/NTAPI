@@ -5356,3 +5356,13 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 
 - /helper: ปุ่มแคบลงไม่ดันชื่อโมเดลของแชท · ปุ่ม ✕ ล้างผู้ช่วย · รายการโมเดลมาถึงไม่ปิดเมนู
 - `npm test` 149/149 · check:sara · check:fold · node --check ผ่าน · bump 0.9.28 → 0.9.29
+
+
+## 2026-12-15 — ตัดสินใจไม่รองรับ OpenCode
+
+- ตรวจแล้ว: device-code login ทำได้ (`/console/auth/device/code`, client_id opencode-cli) แต่ free tier ถูกบล็อกฝั่งเซิร์ฟเวอร์ให้ใช้ได้เฉพาะในแอป OpenCode (429 FreeUsageLimitError / 403 FreeTierError แม้ไม่ใส่คีย์)
+- token ล็อกอินใช้กับ Console ไม่ใช่ `/inference/openai/v1` · ปลอม client identity = ผิด TOS
+- ผู้ใช้เลือกไม่ทำ (กลัวบัญชีถูกปิด) · ไม่มีไฟล์แอปเปลี่ยน
+
+## 2026-12-15 — สถานะผู้ช่วย + ติดลิมิต
+- บทเรียน: ลองผู้ให้บริการจริงหลายเจ้าเจอสองบั๊กที่เทสต์จำลองไม่เจอ (reasoning บังคับ, max_tokens ใหญ่เกินยอด)

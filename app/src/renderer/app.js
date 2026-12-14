@@ -703,6 +703,19 @@ const STRINGS = {
     helperDone: 'finished',
     helperFailed: 'did not finish',
     helperSent: 'task handed over',
+    helperWaitTitle: 'Waiting for the helper',
+    helperDo_read: 'reading',
+    helperDo_grep: 'searching',
+    helperDo_find: 'finding files',
+    helperDo_ls: 'listing a folder',
+    helperDo_write: 'writing',
+    helperDo_edit: 'editing',
+    helperDo_bash: 'running',
+    helperDo_think: 'thinking',
+    helperNowDoing: '{what}',
+    helperLast: 'last: {what}',
+    helperSteps: '{n} steps',
+    helperSeconds: '{n}s',
     helperOff: 'off',
     helperMenuTitle: 'Choose a helper (kept until you change it)',
     helperClear: 'No helper',
@@ -1568,6 +1581,19 @@ const STRINGS = {
     helperDone: 'ทำเสร็จแล้ว',
     helperFailed: 'ทำไม่สำเร็จ',
     helperSent: 'มอบงานแล้ว',
+    helperWaitTitle: 'รอผู้ช่วย',
+    helperDo_read: 'อ่าน',
+    helperDo_grep: 'ค้นหา',
+    helperDo_find: 'หาไฟล์',
+    helperDo_ls: 'ดูโฟลเดอร์',
+    helperDo_write: 'เขียน',
+    helperDo_edit: 'แก้',
+    helperDo_bash: 'รันคำสั่ง',
+    helperDo_think: 'คิด',
+    helperNowDoing: 'กำลัง{what}',
+    helperLast: 'ล่าสุด: {what}',
+    helperSteps: 'ทำไปแล้ว {n} ขั้น',
+    helperSeconds: '{n} วินาที',
     helperOff: 'ปิด',
     helperMenuTitle: 'เลือกผู้ช่วย (จำไว้จนกว่าจะเปลี่ยน)',
     helperClear: 'ไม่ใช้ผู้ช่วย',
@@ -2347,9 +2373,17 @@ const TURN_PHASES = {
 };
 let turnClock = { phase: '', detail: '', since: 0 };
 
+/** The helper steps have internal names that tell the reader nothing. */
+function toolLabel(name) {
+  if (name === 'helper_start') return t('helperRowTitle');
+  if (name === 'helper_result') return t('helperWaitTitle');
+  return name;
+}
+
 /** A new turn starts the clock; the same turn only moves the phase on. */
 function setTurnPhase(view, phase, detail = '') {
   if (!view || !view.busy) return;
+  if (phase === 'tool') detail = toolLabel(detail);
   if (!turnClock.since) turnClock = { phase: '', detail: '', since: Date.now() };
   if (turnClock.phase === phase && turnClock.detail === detail) {
     paintWorkingHint();
@@ -2903,7 +2937,7 @@ function labelToolChip(view) {
   const chip = view?.liveAssistant?.querySelector?.('.act-chip[data-act="tools"] .act-text');
   if (!chip) return;
   const base = t('actTools');
-  chip.textContent = view.actTool ? `${base}: ${view.actTool}` : base;
+  chip.textContent = view.actTool ? `${base}: ${toolLabel(view.actTool)}` : base;
 }
 
 /** Repaint every chip of the live bubble from the view's own state. */
@@ -3769,11 +3803,19 @@ function toolCard(container, { id, name, args }) {
   if (helping) {
     card.dataset.helper = '1';
     const known = activeView()?.helpers?.get(id);
-    if (known) Object.assign(card.dataset, { helperState: known.state, helperStep: known.step });
+    if (known) Object.assign(card.dataset, { helperState: known.state, helperStep: helperNow(known) });
+    card.title = String(args?.task || '').slice(0, 600);
   }
-  const title = helping ? t('helperRowTitle') : asking ? t('askRowTitle') : name;
-  const detail =
-    asking && args?.provider
+  // Waiting on a helper: say which one and what it is on, not its internal id.
+  const waiting = name === 'helper_result';
+  if (waiting) card.dataset.waits = args?.id || '';
+  const title = waiting ? t('helperWaitTitle') : helping ? t('helperRowTitle') : asking ? t('askRowTitle') : name;
+  const known = waiting ? [...(activeView()?.helpers?.values() || [])].find((h) => h.id === args?.id) : null;
+  const detail = waiting
+    ? known
+      ? helperWaitText(known)
+      : container.querySelector('[data-helper] .tool-arg')?.textContent || ''
+    : asking && args?.provider
       ? `${FPProvider.providerLabel(args.provider)} · ${args.model || ''}`
       : summarizeArgs(args);
   card.innerHTML = `
@@ -3812,6 +3854,55 @@ function toolCard(container, { id, name, args }) {
  * Questions to other providers stay on screen while the cards are folded: they
  * spend another key, so they must not hide inside "used 3 tools".
  */
+/** "กำลังอ่าน src/app.js · ทำไปแล้ว 3 ขั้น · 42 วินาที" */
+function helperNow(known) {
+  if (known.state !== 'running') return '';
+  // A tool with no wording of its own shows its name.
+  const say = (tool, target) => {
+    const key = `helperDo_${tool || 'think'}`;
+    return [t(key) === key ? tool : t(key), target].filter(Boolean).join(' ');
+  };
+  return [
+    t('helperNowDoing', { what: say(known.tool, known.target) }),
+    !known.tool && known.last ? t('helperLast', { what: say(known.last.tool, known.last.target) }) : '',
+    known.steps ? t('helperSteps', { n: known.steps }) : '',
+    t('helperSeconds', { n: Math.round((Date.now() - known.since) / 1000) }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function helperWaitText(known) {
+  const [provider, ...rest] = String(known.label || '').split('/');
+  return [`${FPProvider.providerLabel(provider)} · ${rest.join('/')}`, helperNow(known)].filter(Boolean).join(' · ');
+}
+
+let helperTick = null;
+
+/** Brings the helper's rows up to date, and keeps the clock moving while one works. */
+function paintHelpers(view) {
+  let running = false;
+  for (const [callId, known] of view?.helpers || []) {
+    running = running || known.state === 'running';
+    const start = document.querySelector(`[data-tool-id="${callId}"]`);
+    if (start) {
+      Object.assign(start.dataset, { helperState: known.state, helperStep: helperNow(known) });
+      refreshToolsSummary(start.parentElement);
+    }
+    // The last wait on this id: an older chat may hold the same id further up.
+    const wait = [...document.querySelectorAll(`[data-waits="${known.id}"]`)].pop();
+    if (wait && !wait.classList.contains('ok') && !wait.classList.contains('error')) {
+      wait.querySelector('.tool-arg').textContent = helperWaitText(known);
+      refreshToolsSummary(wait.parentElement);
+    }
+  }
+  if (running && !helperTick) helperTick = setInterval(() => paintHelpers(activeView()), 1000);
+  if (!running && helperTick) {
+    clearInterval(helperTick);
+    helperTick = null;
+  }
+}
+
 function paintAskRows(wrap, toggle, cards) {
   wrap.querySelector('.tools-asks')?.remove();
   const asked = cards.filter((card) => card.dataset.ask);
@@ -3846,6 +3937,8 @@ function paintAskRows(wrap, toggle, cards) {
         textContent: note,
       })
     );
+    // The task it was given, on hover.
+    row.title = card.title;
     list.appendChild(row);
   }
   wrap.insertBefore(list, toggle);
@@ -14482,12 +14575,10 @@ api.onHelper((p) => {
   const view = viewFor(p);
   if (!view) return;
   view.helpers = view.helpers || new Map();
-  view.helpers.set(p.callId, { state: p.state, step: p.step || '' });
-  if (!payloadTabIsActive(view)) return;
-  const card = document.querySelector(`[data-tool-id="${p.callId}"]`);
-  if (!card) return;
-  Object.assign(card.dataset, { helperState: p.state, helperStep: p.step || '' });
-  refreshToolsSummary(card.parentElement);
+  const before = view.helpers.get(p.callId);
+  const last = p.tool ? { tool: p.tool, target: p.target } : before?.last;
+  view.helpers.set(p.callId, { since: before?.since || Date.now(), ...p, last });
+  if (payloadTabIsActive(view)) paintHelpers(view);
 });
 
 api.onToolEnd((p) => {

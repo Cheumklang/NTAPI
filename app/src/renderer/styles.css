@@ -8875,7 +8875,7 @@ html[data-theme='light'] {
 }
 .tools-ask svg { width: 14px; height: 14px; flex: 0 0 auto; }
 .tools-ask .ask-who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tools-ask .ask-state { flex: 0 0 auto; opacity: .75; }
+.tools-ask .ask-state { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
 .tools-ask.is-error { border-color: var(--danger); }
 
 /* Company marks beside provider names, shown as the provider cards show them. */

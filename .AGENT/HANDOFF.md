@@ -1,3 +1,13 @@
+> ## 2026-12-15 — ตัดสินใจ: ไม่เพิ่ม OpenCode เป็นผู้ให้บริการ (ผู้ใช้สั่ง)
+> ## 2026-12-15 — ผู้ช่วย: บอกว่ากำลังทำอะไร · ติดลิมิตแล้วโมเดลหลักทำต่อ · ลองจริง 10 ตัว
+> แถวผู้ช่วยบอกเครื่องมือ/ไฟล์/จำนวนขั้น/วินาที (ไม่ขึ้น `helper_result h2` แล้ว) · เลิกรอเมื่อ retry ครั้งที่ 2 หรือโมเดลเงียบ 2 นาที แล้วบอกโมเดลหลักให้ทำส่วนนั้นเองและแจ้งเหตุผล · เพดานคำตอบผู้ช่วย 32768 · โมเดลที่บังคับ reasoning ลองใหม่แบบเปิด
+> **ลองจริง:** ผ่าน Token Harbor mimo free · TokenRouter free · NVIDIA minimax · Zro · OpenRouter muse free + deepseek 1214 (สองตัวหลังผ่านหลังแก้) · ไม่ผ่านเพราะฝั่งผู้ให้บริการ: Gemini 3.8 flash 503 · Z.ai ไม่มียอด · Token Harbor เสียเงินไม่มียอด · Kilo เสียเงินยอด 0 — ทุกกรณีโมเดลหลักทำต่อจนจบ
+> **สถานะ git:** ยังไม่ commit (`app/src/helper-agent.js`, `renderer/app.js`, `styles.css`, `scripts/selftest-helper-agent.js`) · ยังไม่ลอง Windows
+
+> **เหตุผล:** ของฟรีของ OpenCode ใช้ได้เฉพาะในตัวแอป OpenCode — gateway ตอบ 429 `FreeUsageLimitError` / 403 `FreeTierError` แม้ไม่ใส่คีย์ (ด่านเช็คฝั่งเซิร์ฟเวอร์ ไม่ใช่เรื่องสิทธิ์บัญชี) · token จากล็อกอิน device-code ใช้กับ Console ไม่ใช่ inference gateway · การปลอม client identity ผิด TOS และเสี่ยงบัญชีถูกปิด
+> **ตรวจจริง 2026-12-15:** `POST /console/auth/device/code` (client_id `opencode-cli`) คืน device_code/user_code ได้จริง = ล็อกอินแบบ FreePi ทำได้ · แต่รุ่นฟรีเรียกจากนอกแอปไม่ได้ · `/inference/v1/models` เปิดอ่านฟรี 128 รุ่น (price null)
+> **ไม่ทำอะไรกับโค้ด** — ไม่มีไฟล์แอปเปลี่ยน · ทางที่ยังเปิด: ถ้าเขายกเลิกข้อจำกัดค่อยทำ (โครง device-code ยกจาก FreePi ได้)
+
 > ## 2026-12-15 (Ubuntu) — ปล่อย v0.9.29: แก้หน้า /helper จากงานค้าง (คำสั่ง "commit push ปล่อย update")
 > ปุ่มผู้ช่วยแคบลง (โลโก้ + คำ ไม่ดันชื่อโมเดลของแชท · จอแคบเหลือโลโก้) · เพิ่มปุ่ม ✕ ล้างผู้ช่วยที่เลือก (`helperRemove`) · รายการโมเดลมาถึงระหว่างเปิดหน้าเลือก = อัปเดตในเมนู ไม่ปิดเมนูทิ้ง
 > `npm test` 149/149 · `check:sara` · `check:fold` · `node --check` ผ่าน · bump 0.9.28 → 0.9.29 · commit `d069e46` + แท็ก `v0.9.29`

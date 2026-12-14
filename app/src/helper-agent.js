@@ -13,12 +13,19 @@
  */
 'use strict';
 
+const path = require('node:path');
+
 const HELPER_TOOLS = ['read', 'grep', 'find', 'ls', 'write', 'edit', 'bash'];
 const HELPER_TOOL_NAMES = ['helper_start', 'helper_result'];
 const HELPER_MAX_RUNNING = 2;
 const HELPER_MAX_PER_QUESTION = 4;
 const HELPER_TIMEOUT_MS = 10 * 60 * 1000;
+// A queued or rate-limited model can sit without a word; the chat must not wait on it.
+const HELPER_IDLE_MS = 2 * 60 * 1000;
 const HELPER_REPORT_CHARS = 20000;
+// The chat's own ceiling. Some catalogs list hundreds of thousands, and a provider
+// that bills up front then refuses the request on a small balance.
+const HELPER_MAX_OUTPUT = 32768;
 
 const textOf = (content) =>
   typeof content === 'string'
@@ -49,7 +56,7 @@ function chosenNote(provider, model) {
  * @param {() => string[]} deps.providers  provider ids a helper may use right now
  * @param {Function[]} deps.gates          extension factories every helper call passes through
  * @param {(toolName, args) => Promise<Function|null>} [deps.trackFile]  before a file change; returns "done"
- * @param {(state) => void} [deps.onState] { callId, state: 'running'|'done'|'failed', step }
+ * @param {(state) => void} [deps.onState] { callId, id, label, state: 'running'|'done'|'failed', tool, target, steps }
  */
 function createHelpers({
   sdk,
@@ -63,12 +70,15 @@ function createHelpers({
   chosen = () => null,
   onState = () => {},
   timeoutMs = HELPER_TIMEOUT_MS,
+  idleMs = HELPER_IDLE_MS,
 }) {
   const helpers = new Map();
   let started = 0;
   let serial = 0;
 
-  const abortOne = (helper) => {
+  /** `why` is set when the helper is given up on, not when the person stops it. */
+  const abortOne = (helper, why = '') => {
+    helper.why = helper.why || why;
     helper.stopped = true;
     helper.session?.abort().catch(() => {});
   };
@@ -76,18 +86,33 @@ function createHelpers({
     for (const helper of helpers.values()) if (helper.running) abortOne(helper);
   };
 
+  /** What the chat shows: which tool on what, and how many steps so far. */
+  const tell = (helper, state, tool = '', target = '') =>
+    onState({
+      callId: helper.callId,
+      id: helper.id,
+      label: helper.label,
+      state,
+      tool,
+      target: String(target).split('\n')[0].slice(0, 120),
+      steps: helper.steps,
+    });
+
   function watch(helper) {
     return (pi) => {
       // After the gates, so only a call that will really run is backed up.
       pi.on('tool_call', async (event) => {
         const args = event.input || {};
-        onState({ callId: helper.callId, state: 'running', step: [event.toolName, args.path || ''].join(' ').trim() });
+        helper.steps += 1;
+        tell(helper, 'running', event.toolName, args.command || args.pattern || (args.path ? path.basename(args.path) : ''));
         if (event.toolName !== 'write' && event.toolName !== 'edit') return undefined;
         const done = trackFile ? await trackFile(event.toolName, args) : null;
         helper.pending.set(event.toolCallId, { path: args.path, done });
         return undefined;
       });
       pi.on('tool_result', async (event) => {
+        // The tool is back; until the next call the model is thinking.
+        tell(helper, 'running');
         const change = helper.pending.get(event.toolCallId);
         if (!change) return undefined;
         helper.pending.delete(event.toolCallId);
@@ -119,29 +144,56 @@ function createHelpers({
       cwd,
       agentDir,
       modelRuntime: runtime,
-      model,
+      model: model.maxTokens > HELPER_MAX_OUTPUT ? { ...model, maxTokens: HELPER_MAX_OUTPUT } : model,
       settingsManager,
       resourceLoader,
       sessionManager: sdk.SessionManager.inMemory(cwd),
       tools: HELPER_TOOLS,
     });
     helper.session = session;
-    const timer = setTimeout(() => abortOne(helper), timeoutMs);
+    const timer = setTimeout(() => abortOne(helper, `it did not finish within ${timeoutMs / 60000} minutes`), timeoutMs);
     timer.unref?.();
+    // Silence from the model is counted; a running tool or a waiting approval is not.
+    let quiet = null;
+    let tools = 0;
+    const listen = () => {
+      clearTimeout(quiet);
+      if (tools || helper.stopped) return;
+      quiet = setTimeout(() => abortOne(helper, `the model sent nothing for ${idleMs / 1000} seconds`), idleMs);
+      quiet.unref?.();
+    };
+    const unsubscribe = session.subscribe((event) => {
+      // One retry is worth it; a second failure in a row is a limit, not a hiccup.
+      if (event.type === 'auto_retry_start' && event.attempt >= 2) return abortOne(helper, event.errorMessage);
+      if (event.type === 'tool_execution_start') tools += 1;
+      if (event.type === 'tool_execution_end') tools = Math.max(0, tools - 1);
+      listen();
+    });
     try {
       await session.bindExtensions({ mode: 'print' });
       if (helper.stopped) throw new Error('the helper was stopped');
-      await session.prompt(
+      listen();
+      const brief =
         'You are a helper for another agent working in this same folder. Do only the task below, then reply ' +
-          'with a short report: what you did, which files you changed, and anything you could not do.\n\n' +
-          task
-      );
-      const last = [...session.messages].reverse().find((m) => m.role === 'assistant');
-      if (helper.stopped || last?.stopReason === 'aborted') throw new Error('the helper was stopped');
+        'with a short report: what you did, which files you changed, and anything you could not do.\n\n' +
+        task;
+      const answer = () => [...session.messages].reverse().find((m) => m.role === 'assistant');
+      await session.prompt(brief);
+      // Some models refuse a request with reasoning switched off, which is the chat's default.
+      if (!helper.stopped && /reasoning is mandatory|cannot be disabled/i.test(answer()?.errorMessage || '')) {
+        session.setThinkingLevel('low');
+        await session.prompt(brief);
+      }
+      const last = answer();
+      if (helper.stopped || last?.stopReason === 'aborted') throw new Error(helper.why || 'the helper was stopped');
       if (last?.stopReason === 'error') throw new Error(last.errorMessage || 'the provider returned an error');
       return textOf(last?.content) || '(the helper finished without a report)';
+    } catch (err) {
+      throw helper.why ? new Error(helper.why) : err;
     } finally {
       clearTimeout(timer);
+      clearTimeout(quiet);
+      unsubscribe();
       session.dispose();
     }
   }
@@ -163,7 +215,8 @@ function createHelpers({
       // A turn that would end with a report still unread gets one reminder.
       pi.on('message_end', (event) => {
         if (event.message?.role !== 'assistant' || event.message.stopReason !== 'stop') return;
-        const unread = [...helpers.values()].filter((h) => !h.collected && !h.reminded && !h.stopped);
+        // Stopped by the person: nothing to chase. Given up on: the chat model must hear why.
+        const unread = [...helpers.values()].filter((h) => !h.collected && !h.reminded && (!h.stopped || h.why));
         if (!unread.length) return;
         for (const h of unread) h.reminded = true;
         pi.sendMessage(
@@ -213,9 +266,10 @@ function createHelpers({
           if (started >= HELPER_MAX_PER_QUESTION) throw new Error('No more helpers for this question.');
           started += 1;
           serial += 1;
-          const helper = { id: `h${serial}`, callId, running: true, files: new Set(), pending: new Map() };
+          const label = `${provider}/${model.id}`;
+          const helper = { id: `h${serial}`, callId, label, steps: 0, running: true, files: new Set(), pending: new Map() };
           helpers.set(helper.id, helper);
-          onState({ callId, state: 'running', step: '' });
+          tell(helper, 'running');
           helper.done = run(helper, model, String(params?.task || ''))
             .then(
               (report) => ({ ok: true, report }),
@@ -223,7 +277,7 @@ function createHelpers({
             )
             .then((result) => {
               helper.running = false;
-              onState({ callId, state: result.ok ? 'done' : 'failed', step: '' });
+              tell(helper, result.ok ? 'done' : 'failed');
               return result;
             });
           return {
@@ -255,7 +309,13 @@ function createHelpers({
           helper.collected = true;
           const changed = helper.files.size ? `\n\nFiles it changed: ${[...helper.files].join(', ')}` : '';
           const report = result.report.slice(0, HELPER_REPORT_CHARS) + changed;
-          if (!result.ok) throw new Error(`Helper ${helper.id} failed: ${report}`);
+          if (!result.ok) {
+            throw new Error(
+              `Helper ${helper.id} failed: ${report}\n\nDo not stop, and do not start another helper for this. ` +
+                'Do its part yourself now (check any file it already changed), finish the whole request, ' +
+                'then tell the user in plain words that the helper could not work and why.'
+            );
+          }
           return {
             content: [{ type: 'text', text: `Helper ${helper.id} reports:\n${report}` }],
             details: { helper: helper.id },

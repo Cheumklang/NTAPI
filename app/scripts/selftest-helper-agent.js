@@ -35,6 +35,16 @@ const server = http.createServer((req, res) => {
     const next = script[sent.model].shift() || { text: 'nothing left' };
     order.push(`${sent.model}:${next.tool || 'say'}`);
     if (next.wait) await new Promise((r) => setTimeout(r, next.wait));
+    if (next.mandatory && !sent.reasoning_effort) {
+      script[sent.model].unshift(next);
+      res.writeHead(400, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ error: { message: 'Reasoning is mandatory for this endpoint and cannot be disabled.' } }));
+    }
+    if (next.limit) {
+      script[sent.model].unshift(next);
+      res.writeHead(429, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ error: { message: 'Rate limit exceeded: free tier used up' } }));
+    }
     const delta = next.tool
       ? { tool_calls: [{ index: 0, id: `c${order.length}`, type: 'function', function: { name: next.tool, arguments: JSON.stringify(next.args) } }] }
       : { content: next.text };
@@ -53,9 +63,14 @@ const server = http.createServer((req, res) => {
   const agentDir = path.join(root, 'agent');
   fs.mkdirSync(cwd, { recursive: true });
   fs.mkdirSync(agentDir, { recursive: true });
-  const settingsManager = sdk.SettingsManager.inMemory({ packages: [], quietStartup: true }, { projectTrusted: true });
+  const settingsManager = sdk.SettingsManager.inMemory(
+    { packages: [], quietStartup: true, retry: { baseDelayMs: 20 } },
+    { projectTrusted: true }
+  );
+  let idleMs;
 
   const states = [];
+  const told = [];
   const tracked = [];
   let approve = true;
   let chosenHelper = null;
@@ -77,7 +92,7 @@ const server = http.createServer((req, res) => {
     const model = (id) => ({
       id,
       name: id,
-      reasoning: false,
+      reasoning: id === 'worker',
       input: ['text'],
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       contextWindow: 64000,
@@ -97,6 +112,7 @@ const server = http.createServer((req, res) => {
       modelRuntime: () => services.modelRuntime,
       providers: () => ['mock'],
       chosen: () => chosenHelper,
+      idleMs,
       gates: [
         (pi) =>
           pi.on('tool_call', async (event) =>
@@ -107,7 +123,10 @@ const server = http.createServer((req, res) => {
         tracked.push(args.path);
         return async () => tracked.push(`done ${args.path}`);
       },
-      onState: (s) => states.push(s.state),
+      onState: (s) => {
+        states.push(s.state);
+        told.push(s);
+      },
     });
     // The holder factory runs at session creation, after `helpers` exists.
     await services.resourceLoader.reload();
@@ -142,6 +161,11 @@ const server = http.createServer((req, res) => {
     JSON.stringify(results(first.session))
   );
   check('the helper change is tracked for review', tracked.join('|') === 'b.txt|done b.txt', tracked.join('|'));
+  check(
+    'the chat row is told the tool, the file and the helper',
+    told.some((s) => s.tool === 'write' && s.target === 'b.txt' && s.steps === 1 && s.id === 'h1' && s.label === 'mock/worker'),
+    JSON.stringify(told)
+  );
   check('the chat row hears running then done', states[0] === 'running' && states.at(-1) === 'done', states.join(' '));
 
   // 2. A refused approval reaches the helper's own write.
@@ -176,7 +200,45 @@ const server = http.createServer((req, res) => {
     JSON.stringify(results(fourth.session))
   );
 
-  // 5. A helper set in the picker: one message makes the chat model its manager.
+  // 5. A limited helper is given up on, and the boss carries on with its part.
+  const carriesOn = () => ({
+    boss: [startWorker, call('helper_result', { id: 'h1' }), call('write', { path: 'b.txt', content: 'boss' }), { text: 'helper hit its limit' }],
+    worker: [],
+  });
+  const gaveUp = (session, word) =>
+    results(session).some((r) => r.startsWith('helper_result:true') && r.includes(word) && r.includes('Do its part yourself'));
+  script = { ...carriesOn(), worker: [{ limit: true }] };
+  const limited = await chat();
+  await limited.session.prompt('split again');
+  check('a helper on a rate limit reports why', gaveUp(limited.session, 'Rate limit'), JSON.stringify(results(limited.session)));
+  check('the chat model then does that part itself', read('b.txt') === 'boss');
+
+  // 6. A helper whose model says nothing is not waited on either.
+  fs.rmSync(path.join(cwd, 'b.txt'));
+  idleMs = 400;
+  script = { ...carriesOn(), worker: [{ text: 'too late', wait: 3000 }] };
+  const silent = await chat();
+  await silent.session.prompt('split once more');
+  check('a silent helper is given up on', gaveUp(silent.session, 'sent nothing') && read('b.txt') === 'boss', JSON.stringify(results(silent.session)));
+  idleMs = undefined;
+  limited.session.dispose();
+  silent.session.dispose();
+
+  // A model that insists on reasoning is asked again with it on.
+  script = {
+    boss: [startWorker, call('helper_result', { id: 'h1' }), { text: 'final' }],
+    worker: [{ text: 'thought about it', mandatory: true }],
+  };
+  const insists = await chat();
+  await insists.session.prompt('use the reasoning one');
+  check(
+    'a model that needs reasoning on still helps',
+    results(insists.session).some((r) => r.startsWith('helper_result:false') && r.includes('thought about it')),
+    JSON.stringify(results(insists.session))
+  );
+  insists.session.dispose();
+
+  // 7. A helper set in the picker: one message makes the chat model its manager.
   chosenHelper = { provider: 'mock', id: 'worker' };
   script = { boss: [{ text: 'hi' }], worker: [] };
   const fifth = await chat();
