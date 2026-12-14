@@ -25,6 +25,8 @@
 
 const { provisionalRows } = require('./provisional');
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const GOOGLE_PROVIDER = 'google';
 const GOOGLE_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const REQUEST_TIMEOUT_MS = 12000;
@@ -141,7 +143,7 @@ async function checkGoogleKey(rawKey, { fetchImpl } = {}) {
 
   let res;
   try {
-    res = await doFetch(`${GOOGLE_BASE_URL}/models?pageSize=200`, init);
+    res = await doFetch(`${GOOGLE_BASE_URL}/models?pageSize=1000`, init);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return {
@@ -195,7 +197,8 @@ async function resolveGoogleModels(rawKey, { fetchImpl } = {}) {
 
   const check = await checkGoogleKey(key, { fetchImpl });
   if (!check.ok) {
-    return check.offline ? [toModel(GOOGLE_MODEL_CANDIDATES[0], GOOGLE_MODEL_CANDIDATES[0].family)] : [];
+    const first = GOOGLE_MODEL_CANDIDATES[0];
+    return fallback(check.offline ? [toModel(first, first.family)] : [], check.error);
   }
 
   const rows = (Array.isArray(check.models) ? check.models : []).filter((row) => {
@@ -210,30 +213,22 @@ async function resolveGoogleModels(rawKey, { fetchImpl } = {}) {
     // `-001`, `-002` … are numbered releases of the same family; newest sorts
     // last, so compare in reverse.
     const numbered = live
-      .filter((id) => id.startsWith(`${candidate.family}-`))
+      .filter((id) => id.startsWith(`${candidate.family}-`) && /^-\d/.test(id.slice(candidate.family.length)))
       .sort((a, b) => b.localeCompare(a));
     const id = exact || numbered[0];
     if (!id) continue;
     const row = rows.find((r) => bareId(r?.name) === id) || null;
-    const inputCap = Number(row?.inputTokenLimit);
-    const outputCap = Number(row?.outputTokenLimit);
-    out.push(
-      toModel(candidate, id, {
-        contextWindow: Number.isFinite(inputCap) && inputCap > 0 ? inputCap : candidate.contextWindow,
-        maxTokens: Number.isFinite(outputCap) && outputCap > 0 ? outputCap : candidate.maxTokens,
-      })
-    );
+    out.push(withLive(toModel(candidate, id), row));
   }
-  // A family nobody listed yet (`gemini-4-pro`) is still a chat model the key
-  // can call, so it joins the picker. Embedding/vision-generation ids are not.
   const fresh = provisionalRows({
     live,
     known: out.map((m) => m.id),
-    rows,
+    rows: rows.map((r) => ({ ...r, id: bareId(r?.name) })),
     contextWindow: 32768,
     maxTokens: 8192,
     vision: () => true,
-    accept: (id) => /^gemini-/.test(id) && !/embed|aqa|imagen|veo|learnlm|tts/.test(id),
+    // Media generators answer with a picture or sound, not with a reply.
+    accept: (id) => !/embed|aqa|imagen|veo|lyria|tts|transcribe|image|banana|native-audio/.test(id),
   });
   return out.concat(fresh);
 }

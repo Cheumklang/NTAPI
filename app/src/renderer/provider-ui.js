@@ -148,7 +148,7 @@
 
   /** 'free' | 'paid' for a catalog entry; an entry with no tag counts as free. */
   function modelPlan(model) {
-    return model?.plan === 'paid' ? 'paid' : 'free';
+    return model?.plan === 'paid' || model?.plan === 'unknown' ? model.plan : 'free';
   }
 
   /**
@@ -159,9 +159,11 @@
     const list = Array.isArray(models) ? models : [];
     const free = list.filter((m) => modelPlan(m) === 'free');
     const paid = list.filter((m) => modelPlan(m) === 'paid');
+    const unknown = list.filter((m) => modelPlan(m) === 'unknown');
     const sections = [];
     if (free.length) sections.push({ plan: 'free', models: free });
     if (paid.length) sections.push({ plan: 'paid', models: paid });
+    if (unknown.length) sections.push({ plan: 'unknown', models: unknown });
     return sections;
   }
 

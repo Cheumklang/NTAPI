@@ -21,6 +21,8 @@
 
 const { provisionalRows } = require('./provisional');
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const NVIDIA_PROVIDER = 'nvidia';
 const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 const REQUEST_TIMEOUT_MS = 8000;
@@ -147,12 +149,12 @@ async function checkNvidiaKey(rawKey, { fetchImpl } = {}) {
   }
 
   if (res.ok) {
-    let ids = [];
+    let models = [];
     try {
       const body = await res.json();
-      ids = Array.isArray(body?.data) ? body.data.map((m) => m?.id).filter(Boolean) : [];
+      models = Array.isArray(body?.data) ? body.data : [];
     } catch {}
-    return { ok: true, status: res.status, ids };
+    return { ok: true, status: res.status, ids: models.map((m) => m?.id).filter(Boolean), models };
   }
 
   let message = `HTTP ${res.status}`;
@@ -166,6 +168,16 @@ async function checkNvidiaKey(rawKey, { fetchImpl } = {}) {
     // Defence in depth: a server message must never echo the key back.
     error: String(message).split(key).join('[key]'),
   };
+}
+
+// NVIDIA's list mixes chat models with embedders, guards and translators and
+// mostly says nothing about which is which, so the obvious ones go by name.
+const NON_CHAT_ID = /(embed|guard|safety|retriev|rerank|clip|pii|detector|translate)/;
+
+function isChatRow(row) {
+  const endpoints = row?.supported_endpoints;
+  if (Array.isArray(endpoints) && !endpoints.some((e) => /chat/.test(e))) return false;
+  return Boolean(row?.id) && !NON_CHAT_ID.test(row.id);
 }
 
 /**
@@ -184,22 +196,21 @@ async function resolveNvidiaModels(rawKey, { fetchImpl } = {}) {
 
   const check = await checkNvidiaKey(key, { fetchImpl });
   if (check.ok) {
-    const live = new Set(check.ids || []);
-    const matched = NVIDIA_MODEL_CANDIDATES.filter((m) => live.has(m.id));
-    // NVIDIA publishes hundreds of ids: the cap keeps the rows we documented
-    // first and puts the newest handful after them, text-only.
+    const live = new Set((check.models || []).filter(isChatRow).map((row) => row.id));
+    const matched = NVIDIA_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) =>
+      withLive(m, (check.models || []).find((row) => row?.id === m.id))
+    );
+    // The documented rows lead; every other chat id the account lists follows.
     const fresh = provisionalRows({
       live: [...live],
       known: NVIDIA_MODEL_CANDIDATES.map((m) => m.id),
       rows: check.models,
       contextWindow: NVIDIA_MODEL_CANDIDATES[0].contextWindow,
       maxTokens: NVIDIA_MODEL_CANDIDATES[0].maxTokens,
-      limit: 12,
     });
     return matched.concat(fresh);
   }
-  if (check.offline) return [NVIDIA_MODEL_CANDIDATES[0]];
-  return [];
+  return fallback(check.offline ? [NVIDIA_MODEL_CANDIDATES[0]] : [], check.error);
 }
 
 module.exports = {

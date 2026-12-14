@@ -14,6 +14,8 @@
  * retired id disappearing is better than a new one being invisible.
  */
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const GROK_PROVIDER = 'grok';
 const GROK_BASE_URL = 'https://api.x.ai/v1';
 const REQUEST_TIMEOUT_MS = 12000;
@@ -188,17 +190,17 @@ async function resolveGrokModels(rawKey, { fetchImpl } = {}) {
     // A key xAI accepted but would not list models for still gets the curated
     // rows: the picker has to offer something the first turn can try, and that
     // turn reports the refusal in xAI's own words.
-    if (check.offline) return [GROK_MODEL_CANDIDATES[0]];
-    if (check.restricted) return GROK_MODEL_CANDIDATES;
-    return [];
+    if (check.offline) return fallback([GROK_MODEL_CANDIDATES[0]], check.error);
+    return fallback(check.restricted ? GROK_MODEL_CANDIDATES : [], check.error);
   }
 
   const live = new Set(check.ids || []);
-  const known = GROK_MODEL_CANDIDATES.filter((m) => live.has(m.id));
+  const row = (id) => (check.models || []).find((r) => r?.id === id);
+  const known = GROK_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) => withLive(m, row(m.id)));
   const knownIds = new Set(known.map((m) => m.id));
   const extra = [...live]
-    .filter((id) => !knownIds.has(id) && !/^grok-(?:vision|beta|image|2|1)\b/.test(id))
-    .map((id) => ({
+    .filter((id) => !knownIds.has(id) && !/image|imagine|video/.test(id))
+    .map((id) => withLive({
       id,
       name: id,
       contextWindow: DEFAULT_CONTEXT_WINDOW,
@@ -206,10 +208,10 @@ async function resolveGrokModels(rawKey, { fetchImpl } = {}) {
       vision: false,
       plan: 'paid',
       cost: null,
-    }));
+    }, row(id)));
 
   const list = [...known, ...extra];
-  return list.length ? list : [GROK_MODEL_CANDIDATES[0]];
+  return list.length ? list : fallback([GROK_MODEL_CANDIDATES[0]], 'the list was empty');
 }
 
 module.exports = {

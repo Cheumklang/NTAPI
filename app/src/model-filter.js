@@ -38,7 +38,7 @@ function isDeepSeekModel(model) {
  */
 function planOf(model) {
   if (!model) return 'free';
-  if (model.plan === 'paid' || model.plan === 'free') return model.plan;
+  if (model.plan === 'paid' || model.plan === 'free' || model.plan === 'unknown') return model.plan;
   // FreePi's `access` is its own grouping: its "free" routes say `free: false`
   // because they draw on the daily credits, yet it lists them as free.
   if (model.access === 'free' || model.access === 'free_unlimited') return 'free';

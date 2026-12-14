@@ -1,4 +1,51 @@
+> ## 2026-12-15 (Ubuntu) — ปล่อย v0.9.26: รายการโมเดลจากข้อมูลจริง (คำสั่ง "commit push build ปล่อยอัปเดต")
+> รวมงานค้างทั้งก้อน: `catalog-facts.js` (ข้อมูลสดชนะตารางพิมพ์มือ · ราคาไม่รู้ = unknown) · เพดานจำนวนที่ฝังในโค้ดถูกถอด (provisional/NVIDIA/TokenRouter) · ปุ่มดึงรายการบอกเหตุผลที่พลาด + จำนวนที่ซ่อน และเก็บลง `catalogs.json` · z.ai รุ่นฟรี · Pollinations ย้ายไป `gen.pollinations.ai` · ถามโมเดลเจ้าอื่นเรียงตามชื่อ · โลโก้ z.ai
+> `npm test` 149/149 · `check:sara` ผ่าน · bump 0.9.25 → 0.9.26 · commit + แท็ก `v0.9.26`
+> release body ตั้งใจให้มีแต่สิ่งที่ผู้ใช้เห็น (ไม่มีชื่อไฟล์/สคริปต์/CI/ADS)
+> **ยังไม่ตรวจ:** คีย์จริงของ openai/anthropic/google/deepseek/grok/mistral/zai/zro/tokenharbor/tokenrouter/cloudflare · Grok เครดิตหมด · Coarena 503 · Windows
+
+> **📌 2026-12-14 (Ubuntu) — z.ai มีตัวฟรีแล้ว: GLM Flash ขึ้นกลุ่มฟรี (ยังไม่ commit)**
+> ## 2026-12-15 — Pollinations ย้ายไป `gen.pollinations.ai` (ยังไม่ commit)
+> ที่อยู่เก่า `text.pollinations.ai/openai` รับได้แค่ 16,000 ตัวอักษร ⇒ ทุกข้อความได้ 413 · ตอนนี้ใช้ `/v1` + ตรวจคีย์ที่ `/account/key` · รายการจาก `/v1/models` ตามสิทธิ์คีย์ (เฉพาะแชทตอบเป็นข้อความ) · ราคาจริง · รุ่นชุมชนติดป้าย `(community: ชื่อ)`
+> **ตรวจจริง:** คีย์ผู้ใช้เห็น 199 แสดง 142 · ส่งข้อความจริงในแอปด้วย `openai/gpt-5.4-nano` ตอบกลับ `stop` · `npm test` 149/149
+> **ยังไม่ตรวจ:** รุ่นอื่น · การสร้างรูปใน `provider-apis.js` ยังชี้ `image.pollinations.ai` (ที่อยู่เก่า)
+
+> ## 2026-12-15 — ตั้งค่า > ถามโมเดลเจ้าอื่น เรียง A-Z (ยังไม่ commit)
+> `paintAskModel()` ใน `renderer/app.js` เรียงตามชื่อที่แสดง · ดูในแอปทดสอบแล้ว · `npm test` 149/149
+
+> ## 2026-12-15 — โลโก้ z.ai เปลี่ยนเป็นรูปที่ผู้ใช้ส่งมา (ยังไม่ commit)
+> `app/src/renderer/assets/providers/zai.svg` = วาดเป็นเวกเตอร์จากรูป (ตรงกันทุกพิกเซลชัด) · มุมมนแบบป้ายเจ้าอื่น · ดูในแอปทดสอบแล้วทั้งธีมมืด/สว่าง · `npm test` ผ่าน
+
+> ## 2026-12-15 — ปุ่มดึงรายการล่าสุด: แก้ต้นเหตุทั้งเส้น (ยังไม่ commit · ไม่ขยับเวอร์ชัน)
+> **ต้นเหตุ:** เพดานจำนวนฝังในโค้ด (provisional 20, NVIDIA 12, TokenRouter 60) · อ่าน `function_calling` ของ Mistral ไม่เป็น (รุ่น reasoning ถูกซ่อน) · ปุ่มดึงแล้วไม่บันทึกลง `catalogs.json` (เปิดใหม่ได้ของเก่า) + `clear()` ทิ้งรายการดีเมื่อดึงพลาด · รายการสำรองที่พิมพ์มือถูกเก็บเป็นของจริง
+> **กติกาใหม่:** แสดงเฉพาะ id ที่ API ส่งมา · ไม่มีเพดาน · ตัดเฉพาะที่ไม่ใช่แชท · ซ่อนเฉพาะที่ API บอกว่าเรียกเครื่องมือไม่ได้/context เล็ก (ปุ่มบอกจำนวน) · ดึงพลาด = คงรายการจริงล่าสุด · ไม่เคยดึงได้ = ไม่แสดงเจ้านั้น (**อย่าเติมรุ่นเองแม้หน้าเว็บบอกว่ามี — ผู้ใช้สั่ง**)
+> **ตรวจจริง:** กดปุ่มจริงด้วยคีย์ผู้ใช้ 4 วินาที · จำนวนตรงกับ `npm run check:catalogs -- --saved-keys` 14 เจ้า · ปิดเปิดใหม่เท่าเดิม · `npm test` 149/149 · check:sara
+> **ยังไม่ตรวจ:** Grok (เครดิตหมด) · Coarena (503) · ไม่ได้ลองส่งข้อความหารุ่นที่เพิ่งโผล่ (OpenAI `-pro`/codex และ TokenRouter บางรุ่นประกาศว่าใช้ Responses API แต่แอปเรียก chat completions) · Windows
+> บล็อก "ตรวจรายการจริง" ข้างล่างที่ว่า z.ai free flash แสดงเสมอ = **ยกเลิกแล้ว**
+
+> ## 2026-12-15 — ตรวจรายการจริงด้วยคีย์ที่บันทึกไว้ (ยังไม่ commit)
+> z.ai: `/models` ของบัญชีไม่คืน `glm-4.7-flash`/`glm-4.6v-flash` ⇒ แสดงเสมอ (ราคา Free ตามหน้า pricing) · **ยังไม่ได้ลองเรียกจริง**
+> Mistral id ใหม่กลับเป็น free ตาม tier · Cloudflare 20 รุ่น ฟรี 16 · Grok เครดิตหมด · CoArena 503 · Zro บัญชีนี้ไม่คืน glm-5.3/dolly2/abyss1
+
+> ## 2026-12-15 — รายการโมเดลใช้กติกาเดียวทุกเจ้า (ยังไม่ commit · รวมงาน Z.ai ของอีกแชทที่ค้างอยู่ด้วย)
+> `src/catalog-facts.js`: ข้อมูลสดชนะตารางพิมพ์มือ · ไม่รู้ราคา = `unknown` (ป้าย "ไม่ทราบราคา") · รายการที่ไม่ใช่ของสด = `.stale` แล้วปุ่มดึงรายการบอกเจ้า+เหตุผล
+> Pollinations อ่านชื่อจาก `text.pollinations.ai/models` · Zro ดึงรายการจริงแล้ว (เดิมปุ่มข้ามเจ้านี้) · `npm run check:catalogs` (`-- --saved-keys` = ใช้คีย์ที่บันทึก ต้องขอผู้ใช้ก่อน)
+> **ตรวจแล้ว:** `npm test` 149/149 · check:sara · check:fold · แอปทดสอบ (z.ai/Zro จำลอง) · ข้อมูลจริง: OpenRouter, Kilo, LLM7, NVIDIA, Pollinations · `check:models` พลาด 3 ข้อ (title ของปุ่ม) เหมือนใน HEAD
+> **ยังไม่ตรวจกับของจริง:** openai, anthropic, google, deepseek, grok, mistral, zai, zro, tokenharbor, tokenrouter, cloudflare (ต้องใช้คีย์) · coarena ปิดปรับปรุง · Windows
+> **ค้างตัดสินใจ:** NVIDIA จำกัดรุ่นใหม่ 12 ตัว · id NVIDIA ในตาราง 3 ตัว (DeepSeek) ไม่อยู่ในรายการสดแล้ว · Pollinations ยังบังคับคีย์
+
+> **สาเหตุ:** `app/src/zai.js` เหมาว่า `ZAI_PLAN = 'paid'` ทุกแถว (คอมเมนต์เดิมเขียนว่า "There is no free tier to detect") และไม่มี id ฟรีอยู่ในตารางเลย
+> **แก้:** เพิ่ม `glm-4.7-flash` / `glm-4.5-flash` (ข้อความ) และ `glm-4.6v-flash` (ดูรูป) พร้อม `plan: 'free'` · `zaiModelEntries()` ใช้ `m.plan || ZAI_PLAN` และไม่ใส่ราคาในแถวฟรี · ตัวจับ vision รับ `v` ที่อยู่กลาง id (`glm-4.6v-flash`)
+> **ไม่แตะ:** `glm-5.3-flash` ยัง paid ($0.15/$0.50 ตามหน้า pricing ของ z.ai) · id ใหม่ที่ยังไม่รู้จักยัง paid (ไม่เดาฟรี)
+> **เทสต์:** `npm test` 148/148 · `check:sara` ผ่าน · แก้เทสต์เก่าที่คาดหวัง "ทุกแถว paid" ใน `selftest-new-providers.js` / `selftest-openai.js` / `selftest-model-filter.js`
+> **ยังไม่ลอง:** บัญชี z.ai จริง (ต้องมี key) และ Windows · **ยังไม่ commit / ไม่ขยับเวอร์ชัน**
+
 > **📌 2026-12-14 (Ubuntu) — ปล่อย v0.9.25 แล้ว (คำสั่ง "commit push ปล่อย update")**
+> ## 2026-12-14 — ตรวจต้นเหตุรายการโมเดลไม่ตรง (ยังไม่แก้ รอผู้ใช้สั่ง)
+> ชื่อ/ป้ายฟรี/vision พิมพ์มือใน `src/<provider>.js` รายการสดใช้กรอง id เป็นหลัก ⇒ ปุ่มดึงรายการไม่เปลี่ยนชื่อ · ดึงไม่ได้แล้วถอยไปรายการพิมพ์มือโดยไม่แจ้ง
+> หลักฐาน: Pollinations แอปแสดง "GPT-OSS 20B" แต่ `text.pollinations.ai/models` บอก "GPT-6 Luna, no reasoning (Azure)"
+> เสนอ: ใช้ข้อมูลสดก่อน (ไม่มีชื่อ → แสดง id) · ปุ่มรายงานรายเจ้าว่าสำเร็จ/ใช้ของเก่า · สคริปต์เทียบกับ API จริงก่อนปล่อยรุ่น
+
 > commit `6a0040e` + แท็ก `v0.9.25` · CI success · Release success · Prune success · `NTAPI-releases` เหลือ v0.9.25 รุ่นเดียว
 > `NTAPI-Setup-0.9.25.exe` 230,181,810 bytes · sha256 `683fe056…` · `latest.yml` + `.blockmap` ขึ้นครบ
 > เนื้อรุ่น: ผู้ช่วยทำงานในแชทเดียวกัน · โมเดลฟรี FreePi ครบ 10 ตัว · ตรวจรายการโมเดลเองตอนเปิดโปรแกรม · แถวถามโมเดลอื่นพร้อมโลโก้

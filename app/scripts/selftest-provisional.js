@@ -17,7 +17,7 @@
  */
 'use strict';
 
-const { provisionalRows, MAX_PROVISIONAL } = require('../src/provisional');
+const { provisionalRows } = require('../src/provisional');
 const { withModelCapabilities } = require('../src/model-vision');
 const { resolveDeepSeekModels } = require('../src/deepseek');
 const { resolveNvidiaModels } = require('../src/nvidia');
@@ -65,7 +65,7 @@ async function main() {
   check('a guess is text-only by default', rows.every((m) => m.vision === false));
   check('no invented price', rows.every((m) => m.cost === null));
   const many = provisionalRows({ live: Array.from({ length: 60 }, (_, i) => `m${i}`), contextWindow: 1, maxTokens: 1 });
-  check('the list is capped', many.length === MAX_PROVISIONAL, String(many.length));
+  check('no id is cut off', many.length === 60, String(many.length));
   const alt = provisionalRows({ live: ['x'], rows: [{ id: 'x', inputTokenLimit: 777, outputTokenLimit: 88 }] });
   check('a provider that names the window its own way is read', alt[0].contextWindow === 777 && alt[0].maxTokens === 88);
 
@@ -77,7 +77,7 @@ async function main() {
   const nv = await resolveNvidiaModels('k', {
     fetchImpl: stub(['nvidia/new-a', 'nvidia/new-b', ...Array.from({ length: 40 }, (_, i) => `nvidia/x${i}`)]),
   });
-  check('nvidia keeps the newest handful', nv.length === 12, String(nv.length));
+  check('nvidia keeps every chat id', nv.length === 42, String(nv.length));
 
   const an = await resolveAnthropicModels('k', { fetchImpl: stub(['claude-3-5-sonnet-20241022', 'claude-6-opus-20270101']) });
   check('anthropic keeps an unnamed claude', an.some((m) => m.id === 'claude-6-opus-20270101'), ids(an));

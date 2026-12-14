@@ -23,6 +23,8 @@
 
 const { catalogCapabilities } = require('./model-vision');
 
+const { fallback } = require('./catalog-facts');
+
 const OPENROUTER_PROVIDER = 'openrouter';
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 const OPENROUTER_PLAN = 'paid';
@@ -228,18 +230,19 @@ async function resolveOpenRouterModels(rawKey, { fetchImpl } = {}) {
   if (doFetch === fetch) init.signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 
   let live = [];
+  let why = 'the list was empty';
   try {
     const res = await doFetch(`${OPENROUTER_BASE_URL}/models`, init);
     if (res.ok) {
       const body = await res.json();
       live = Array.isArray(body?.data) ? body.data : [];
-    }
-  } catch {
-    return OPENROUTER_MODEL_CANDIDATES.slice();
+    } else why = `HTTP ${res.status}`;
+  } catch (err) {
+    return fallback(OPENROUTER_MODEL_CANDIDATES, err?.message);
   }
 
   const models = live.map(openrouterRowToModel).filter(Boolean);
-  return models.length ? models : OPENROUTER_MODEL_CANDIDATES.slice();
+  return models.length ? models : fallback(OPENROUTER_MODEL_CANDIDATES, why);
 }
 
 module.exports = {

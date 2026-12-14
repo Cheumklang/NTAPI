@@ -19,6 +19,8 @@
 
 const { provisionalRows } = require('./provisional');
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const DEEPSEEK_PROVIDER = 'deepseek';
 const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 const REQUEST_TIMEOUT_MS = 12000;
@@ -171,18 +173,9 @@ async function resolveDeepSeekModels(rawKey, { fetchImpl } = {}) {
   const check = await checkDeepSeekKey(key, { fetchImpl });
   if (check.ok) {
     const live = new Set(check.ids || []);
-    const matched = DEEPSEEK_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) => {
-      const listed = (check.models || []).find((row) => row?.id === m.id);
-      // `/models` reports the real window and cap per account; use them when
-      // they are numbers, and stay with the published values when they are not.
-      const contextWindow = Number(listed?.context_window);
-      const maxTokens = Number(listed?.max_output_tokens);
-      return {
-        ...m,
-        contextWindow: Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : m.contextWindow,
-        maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
-      };
-    });
+    const matched = DEEPSEEK_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) =>
+      withLive(m, (check.models || []).find((row) => row?.id === m.id))
+    );
     // A new id (`deepseek-v5`…) appears on `/models` before a release names it;
     // it joins the picker as text-only so it cannot be handed a picture.
     const fresh = provisionalRows({
@@ -193,10 +186,9 @@ async function resolveDeepSeekModels(rawKey, { fetchImpl } = {}) {
       maxTokens: DEEPSEEK_MODEL_CANDIDATES[0].maxTokens,
     });
     const out = matched.concat(fresh);
-    return out.length ? out : [DEEPSEEK_MODEL_CANDIDATES[0]];
+    return out.length ? out : fallback([DEEPSEEK_MODEL_CANDIDATES[0]], 'the list was empty');
   }
-  if (check.offline) return [DEEPSEEK_MODEL_CANDIDATES[0]];
-  return [];
+  return fallback(check.offline ? [DEEPSEEK_MODEL_CANDIDATES[0]] : [], check.error);
 }
 
 module.exports = {

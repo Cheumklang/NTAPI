@@ -149,7 +149,7 @@ function normalizeModel(raw) {
     contextWindow: finiteOr(raw?.context_length, DEFAULT_CONTEXT_WINDOW),
     maxTokens: finiteOr(raw?.max_completion_tokens, finiteOr(raw?.max_tokens, DEFAULT_MAX_TOKENS)),
     vision: Boolean(raw?.capabilities?.vision),
-    ...(capabilities.tools || capabilities.reasoning ? { capabilities } : {}),
+    ...(capabilities.tools !== undefined || capabilities.reasoning ? { capabilities } : {}),
     pricing,
   };
   const tier = planFromFreeTier(model);

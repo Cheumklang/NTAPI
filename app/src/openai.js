@@ -15,13 +15,16 @@
 
 const { provisionalRows } = require('./provisional');
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const OPENAI_PROVIDER = 'openai';
 const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 // Not chat routes: /v1/models also lists embeddings, TTS, whisper, images.
 const NON_CHAT_ID = /(embed|moderation|tts|whisper|dall|audio|realtime|transcri|image|sora|davinci|babbage)/;
 // Real chat ids, but not a general chat route: web search, a specialised
 // vertical, the live/voice aliases and the dated snapshots of an alias.
-const SPECIAL_ID = /(-search-api$|-healthcare$|^gpt-live|^chatgpt-|-\d{4}-\d{2}-\d{2}$)/;
+const SPECIAL_ID = /(-search-api$|-healthcare$|^gpt-live|^chatgpt-)/;
+const DATED_ID = /-\d{4}-\d{2}-\d{2}$/;
 const REQUEST_TIMEOUT_MS = 12000;
 
 /** gpt-6.2-sol → 6.2 · o3 → 3 · chat-latest → 0 */
@@ -36,8 +39,10 @@ function newestFirst(a, b) {
 }
 
 /** A chat id this endpoint can talk to (not an embedding, TTS, image route). */
-function chatId(id) {
-  return /^(gpt|chat)-|^o\d/.test(id) && !NON_CHAT_ID.test(id) && !SPECIAL_ID.test(id);
+function chatId(id, live) {
+  if (NON_CHAT_ID.test(id) || SPECIAL_ID.test(id)) return false;
+  // A dated snapshot repeats its alias; without an alias it is the only way in.
+  return !(DATED_ID.test(id) && live?.has(id.replace(DATED_ID, '')));
 }
 
 const OPENAI_MODEL_CANDIDATES = [
@@ -210,19 +215,12 @@ async function resolveOpenaiModels(rawKey, { fetchImpl } = {}) {
   if (!key) return [];
 
   const check = await checkOpenaiKey(key, { fetchImpl });
-  if (!check.ok) return [OPENAI_MODEL_CANDIDATES[0]];
+  if (!check.ok) return fallback([OPENAI_MODEL_CANDIDATES[0]], check.error);
 
   const live = new Set(check.ids || []);
-  const matched = OPENAI_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) => {
-    const listed = (check.models || []).find((row) => row?.id === m.id);
-    const contextWindow = Number(listed?.context_window);
-    const maxTokens = Number(listed?.max_output_tokens);
-    return {
-      ...m,
-      contextWindow: Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : m.contextWindow,
-      maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
-    };
-  });
+  const matched = OPENAI_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) =>
+    withLive(m, (check.models || []).find((row) => row?.id === m.id))
+  );
   // This account lists ~100 ids and adds generations faster than a hand list
   // can follow (`gpt-6.2-sol`, `gpt-5.3-codex`), so every live chat id the hand
   // list does not name joins the picker with the image part — every chat model
@@ -236,10 +234,10 @@ async function resolveOpenaiModels(rawKey, { fetchImpl } = {}) {
     contextWindow: OPENAI_MODEL_CANDIDATES[0].contextWindow,
     maxTokens: OPENAI_MODEL_CANDIDATES[0].maxTokens,
     vision: () => true,
-    accept: chatId,
+    accept: (id) => chatId(id, live),
   });
   const out = matched.concat(fresh);
-  return out.length ? out : [OPENAI_MODEL_CANDIDATES[0]];
+  return out.length ? out : fallback([OPENAI_MODEL_CANDIDATES[0]], 'the list was empty');
 }
 
 module.exports = {

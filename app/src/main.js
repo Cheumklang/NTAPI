@@ -244,7 +244,7 @@ const { checkMistralKey, MISTRAL_BASE_URL } = require('./mistral');
 const { checkOpenaiKey, OPENAI_BASE_URL } = require('./openai');
 const { checkGrokKey, GROK_BASE_URL } = require('./grok');
 const { PROVIDER_APIS } = require('./provider-apis');
-const { checkPollinationsKey, POLLINATIONS_BASE_URL } = require('./pollinations');
+const { checkPollinationsKey } = require('./pollinations');
 const { focusExistingWindow } = require('./single-instance');
 const { isUserAbort } = require('./turn-abort');
 const { createLoopGuard } = require('./thinking-loop');
@@ -5048,14 +5048,18 @@ async function coarenaStatus() {
  */
 async function refreshAllCatalogs({ startup = false } = {}) {
   let counts = {};
+  let hidden = {};
   const errors = [];
   let tabsTouched = 0;
+  // One moment for every chat: the first one reads the lists, the rest share them.
+  const since = Date.now();
   for (const [tabId, tab] of tabs) {
     if (typeof tab.handle?.refreshCatalogs !== 'function') continue;
     try {
-      const res = await tab.handle.refreshCatalogs();
+      const res = await tab.handle.refreshCatalogs({ since });
       if (!tabsTouched) {
         counts = res.counts || {};
+        hidden = res.hidden || {};
         errors.push(...(res.errors || []));
       }
       tabsTouched += 1;
@@ -5067,7 +5071,7 @@ async function refreshAllCatalogs({ startup = false } = {}) {
     if (startup && (tab.busy || tab.handle.session?.isStreaming)) continue;
     sendTab(tabId, 'agent:history', { state: tabState(tabId) });
   }
-  return { ok: errors.length === 0, counts, errors, tabs: tabsTouched };
+  return { ok: errors.length === 0, counts, hidden, errors, tabs: tabsTouched };
 }
 ipcMain.handle('models:refresh', () => refreshAllCatalogs());
 

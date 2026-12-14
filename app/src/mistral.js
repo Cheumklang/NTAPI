@@ -15,6 +15,8 @@
 
 const { provisionalRows } = require('./provisional');
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const MISTRAL_PROVIDER = 'mistral';
 const MISTRAL_BASE_URL = 'https://api.mistral.ai/v1';
 const REQUEST_TIMEOUT_MS = 12000;
@@ -174,18 +176,14 @@ async function resolveMistralModels(rawKey, { fetchImpl } = {}) {
 
   const check = await checkMistralKey(key, { fetchImpl });
   if (check.ok) {
-    const live = new Set(check.ids || []);
-    const matched = MISTRAL_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) => {
-      const listed = (check.models || []).find((row) => row?.id === m.id);
-      const contextWindow = Number(listed?.context_window);
-      const maxTokens = Number(listed?.max_output_tokens);
-      return {
-        ...m,
-        contextWindow:
-          Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : m.contextWindow,
-        maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
-      };
+    const chats = (check.models || []).filter((row) => {
+      const stated = row?.capabilities?.completion_chat;
+      return typeof stated === 'boolean' ? stated : !NON_CHAT_ID.test(String(row?.id || ''));
     });
+    const live = new Set(chats.map((row) => row.id));
+    const matched = MISTRAL_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) =>
+      withLive(m, (check.models || []).find((row) => row?.id === m.id))
+    );
 
     // New chat ids appear on the account before a release names them. Keep them
     // with the family floor; embeddings, OCR, moderation and audio are not chat
@@ -197,14 +195,13 @@ async function resolveMistralModels(rawKey, { fetchImpl } = {}) {
       contextWindow: 128000,
       maxTokens: 8192,
       vision: (id) => /^pixtral/.test(id),
-      accept: (id) => !NON_CHAT_ID.test(id),
     });
 
+    // New ids take the tier's `free` (see the top of this file), like the rest.
     const out = matched.concat(fresh);
-    return out.length ? out : [MISTRAL_MODEL_CANDIDATES[0]];
+    return out.length ? out : fallback([MISTRAL_MODEL_CANDIDATES[0]], 'the list was empty');
   }
-  if (check.offline) return [MISTRAL_MODEL_CANDIDATES[0]];
-  return [];
+  return fallback(check.offline ? [MISTRAL_MODEL_CANDIDATES[0]] : [], check.error);
 }
 
 module.exports = {

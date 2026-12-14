@@ -124,6 +124,7 @@ const TESTS = [
   'selftest-model-filter.js',
   'selftest-ask-model.js',
   'selftest-helper-agent.js',
+  'selftest-catalog-facts.js',
   'selftest-prompt-mode.js',
   'selftest-provider-errors.js',
   'selftest-reset-session.js',

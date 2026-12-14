@@ -1,31 +1,33 @@
 'use strict';
 
 /**
- * Pollinations.ai (pollinations.ai) provider — free, OpenAI-compatible.
+ * Pollinations.ai (pollinations.ai) provider — OpenAI-compatible, billed in Pollen.
  *
- * Pollinations serves open-weight models over an OpenAI-compatible endpoint at
- * `text.pollinations.ai/openai`. The service is free with rate limits; an API
- * key raises the limits but is not required for basic use. This app requires a
- * key to keep every provider uniform — the key is the rate-limit token from
- * the user's Pollinations account.
+ * Uses `gen.pollinations.ai`, the API that keys from enter.pollinations.ai work
+ * on. The old `text.pollinations.ai/openai` address is the keyless "Classic API":
+ * it takes 16,000 characters at most, which this app's system prompt and tools
+ * exceed by themselves, so every message failed there with 413 (2026-12-15).
  *
- * The catalog is resolved from `/openai/models` per session. The hand list
- * below is only what the picker falls back to when the catalog cannot be read.
+ * The list is read from `/v1/models` with the key, so it carries only what that
+ * key may use. The hand row below only shapes the provider config.
  */
 
+const { fallback } = require('./catalog-facts');
+
 const POLLINATIONS_PROVIDER = 'pollinations';
-const POLLINATIONS_BASE_URL = 'https://text.pollinations.ai/openai';
+const POLLINATIONS_HOST = 'https://gen.pollinations.ai';
+const POLLINATIONS_BASE_URL = `${POLLINATIONS_HOST}/v1`;
 const REQUEST_TIMEOUT_MS = 12000;
 
 const POLLINATIONS_MODEL_CANDIDATES = [
   {
-    id: 'openai-fast',
-    name: 'GPT-OSS 20B (via Pollinations)',
+    id: 'openai/gpt-5.4-nano',
+    name: 'GPT-5.4 Nano',
     contextWindow: 128000,
     maxTokens: 4096,
-    vision: false,
-    plan: 'free',
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    vision: true,
+    plan: 'paid',
+    cost: { input: 0.15, output: 0.9375, cacheRead: 0.015, cacheWrite: 0 },
   },
 ];
 
@@ -43,7 +45,7 @@ function pollinationsProviderConfig({ apiKey, models }) {
       compat: { supportsDeveloperRole: false },
       input: m.vision ? ['text', 'image'] : ['text'],
       reasoning: false,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      cost: m.cost || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       contextWindow: m.contextWindow || 128000,
       maxTokens: m.maxTokens || 4096,
     })),
@@ -56,9 +58,9 @@ function pollinationsModelEntries(models) {
     provider: POLLINATIONS_PROVIDER,
     id: m.id,
     name: m.name,
-    plan: 'free',
-    planNote: '',
-    cost: null,
+    plan: m.plan || 'unknown',
+    planNote: m.planNote || '',
+    cost: m.cost || null,
   }));
 }
 
@@ -70,40 +72,76 @@ async function checkPollinationsKey(rawKey, { fetchImpl } = {}) {
   const init = { headers: { accept: 'application/json', authorization: `Bearer ${key}` } };
   if (doFetch === fetch) init.signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 
-  let res;
-  try {
-    res = await doFetch(`${POLLINATIONS_BASE_URL}/models`, init);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return {
-      ok: false,
-      offline: true,
-      status: 0,
-      error: `Could not reach Pollinations — check your connection (${message}).`,
-    };
-  }
-
-  if (res.ok) {
-    let ids = [];
-    let models = [];
+  const offline = (err) => ({
+    ok: false,
+    offline: true,
+    status: 0,
+    error: `Could not reach Pollinations — check your connection (${err instanceof Error ? err.message : String(err)}).`,
+  });
+  const refused = async (res) => {
+    let message = `HTTP ${res.status}`;
     try {
       const body = await res.json();
-      const data = Array.isArray(body?.data) ? body.data : [];
-      ids = data.map((m) => m?.id).filter(Boolean);
-      models = data;
+      message = body?.error?.message || body?.message || message;
     } catch {}
-    return { ok: true, status: res.status, ids, models };
-  }
+    return { ok: false, status: res.status, error: String(message).split(key).join('[key]') };
+  };
 
-  let message = `HTTP ${res.status}`;
+  // The model list answers anybody, so only `/account/key` can prove the key.
   try {
-    const body = await res.json();
-    message = body?.error?.message || body?.message || message;
-  } catch {}
+    const who = await doFetch(`${POLLINATIONS_HOST}/account/key`, init);
+    if (!who.ok) return refused(who);
+    const info = await who.json().catch(() => null);
+    if (info?.valid === false) return { ok: false, status: 401, error: 'Pollinations says this key is not valid.' };
+    const res = await doFetch(`${POLLINATIONS_BASE_URL}/models`, init);
+    if (!res.ok) return refused(res);
+    const body = await res.json().catch(() => null);
+    const models = Array.isArray(body?.data) ? body.data : [];
+    return { ok: true, status: res.status, ids: models.map((m) => m?.id).filter(Boolean), models };
+  } catch (err) {
+    return offline(err);
+  }
+}
+
+/** A row the chat endpoint answers in text. Pictures, sound and video are other APIs. */
+function isChatRow(row) {
+  const out = row?.output_modalities;
+  return (
+    Boolean(row?.id) &&
+    (row.supported_endpoints || []).includes('/v1/chat/completions') &&
+    (!Array.isArray(out) || (out.length === 1 && out[0] === 'text'))
+  );
+}
+
+/** Pollen is priced in US dollars per token; the picker shows dollars per million. */
+function toModel(row) {
+  const pricing = row.pricing || {};
+  const perMillion = (v) => Math.round((Number(v) || 0) * 1e12) / 1e6;
+  const priced = Object.entries(pricing).filter(([k]) => k !== 'currency');
+  const free = !row.paid_only && priced.length > 0 && priced.every(([, v]) => Number(v) === 0);
+  const cost = {
+    input: perMillion(pricing.promptTextTokens),
+    output: perMillion(pricing.completionTextTokens),
+    cacheRead: perMillion(pricing.promptCachedTokens),
+    cacheWrite: 0,
+  };
+  const title = row.title || row.id;
+  const has = (name) => (row.capabilities || []).includes(name);
   return {
-    ok: false,
-    status: res.status,
-    error: String(message).split(key).join('[key]'),
+    id: row.id,
+    // Community rows are run by other users and often reuse an official name.
+    name: row.community ? `${title} (community: ${String(row.id).split('/')[1]})` : title,
+    community: Boolean(row.community),
+    contextWindow: Number(row.context_length) > 0 ? Number(row.context_length) : 128000,
+    maxTokens: Number(row.top_provider?.max_completion_tokens) || 4096,
+    vision: (row.input_modalities || []).includes('image'),
+    capabilities: {
+      tools: has('tool_calling') || (row.supported_parameters || []).includes('tools'),
+      reasoning: has('reasoning'),
+    },
+    plan: free ? 'free' : 'paid',
+    planNote: free || !priced.length ? '' : `$${cost.input.toFixed(2)}/$${cost.output.toFixed(2)}`,
+    cost,
   };
 }
 
@@ -112,26 +150,11 @@ async function resolvePollinationsModels(rawKey, { fetchImpl } = {}) {
   if (!key) return [];
 
   const check = await checkPollinationsKey(key, { fetchImpl });
-  if (check.ok) {
-    const live = new Set(check.ids || []);
-    // Include candidates that are live, plus any live models not in candidates.
-    const known = POLLINATIONS_MODEL_CANDIDATES.filter((m) => live.has(m.id));
-    const knownIds = new Set(known.map((m) => m.id));
-    const extra = (check.models || [])
-      .filter((row) => row?.id && !knownIds.has(row.id))
-      .map((row) => ({
-        id: row.id,
-        name: row.name || row.id,
-        contextWindow: 128000,
-        maxTokens: 4096,
-        vision: false,
-        plan: 'free',
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      }));
-    return [...known, ...extra];
-  }
-  if (check.offline) return [POLLINATIONS_MODEL_CANDIDATES[0]];
-  return [];
+  if (!check.ok) return fallback(check.offline ? [POLLINATIONS_MODEL_CANDIDATES[0]] : [], check.error);
+  const rows = (check.models || []).filter(isChatRow).map(toModel);
+  // Official models first; the API's own order is kept inside each group.
+  rows.sort((a, b) => Number(a.community) - Number(b.community));
+  return rows.length ? rows : fallback([], 'the list was empty');
 }
 
 module.exports = {

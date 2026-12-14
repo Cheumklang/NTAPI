@@ -1582,6 +1582,7 @@ html[data-theme='dark'] .model-group-head:hover { background: #1c2231; }
 .model-refresh[aria-busy='true'] svg { animation: model-refresh-spin 900ms linear infinite; }
 @keyframes model-refresh-spin { to { transform: rotate(360deg); } }
 .model-refresh-note {
+  white-space: pre-line;
   padding: 8px 10px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
@@ -8849,3 +8850,6 @@ html[data-theme='light'] {
 /* Two marks are drawn in white and vanish on a light page. */
 html[data-theme='light'] .provider-mini[src$='coarena.svg'],
 html[data-theme='light'] .provider-mini[src$='zro.svg'] { background: #16181f; }
+
+/* The provider publishes no price and the app's table has none: neither colour. */
+.model-plan.unknown { border: 1px dashed var(--muted, #8a8f98); color: var(--muted, #8a8f98); background: transparent; }

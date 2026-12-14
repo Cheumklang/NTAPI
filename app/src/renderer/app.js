@@ -4040,6 +4040,7 @@ const PLAN_NOTE_KEYS = {
 
 function planText(model) {
   if (FPProvider.modelPlan(model) === 'free') return t('planFree');
+  if (FPProvider.modelPlan(model) === 'unknown') return t('planUnknown');
   const note = String(model?.planNote || '').trim();
   if (!note) return t('planPaid');
   return PLAN_NOTE_KEYS[note] ? t(PLAN_NOTE_KEYS[note]) : note;
@@ -4083,7 +4084,7 @@ function modelOptionButton(model, current) {
   // Provider, plan words and the id are all searchable, so "coarena" narrows
   // the whole list and "paid" (or "เสียเงิน") narrows to the rows that cost.
   row.dataset.search =
-    `${provider} ${name} ${model.id} ${plan} ${plan === 'paid' ? 'paid เสียเงิน' : 'free ฟรี'}`.toLowerCase();
+    `${provider} ${name} ${model.id} ${plan} ${{ paid: 'paid เสียเงิน', unknown: 'unknown ไม่ทราบราคา', free: 'free ฟรี' }[plan]}`.toLowerCase();
   row.tabIndex = -1;
   row.setAttribute('aria-description', capabilities.map(([, label]) => label).join(', '));
 
@@ -4118,9 +4119,9 @@ function modelOptionButton(model, current) {
     chip.title = unlimited ? t('planUnlimitedTitle') : t('planUsageTitle', { x: model.usageX });
     row.appendChild(chip);
   }
-  if (plan === 'paid') {
+  if (plan !== 'free') {
     const badge = document.createElement('span');
-    badge.className = 'model-plan paid';
+    badge.className = `model-plan ${plan}`;
     badge.textContent = planText(model);
     row.appendChild(badge);
   }
@@ -4215,7 +4216,7 @@ function renderModelMenu(models, current) {
 
       const sub = document.createElement('div');
       sub.className = `model-section-head ${part.plan}`;
-      sub.textContent = part.plan === 'paid' ? t('planSectionPaid') : t('planSectionFree');
+      sub.textContent = t({ paid: 'planSectionPaid', unknown: 'planUnknown', free: 'planSectionFree' }[part.plan]);
       const subCount = document.createElement('span');
       subCount.className = 'model-section-count';
       subCount.textContent = String(part.models.length);
@@ -4644,17 +4645,35 @@ modelRefresh.addEventListener('click', async () => {
   try {
     const res = await api.modelsRefresh();
     const counts = Object.entries(res?.counts || {}).filter(([, n]) => Number(n) > 0);
-    const failed = (Array.isArray(res?.errors) ? res.errors : []).map((e) => label(e.provider));
-    const parts = counts.map(([provider, n]) => `${label(provider)} ${n}`);
+    // Each one with its reason: "failed" alone leaves nothing to act on.
+    const failed = (Array.isArray(res?.errors) ? res.errors : []).map(
+      (e) => {
+        const what = typeof e.kept === 'boolean' ? ` · ${t(e.kept ? 'modelRefreshKept' : 'modelRefreshNoList')}` : '';
+        return `${label(e.provider)} (${String(e.error || '').slice(0, 80)}${what})`;
+      }
+    );
+    let anyHidden = false;
+    // FreePi is two providers under one name: one total, not the name twice.
+    const totals = new Map();
+    for (const [provider, n] of counts) {
+      const hidden = Number(res?.hidden?.[provider]) || 0;
+      anyHidden ||= hidden > 0;
+      const sum = totals.get(label(provider)) || { n: 0, hidden: 0 };
+      totals.set(label(provider), { n: sum.n + n, hidden: sum.hidden + hidden });
+    }
+    const parts = [...totals].map(
+      ([name, { n, hidden }]) => `${name} ${n}${hidden > 0 ? ` (${t('modelRefreshHidden')} ${hidden})` : ''}`
+    );
     if (!parts.length && !failed.length) {
       modelRefreshNote.textContent = t('modelRefreshNone');
     } else {
       modelRefreshNote.textContent = [
         parts.join(' · '),
         failed.length ? `${t('modelRefreshFailed')}: ${failed.join(', ')}` : '',
+        anyHidden ? t('modelRefreshHiddenWhy') : '',
       ]
         .filter(Boolean)
-        .join(' — ');
+        .join('\n');
       modelRefreshNote.classList.toggle('error', failed.length > 0);
     }
   } catch {
@@ -6047,7 +6066,8 @@ function paintAskModel() {
   const box = el('askModelList');
   if (!box) return;
   box.textContent = '';
-  for (const [id, label] of ASK_MODEL_PROVIDERS) {
+  // A-Z by the name on screen, so a provider added later needs no special place.
+  for (const [id, label] of [...ASK_MODEL_PROVIDERS].sort((x, y) => x[1].localeCompare(y[1], 'en'))) {
     const row = document.createElement('label');
     row.className = 'slide-switch';
     const input = document.createElement('input');
@@ -9248,7 +9268,7 @@ el('pollinationsRemove')?.addEventListener('click', () => {
 });
 
 el('pollinationsGetKey')?.addEventListener('click', () => {
-  api.openExternal('https://pollinations.ai/').catch(() => {});
+  api.openExternal('https://enter.pollinations.ai/keys').catch(() => {});
 });
 
 el('googleSave')?.addEventListener('click', async () => {
@@ -15641,6 +15661,7 @@ Object.assign(STRINGS.en, {
   noModelsMatch: 'No models match',
   planFree: 'Free',
   planPaid: 'Paid',
+  planUnknown: 'Price unknown',
   planFreeTier: 'free daily quota',
   planFreeTierTitle: 'Runs on the account\u2019s free daily allowance; billed per token after it is spent',
   planLabel: 'Cost',
@@ -15686,6 +15707,10 @@ Object.assign(STRINGS.en, {
     'Read the latest model list from every provider whose key is saved here. A few network calls, no tokens used, and no key ever leaves this machine.',
   modelRefreshBusy: 'Reading the latest lists…',
   modelRefreshFailed: 'could not be read',
+  modelRefreshHidden: 'hidden',
+  modelRefreshKept: 'showing the last list read',
+  modelRefreshNoList: 'no list to show',
+  modelRefreshHiddenWhy: 'Hidden models cannot call tools, have too small a context, or failed here recently.',
   modelRefreshNone: 'No provider with a saved key to update.',
   ntfyTitle: 'Notifications and commands by link',
   ntfyStateLive: 'listening',
@@ -15849,6 +15874,7 @@ Object.assign(STRINGS.th, {
   noModelsMatch: 'ไม่พบโมเดลที่ตรงกัน',
   planFree: 'ฟรี',
   planPaid: 'เสียเงิน',
+  planUnknown: 'ไม่ทราบราคา',
   planFreeTier: 'มีโควต้าฟรี',
   planFreeTierTitle: 'ใช้โควต้าฟรีรายวันของบัญชี · เกินแล้วคิดตามโทเคน',
   planLabel: 'ค่าใช้จ่าย',
@@ -15894,6 +15920,10 @@ Object.assign(STRINGS.th, {
     'ดึงรายการโมเดลล่าสุดจากทุกค่ายที่บันทึกคีย์ไว้ในเครื่องนี้ · ยิงเครือข่ายนับครั้ง · ไม่ใช้โทเคน และคีย์ไม่ออกจากเครื่อง',
   modelRefreshBusy: 'กำลังดึงรายการล่าสุด…',
   modelRefreshFailed: 'ดึงไม่ได้',
+  modelRefreshHidden: 'ซ่อน',
+  modelRefreshKept: 'ใช้รายการล่าสุดที่เคยดึงได้',
+  modelRefreshNoList: 'ยังไม่มีรายการให้แสดง',
+  modelRefreshHiddenWhy: 'ตัวที่ซ่อน = เรียกเครื่องมือไม่ได้ context เล็กเกินไป หรือเพิ่งเรียกไม่สำเร็จ',
   modelRefreshNone: 'ยังไม่มีค่ายที่บันทึกคีย์ไว้ให้อัปเดต',
   ntfyTitle: 'แจ้งเตือน/สั่งงานผ่านลิงก์',
   ntfyStateLive: 'กำลังฟังอยู่',

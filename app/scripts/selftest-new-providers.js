@@ -132,8 +132,12 @@ async function main() {
       ZAI_MODEL_CANDIDATES.every((m) => !m.cost || m.cost.input > 0)
   );
   check(
-    'z.ai: a row with no price still says paid',
-    zaiModelEntries(ZAI_MODEL_CANDIDATES).every((e) => e.plan === 'paid' && typeof e.planNote === 'string')
+    'z.ai: only the Flash tier is free, every other row says paid',
+    zaiModelEntries(ZAI_MODEL_CANDIDATES).every(
+      (e) => typeof e.planNote === 'string' && (e.plan === 'paid' ? true : e.plan === 'free' && e.planNote === '')
+    ) &&
+      zaiModelEntries(ZAI_MODEL_CANDIDATES).filter((e) => e.plan === 'free').map((e) => e.id).join(',') ===
+        'glm-4.7-flash,glm-4.5-flash,glm-4.6v-flash'
   );
   check(
     'z.ai: text rows carry no image part, V rows do',
@@ -147,7 +151,7 @@ async function main() {
     zaiConfig.models.every((m) => m.cost && Number.isFinite(m.cost.input))
   );
   const zaiEntries = zaiModelEntries(ZAI_MODEL_CANDIDATES);
-  check('z.ai: entries are tagged paid', zaiEntries.every((e) => e.plan === 'paid'));
+  check('z.ai: entries carry their own plan', zaiEntries.every((e) => e.plan === 'free' || e.plan === 'paid'));
   check('z.ai: entries name their provider', zaiEntries.every((e) => e.provider === ZAI_PROVIDER));
 
   const zaiOk = stubFetch(() => jsonResponse({ data: [{ id: 'glm-4.6' }, { id: 'glm-4.5-air' }] }));
@@ -521,7 +525,7 @@ async function main() {
   check('kilo: Auto Free displays the tool and reasoning capabilities from the catalog',
     refreshedAuto?.capabilities?.tools === true && refreshedAuto?.capabilities?.reasoning === true);
   check('kilo: catalog rows without capability metadata do not guess tool or reasoning support',
-    kiloResolved[0].capabilities?.tools === false && kiloResolved[0].capabilities?.reasoning === false);
+    !kiloResolved[0].capabilities?.tools && !kiloResolved[0].capabilities?.reasoning);
   check('kilo: no key means no catalog', (await resolveKiloModels('')).length === 0);
   const kiloDynamic = kiloRowToModel({
     id: 'kilo-auto/efficient',
@@ -675,7 +679,7 @@ async function main() {
   const pollCfg = pollinationsProviderConfig({ apiKey: KEY, models: POLLINATIONS_MODEL_CANDIDATES });
   check(
     'pollinations: config points at the real endpoint',
-    pollCfg.baseUrl === 'https://text.pollinations.ai/openai' && pollCfg.api === 'openai-completions'
+    pollCfg.baseUrl === 'https://gen.pollinations.ai/v1' && pollCfg.api === 'openai-completions'
   );
   check(
     'pollinations: config carries the key and models',
@@ -685,7 +689,7 @@ async function main() {
   const pollEntries = pollinationsModelEntries(POLLINATIONS_MODEL_CANDIDATES);
   check(
     'pollinations: entries tagged with provider and plan',
-    pollEntries[0].provider === 'pollinations' && pollEntries[0].plan === 'free'
+    pollEntries[0].provider === 'pollinations' && pollEntries[0].plan === 'paid'
   );
 
   const pollPlan = planProviders({

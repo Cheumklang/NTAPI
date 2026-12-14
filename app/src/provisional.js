@@ -2,6 +2,8 @@
 
 const { catalogCapabilities } = require('./model-vision');
 
+const { liveFacts } = require('./catalog-facts');
+
 /**
  * A catalog row for an id the hand list does not name yet.
  *
@@ -12,12 +14,10 @@ const { catalogCapabilities } = require('./model-vision');
  * refuses and kills the turn mid-flight, while a wrong `vision: false` only
  * means pictures wait for the next release.
  *
- * The cap matters for a provider whose catalog runs to hundreds of ids
- * (NVIDIA): the picker must not bury the rows someone actually chose. `sort` is
- * off for a provider that hands its ids newest-first, where alphabetical order
- * would let the cap eat the new rows.
+ * There is no cap: a cap silently cut the newest models off (Mistral, Gemini,
+ * OpenAI and NVIDIA all hit it, 2026-12-15). `sort` is off for a provider that
+ * hands its ids newest-first.
  */
-const MAX_PROVISIONAL = 20;
 
 function provisionalRows({
   live,
@@ -27,7 +27,6 @@ function provisionalRows({
   maxTokens,
   vision = () => false,
   accept = () => true,
-  limit = MAX_PROVISIONAL,
   sort = true,
 } = {}) {
   const named = new Set(known || []);
@@ -36,7 +35,6 @@ function provisionalRows({
   for (const id of sort ? ids.sort() : ids) {
     if (!id || named.has(id) || !accept(id)) continue;
     named.add(id);
-    if (out.length >= limit) break;
     const listed = (rows || []).find((row) => row && row.id === id) || {};
     // Providers that publish a window do so under different names.
     const ctx = Number(
@@ -51,15 +49,15 @@ function provisionalRows({
     const capabilities = catalogCapabilities(listed);
     out.push({
       id,
-      name: id,
+      name: liveFacts(listed).name || id,
       contextWindow: Number.isFinite(ctx) && ctx > 0 ? ctx : contextWindow,
       maxTokens: Number.isFinite(cap) && cap > 0 ? cap : maxTokens,
-      vision: Boolean(vision(id)),
-      ...(capabilities.tools || capabilities.reasoning ? { capabilities } : {}),
+      vision: liveFacts(listed).vision ?? Boolean(vision(id)),
+      ...(capabilities.tools !== undefined || capabilities.reasoning ? { capabilities } : {}),
       cost: null,
     });
   }
   return out;
 }
 
-module.exports = { provisionalRows, MAX_PROVISIONAL };
+module.exports = { provisionalRows };

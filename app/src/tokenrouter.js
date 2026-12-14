@@ -14,11 +14,20 @@
  * route so a flaky network does not hide the provider.
  */
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const TOKENROUTER_PROVIDER = 'tokenrouter';
 const TOKENROUTER_BASE_URL = 'https://api.tokenrouter.com/v1';
 const REQUEST_TIMEOUT_MS = 8000;
 /** 161 ids is a wall in the picker; the free routes lead and the rest follow. */
-const MAX_ROWS = 60;
+// What the gateway itself says a route is for. Anything it does not describe stays.
+const CHAT_ENDPOINTS = ['openai', 'openai-response', 'anthropic', 'anthropic-compatible', 'gemini'];
+
+function isChatRow(row) {
+  if (/image|video|audio|embedding/i.test(String(row?.tags || ''))) return false;
+  const endpoints = row?.supported_endpoint_types;
+  return !Array.isArray(endpoints) || !endpoints.length || endpoints.some((e) => CHAT_ENDPOINTS.includes(e));
+}
 
 /**
  * Both ceilings come from the gateway, not from a model card: `/models`
@@ -174,26 +183,27 @@ async function resolveTokenRouterModels(rawKey, { fetchImpl } = {}) {
   if (!key) return [];
 
   const check = await checkTokenRouterKey(key, { fetchImpl });
-  if (!check.ok) return check.offline ? [TOKENROUTER_MODEL_CANDIDATES[0]] : [];
+  if (!check.ok) return fallback(check.offline ? [TOKENROUTER_MODEL_CANDIDATES[0]] : [], check.error);
 
-  const live = [...new Set(check.ids || [])];
-  const rows = (check.models || live.map((id) => ({ id }))).filter((row) => row?.id);
-  const known = TOKENROUTER_MODEL_CANDIDATES.filter((m) => live.includes(m.id));
+  const rows = (check.models || (check.ids || []).map((id) => ({ id }))).filter((row) => row?.id && isChatRow(row));
+  const live = [...new Set(rows.map((row) => row.id))];
+  const known = TOKENROUTER_MODEL_CANDIDATES.filter((m) => live.includes(m.id)).map((m) =>
+    withLive(m, rows.find((row) => row.id === m.id))
+  );
   const knownIds = new Set(known.map((m) => m.id));
   const rest = rows
     .filter((row) => !knownIds.has(row.id))
-    .map(discoveredModel)
+    .map((row) => withLive(discoveredModel(row), row))
     .sort((a, b) => (a.plan === b.plan ? a.id.localeCompare(b.id) : a.plan === 'free' ? -1 : 1));
 
-  const out = [...known, ...rest].slice(0, MAX_ROWS);
-  return out.length ? out : [TOKENROUTER_MODEL_CANDIDATES[0]];
+  const out = [...known, ...rest];
+  return out.length ? out : fallback([TOKENROUTER_MODEL_CANDIDATES[0]], 'the list was empty');
 }
 
 module.exports = {
   TOKENROUTER_PROVIDER,
   TOKENROUTER_BASE_URL,
   TOKENROUTER_MODEL_CANDIDATES,
-  MAX_ROWS,
   DEFAULT_CONTEXT_WINDOW,
   DEFAULT_MAX_TOKENS,
   isFreeId,

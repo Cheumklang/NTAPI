@@ -15,6 +15,8 @@
  * which `provider-errors.js` explains.
  */
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const TOKENHARBOR_PROVIDER = 'tokenharbor';
 const TOKENHARBOR_BASE_URL = 'https://tokenharbor.ai/v1';
 const REQUEST_TIMEOUT_MS = 8000;
@@ -59,16 +61,18 @@ function walletModel(row) {
   const pricing = typeof row === 'string' ? null : row?.pricing;
   // The gateway prices every account the same, so `$0/$0` is a free route even
   // when its id carries no `:free` marker (`deepseek-v4.1-flash-1017` does not).
-  const free = Number(pricing?.input_usd_per_1m) === 0 && Number(pricing?.output_usd_per_1m) === 0;
+  const priced = pricing?.input_usd_per_1m != null && pricing?.output_usd_per_1m != null;
+  const free = priced && Number(pricing.input_usd_per_1m) === 0 && Number(pricing.output_usd_per_1m) === 0;
   return {
     id,
     name: (typeof row === 'object' && row?.label) || id,
-    contextWindow: 1048576,
+    contextWindow: Number(row?.context_length) > 0 ? Number(row.context_length) : 1048576,
     maxTokens: 128000,
+    ...(row?.tool_call === false ? { capabilities: { tools: false } } : {}),
     // The gateway does not publish modalities with the id, and a text-only
     // endpoint must never be handed an image part.
     vision: false,
-    plan: free ? 'free' : 'paid',
+    plan: free ? 'free' : priced ? 'paid' : 'unknown',
     planNote: walletNote(pricing),
   };
 }
@@ -177,15 +181,16 @@ async function resolveTokenHarborModels(rawKey, { fetchImpl } = {}) {
   const check = await checkTokenHarborKey(key, { fetchImpl });
   if (check.ok) {
     const live = [...new Set(check.ids || [])];
-    const known = TOKENHARBOR_MODEL_CANDIDATES.filter((m) => live.includes(m.id));
+    const known = TOKENHARBOR_MODEL_CANDIDATES.filter((m) => live.includes(m.id)).map((m) =>
+      withLive(m, (check.models || []).find((row) => row?.id === m.id))
+    );
     const knownIds = new Set(known.map((m) => m.id));
     const wallet = (check.models || [])
       .filter((row) => row?.id && !knownIds.has(row.id))
       .map(walletModel);
     return [...known, ...wallet];
   }
-  if (check.offline) return [TOKENHARBOR_MODEL_CANDIDATES[0]];
-  return [];
+  return fallback(check.offline ? [TOKENHARBOR_MODEL_CANDIDATES[0]] : [], check.error);
 }
 
 module.exports = {

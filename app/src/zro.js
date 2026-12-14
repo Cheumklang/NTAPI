@@ -14,6 +14,8 @@
  * only DeepSeek V4.1 Flash takes images, the rest are text only.
  */
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const ZRO_PROVIDER = 'zro';
 const ZRO_BASE_URL = 'https://zro.moonmath.ai/v1';
 const REQUEST_TIMEOUT_MS = 8000;
@@ -68,14 +70,38 @@ const ZRO_MODELS = [
   },
 ];
 
+/**
+ * The account's own list, with the table filling what it does not say. A table
+ * row the list does not name is not offered, `auto` included.
+ */
+async function resolveZroModels(rawKey, { fetchImpl } = {}) {
+  const key = String(rawKey || '').trim();
+  if (!key) return [];
+  const check = await checkZroKey(key, { fetchImpl });
+  if (!check.ok) return fallback(ZRO_MODELS, check.error);
+  const rows = (check.models || []).filter((row) => row?.id);
+  if (!rows.length) return fallback(ZRO_MODELS, 'the list was empty');
+  const row = (id) => rows.find((r) => r.id === id);
+  const known = ZRO_MODELS.filter((m) => row(m.id)).map((m) => withLive(m, row(m.id)));
+  const fresh = rows
+    .filter((r) => !ZRO_MODELS.some((m) => m.id === r.id))
+    .map((r) =>
+      withLive(
+        { id: r.id, name: r.id, contextWindow: 131072, maxTokens: 65536, vision: false, plan: 'unknown', planNote: '' },
+        r
+      )
+    );
+  return [...known, ...fresh];
+}
+
 /** What pi's registerProvider expects. */
-function zroProviderConfig({ apiKey }) {
+function zroProviderConfig({ apiKey, models = ZRO_MODELS }) {
   return {
     name: 'Zro',
     baseUrl: ZRO_BASE_URL,
     api: 'openai-completions',
     apiKey,
-    models: ZRO_MODELS.map((m) => ({
+    models: (models.length ? models : ZRO_MODELS).map((m) => ({
       id: m.id,
       name: m.name,
       reasoning: true,
@@ -91,8 +117,8 @@ function zroProviderConfig({ apiKey }) {
 }
 
 /** Model-dropdown entries, tagged with the provider and its plan. */
-function zroModelEntries() {
-  return ZRO_MODELS.map((m) => ({
+function zroModelEntries(models = ZRO_MODELS) {
+  return models.map((m) => ({
     provider: ZRO_PROVIDER,
     id: m.id,
     name: m.name,
@@ -127,7 +153,14 @@ async function checkZroKey(rawKey, { fetchImpl } = {}) {
     };
   }
 
-  if (res.ok) return { ok: true, status: res.status };
+  if (res.ok) {
+    let models = [];
+    try {
+      const body = await res.json();
+      models = Array.isArray(body?.data) ? body.data : [];
+    } catch {}
+    return { ok: true, status: res.status, models };
+  }
 
   let message = `HTTP ${res.status}`;
   try {
@@ -147,6 +180,7 @@ module.exports = {
   ZRO_BASE_URL,
   ZRO_MODELS,
   zroProviderConfig,
+  resolveZroModels,
   zroModelEntries,
   checkZroKey,
 };

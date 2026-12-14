@@ -18,6 +18,8 @@
 
 const { provisionalRows } = require('./provisional');
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const ANTHROPIC_PROVIDER = 'anthropic';
 const ANTHROPIC_BASE_URL = 'https://api.anthropic.com';
 /** Pin the API version: the Messages API requires it on every request. */
@@ -109,6 +111,7 @@ function anthropicModelEntries(models) {
 async function fetchAnthropicModelIds(key, { fetchImpl } = {}) {
   const doFetch = fetchImpl || fetch;
   const ids = [];
+  const rows = [];
   let after = null;
   for (let page = 0; page < 4; page += 1) {
     const url = new URL(`${ANTHROPIC_BASE_URL}/v1/models`);
@@ -127,13 +130,15 @@ async function fetchAnthropicModelIds(key, { fetchImpl } = {}) {
     const body = await res.json().catch(() => null);
     const data = Array.isArray(body?.data) ? body.data : [];
     for (const row of data) {
-      if (typeof row?.id === 'string' && row.id) ids.push(row.id);
+      if (typeof row?.id !== 'string' || !row.id) continue;
+      ids.push(row.id);
+      rows.push(row);
     }
     if (!body?.has_more || !data.length) break;
     after = data[data.length - 1]?.id || null;
     if (!after) break;
   }
-  return { ok: true, status: 200, ids };
+  return { ok: true, status: 200, ids, models: rows };
 }
 
 /**
@@ -157,7 +162,7 @@ async function checkAnthropicKey(rawKey, { fetchImpl } = {}) {
       error: `Could not reach Anthropic — check your connection (${message}).`,
     };
   }
-  if (result.ok) return { ok: true, status: result.status, ids: result.ids };
+  if (result.ok) return { ok: true, status: result.status, ids: result.ids, models: result.models };
 
   return {
     ok: false,
@@ -185,7 +190,8 @@ async function resolveAnthropicModels(rawKey, { fetchImpl } = {}) {
 
   const check = await checkAnthropicKey(key, { fetchImpl });
   if (!check.ok) {
-    return check.offline ? [toModel(ANTHROPIC_MODEL_CANDIDATES[0], ANTHROPIC_MODEL_CANDIDATES[0].family)] : [];
+    const first = ANTHROPIC_MODEL_CANDIDATES[0];
+    return fallback(check.offline ? [toModel(first, first.family)] : [], check.error);
   }
 
   const live = Array.isArray(check.ids) ? check.ids : [];
@@ -195,10 +201,10 @@ async function resolveAnthropicModels(rawKey, { fetchImpl } = {}) {
     // dated snapshot; dates sort newest-first as plain strings.
     const exact = live.find((id) => id === candidate.family);
     const dated = live
-      .filter((id) => id.startsWith(`${candidate.family}-`))
+      .filter((id) => id.startsWith(`${candidate.family}-`) && /^-\d{8}$/.test(id.slice(candidate.family.length)))
       .sort((a, b) => b.localeCompare(a));
     const id = exact || dated[0];
-    if (id) out.push(toModel(candidate, id));
+    if (id) out.push(withLive(toModel(candidate, id), (check.models || []).find((row) => row.id === id)));
   }
   // A claude id with no family in the hand list (`claude-5-sonnet-…`) is still
   // a chat model; every Claude reads a picture, so it keeps the image part.

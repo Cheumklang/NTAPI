@@ -81,7 +81,9 @@ async function main() {
       'gpt-4o',
       'gpt-5.3-codex',
       'gpt-6.2-sol',
+      'gpt-5.4-mini',
       'gpt-5.4-mini-2026-03-17',
+      'gpt-7-dated-only-2027-01-01',
       'gpt-6.2-astra-healthcare',
       'gpt-5-search-api',
       'gpt-live-1',
@@ -91,7 +93,8 @@ async function main() {
   });
   const busyIds = busy.map((m) => m.id);
   check('an id this build never heard of joins the picker', busyIds.includes('gpt-5.3-codex'), busyIds.join(','));
-  check('a dated snapshot stays out', !busyIds.includes('gpt-5.4-mini-2026-03-17'), busyIds.join(','));
+  check('a dated snapshot stays out when its alias is listed', !busyIds.includes('gpt-5.4-mini-2026-03-17'), busyIds.join(','));
+  check('a model listed only under a date is still offered', busyIds.includes('gpt-7-dated-only-2027-01-01'), busyIds.join(','));
   check(
     'a specialised or non-chat route stays out',
     !busyIds.includes('gpt-6.2-astra-healthcare') && !busyIds.includes('gpt-5-search-api') && !busyIds.includes('gpt-live-1') && !busyIds.includes('omni-moderation-latest'),
@@ -124,7 +127,7 @@ async function main() {
   // 3) vision rows on the two providers that had none
   const zaiVision = ZAI_MODEL_CANDIDATES.filter((m) => m.vision);
   check('z.ai offers at least one vision id', zaiVision.length > 0, zaiVision.map((m) => m.id).join(','));
-  check('z.ai vision ids are V models', zaiVision.every((m) => /v$/.test(m.id)), zaiVision.map((m) => m.id).join(','));
+  check('z.ai vision ids are V models', zaiVision.every((m) => /v(-|$)/.test(m.id)), zaiVision.map((m) => m.id).join(','));
   check(
     'z.ai text rows stay text',
     ZAI_MODEL_CANDIDATES.filter((m) => !m.vision).every((m) => !/v$/.test(m.id))

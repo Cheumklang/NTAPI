@@ -1,7 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="z.ai">
-  <!-- z.ai mark: a squared badge with the brand's lowercase wordmark cut to one
-       glyph, so it stays readable at 16px in the settings grid. -->
-  <rect width="64" height="64" rx="14" fill="#1b1b26"/>
-  <path d="M18 20h28L24 44h22" fill="none" stroke="#8f7dff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="46" cy="44" r="4" fill="#8f7dff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1280" role="img" aria-label="z.ai">
+  <rect width="1280" height="1280" rx="280" fill="#000"/>
+  <path fill="#fff" d="M346.5 320H643.3L573.7 414.5H277zM727.7 320H1024L552.4 960H256zM704.3 865.5H1000L930.5 960H634.8z"/>
 </svg>

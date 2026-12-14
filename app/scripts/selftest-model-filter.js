@@ -80,6 +80,42 @@ check('the explicit note wins', planNote({ id: 'glm-5.3', plan: 'paid', planNote
 check('a coded note is passed through', planNote({ id: 'x', plan: 'paid', planNote: 'trial' }) === 'trial');
 check('a free row never carries a note', planNote({ id: 'x', plan: 'free', planNote: 'oops' }) === '');
 
+// --- z.ai: the Flash tier is free, the 5.x Flash rows are not ---
+
+const { zaiModelEntries, resolveZaiModels } = require('../src/zai');
+const zaiRows = zaiModelEntries([
+  { id: 'glm-4.7-flash', name: 'GLM-4.7 Flash', plan: 'free', cost: null },
+  { id: 'glm-5.3-flash', name: 'GLM-5.3 Flash', cost: { input: 0.15, output: 0.5 } },
+]);
+check('z.ai free Flash is in the free group', zaiRows[0].plan === 'free', JSON.stringify(zaiRows[0]));
+check('a z.ai free row carries no price note', !zaiRows[0].planNote, JSON.stringify(zaiRows[0]));
+check('z.ai GLM-5.3 Flash stays paid', zaiRows[1].plan === 'paid', JSON.stringify(zaiRows[1]));
+check('a paid z.ai row still shows its price', zaiRows[1].planNote === '$0.15/$0.50', zaiRows[1].planNote);
+
+// A catalog the app has never named is paid by default (no invented free rows).
+const zaiUnknown = zaiModelEntries([{ id: 'glm-6', name: 'GLM-6', cost: null }]);
+check('an unknown z.ai id is not called free', zaiUnknown[0].plan === 'paid', JSON.stringify(zaiUnknown[0]));
+
+// The row the account can actually call: the free id survives a live /models.
+(async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ data: [{ id: 'glm-4.7-flash' }, { id: 'glm-5.3-flash' }] }),
+  });
+  const live = await resolveZaiModels('x'.repeat(40), { fetchImpl });
+  const ids = live.map((m) => m.id);
+  const free = live.find((m) => m.id === 'glm-4.7-flash');
+  check('the free id reaches the account catalog', ids.includes('glm-4.7-flash'), ids.join(','));
+  check('the free id keeps its free plan', free && free.plan === 'free', JSON.stringify(free));
+  check('a retired 4.5-flash is not offered', !ids.includes('glm-4.5-flash'), ids.join(','));
+  if (failed) {
+    console.error(`\n${failed} check(s) failed`);
+    process.exit(1);
+  }
+  console.log('\nPASS: every catalog is tagged free or paid');
+})();
+
 // --- tagPlans labels, it does not filter ---
 
 check('nothing in, nothing out', tagPlans([]).length === 0);
@@ -159,7 +195,7 @@ check('a new Coarena key re-tags the catalog', /tagPlans\(retagModels\(result\.m
 check('nothing is filtered out by plan any more', !/onlyDeepSeekFree/.test(bridge));
 check('entries carry the plan to the renderer', /function modelEntry\(provider, model\)/.test(bridge));
 
-for (const file of ['coarena.js', 'zro.js', 'nvidia.js', 'tokenharbor.js']) {
+for (const file of ['coarena.js', 'zro.js', 'nvidia.js', 'tokenharbor.js', 'zai.js']) {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8');
   check(`${file} tags its dropdown entries`, /plan:\s/.test(src) && /planNote/.test(src));
 }
@@ -171,8 +207,3 @@ check('free_unlimited is in the free group', groupOf({ free: true, access: 'free
 check('premium_only stays paid', groupOf({ free: false, access: 'premium_only', usage_x: '24' }) === 'paid');
 check('entries carry access and usage to the window', /access: model\.access,[\s\S]{0,60}usageX:/.test(bridge));
 
-if (failed) {
-  console.error(`\n${failed} check(s) failed`);
-  process.exit(1);
-}
-console.log('\nPASS: every catalog is tagged free or paid');

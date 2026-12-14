@@ -8,7 +8,11 @@
  * publishes no metadata at all — no window, no price — so the table below is the
  * only source for both, and an id z.ai documents nothing about carries the
  * family's conservative floor with no price rather than an invented number.
- * There is no free tier to detect, so the rows are tagged `paid`.
+ *
+ * The Flash tier is free: `glm-4.7-flash`, `glm-4.5-flash` (text) and
+ * `glm-4.6v-flash` (vision) are $0 on every price column of z.ai's own pricing
+ * page (read 2026-12-14). `glm-5.x-flash` is a *different* row that bills
+ * $0.15/$0.50, so a free row is named here rather than guessed from `-flash`.
  *
  * The GLM family answers in `reasoning_content` when thinking is on, which pi
  * already understands over an `openai-completions` registration.
@@ -16,8 +20,11 @@
 
 const { provisionalRows } = require('./provisional');
 
+const { withLive, fallback } = require('./catalog-facts');
+
 const ZAI_PROVIDER = 'zai';
 const ZAI_BASE_URL = 'https://api.z.ai/api/paas/v4';
+// Rows carry their own `plan`; this is the default for everything unpriced.
 const ZAI_PLAN = 'paid';
 const REQUEST_TIMEOUT_MS = 12000;
 
@@ -55,6 +62,12 @@ const ZAI_MODEL_CANDIDATES = [
     vision: false,
     cost: { input: 0.6, output: 2.2, cacheRead: 0.11, cacheWrite: 0 },
   },
+  // Free tier. `glm-4.5-flash` is still listed free on z.ai but BigModel retired
+  // it on 2026-01-30 (requests are routed to 4.7-flash), so it is offered only
+  // when the account's own /models still lists it.
+  { id: 'glm-4.7-flash', name: 'GLM-4.7 Flash (free)', contextWindow: 203000, maxTokens: 98304, vision: false, cost: null, plan: 'free' },
+  { id: 'glm-4.5-flash', name: 'GLM-4.5 Flash (free)', contextWindow: 203000, maxTokens: 98304, vision: false, cost: null, plan: 'free' },
+  { id: 'glm-4.6v-flash', name: 'GLM-4.6V Flash (free, vision)', contextWindow: 125000, maxTokens: 16384, vision: true, cost: null, plan: 'free' },
   { id: 'glm-4.7', name: 'GLM-4.7', contextWindow: 131072, maxTokens: 98304, vision: false, cost: null },
   { id: 'glm-5', name: 'GLM-5', contextWindow: 131072, maxTokens: 98304, vision: false, cost: null },
   { id: 'glm-5-turbo', name: 'GLM-5 Turbo', contextWindow: 131072, maxTokens: 98304, vision: false, cost: null },
@@ -107,8 +120,8 @@ function zaiModelEntries(models) {
     provider: ZAI_PROVIDER,
     id: m.id,
     name: m.name,
-    plan: ZAI_PLAN,
-    planNote: priceNote(m.cost),
+    plan: m.plan || ZAI_PLAN,
+    planNote: (m.plan || ZAI_PLAN) === 'paid' ? priceNote(m.cost) : '',
     cost: m.cost || null,
   }));
 }
@@ -184,33 +197,26 @@ async function resolveZaiModels(rawKey, { fetchImpl } = {}) {
   if (!key) return [];
 
   const check = await checkZaiKey(key, { fetchImpl });
-  if (!check.ok) return [ZAI_MODEL_CANDIDATES[0]];
+  if (!check.ok) return fallback([ZAI_MODEL_CANDIDATES[0]], check.error);
 
   const live = new Set(check.ids || []);
-  const matched = ZAI_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) => {
-    const listed = (check.models || []).find((row) => row?.id === m.id);
-    const contextWindow = Number(listed?.context_window);
-    const maxTokens = Number(listed?.max_output_tokens);
-    return {
-      ...m,
-      contextWindow: Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : m.contextWindow,
-      maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : m.maxTokens,
-    };
-  });
-  // A new GLM id reaches the account before a release names it: keep it instead
-  // of hiding it. `v` is the only GLM vision spelling; an id that is not `glm-*`
-  // is not ours and stays out.
+  const matched = ZAI_MODEL_CANDIDATES.filter((m) => live.has(m.id)).map((m) =>
+    withLive(m, (check.models || []).find((row) => row?.id === m.id))
+  );
+  // A new id reaches the account before a release names it: keep it instead of
+  // hiding it, whatever its family is called. `v` is the only vision spelling.
   const fresh = provisionalRows({
     live: [...live],
     known: ZAI_MODEL_CANDIDATES.map((m) => m.id),
     rows: check.models,
     contextWindow: 131072,
     maxTokens: 98304,
-    vision: (id) => /v$/.test(id),
-    accept: (id) => /^glm-/.test(id),
+    vision: (id) => /v(-|$)/.test(id),
+    accept: (id) => !/embed|rerank|tts|asr|ocr|image|video|cogview/.test(id),
   });
-  const out = matched.concat(fresh);
-  return out.length ? out : [ZAI_MODEL_CANDIDATES[0]];
+  // z.ai has both free and billed rows and its list states neither.
+  const out = matched.concat(fresh.map((m) => ({ ...m, plan: 'unknown' })));
+  return out.length ? out : fallback([ZAI_MODEL_CANDIDATES[0]], 'the list was empty');
 }
 
 module.exports = {

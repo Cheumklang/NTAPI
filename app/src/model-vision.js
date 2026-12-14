@@ -3,8 +3,20 @@
 /** Read explicit flags from normalized models or provider catalog entries. */
 function catalogCapabilities(model) {
   const parameters = Array.isArray(model?.supported_parameters) ? model.supported_parameters : [];
+  // Each provider spells "can call tools" its own way. `false` only when one of
+  // them says so: a model nobody described must not be hidden as unable.
+  const stated = [
+    model?.capabilities?.tools,
+    model?.capabilities?.function_calling,
+    model?.functionCalling,
+    model?.supports_tools,
+    model?.tool_call,
+  ];
+  let tools;
+  if (stated.includes(true) || parameters.includes('tools')) tools = true;
+  else if (stated.includes(false) || parameters.length) tools = false;
   return {
-    tools: model?.capabilities?.tools === true || model?.functionCalling === true || parameters.includes('tools'),
+    tools,
     reasoning: model?.capabilities?.reasoning === true || model?.reasoning === true ||
       parameters.includes('reasoning') || parameters.includes('reasoning_effort'),
   };
@@ -25,7 +37,7 @@ function withModelCapabilities(entries, catalogs) {
     return {
       ...entry,
       ...(model.vision === true ? { vision: true } : {}),
-      ...(capabilities.tools || capabilities.reasoning ? { capabilities } : {}),
+      ...(capabilities.tools !== undefined || capabilities.reasoning ? { capabilities } : {}),
     };
   });
 }

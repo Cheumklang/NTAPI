@@ -20,6 +20,8 @@
  * allowance is offered as free, and one that needs the paid plan says so.
  */
 
+const { fallback } = require('./catalog-facts');
+
 const CLOUDFLARE_PROVIDER = 'cloudflare';
 const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4';
 const CLOUDFLARE_PLAN = 'paid';
@@ -216,6 +218,8 @@ function cloudflareModelEntries(models) {
   });
 }
 
+const PAGE_SIZE = 100;
+
 /**
  * Prove the token *and* the account id before saving either.
  *
@@ -236,7 +240,7 @@ async function checkCloudflareKey(rawKey, accountId, { fetchImpl } = {}) {
   // Same call proves the credential and lists the account's chat models: the
   // task filter is what keeps image, embedding and speech models out of the
   // picker.
-  const search = `${CLOUDFLARE_API}/accounts/${encodeURIComponent(account)}/ai/models/search?task=Text%20Generation&per_page=100`;
+  const search = `${CLOUDFLARE_API}/accounts/${encodeURIComponent(account)}/ai/models/search?task=Text%20Generation&per_page=${PAGE_SIZE}`;
 
   let res;
   try {
@@ -252,14 +256,21 @@ async function checkCloudflareKey(rawKey, accountId, { fetchImpl } = {}) {
   }
 
   if (res.ok) {
-    let ids = [];
     let models = [];
     try {
       const body = await res.json();
-      const rows = Array.isArray(body?.result) ? body.result : [];
-      ids = rows.map((m) => m?.name || m?.id).filter(Boolean);
-      models = rows;
+      models = Array.isArray(body?.result) ? body.result : [];
+      // A full page means there may be more. A page that fails fails the whole
+      // read: half a list must not pass for the current one.
+      for (let page = 2, last = models.length; last === PAGE_SIZE && page <= 10; page += 1) {
+        const more = await doFetch(`${search}&page=${page}`, init);
+        if (!more.ok) return { ok: false, status: more.status, error: `HTTP ${more.status}` };
+        const rows = (await more.json())?.result;
+        last = Array.isArray(rows) ? rows.length : 0;
+        if (last) models = models.concat(rows);
+      }
     } catch {}
+    const ids = models.map((m) => m?.name || m?.id).filter(Boolean);
     return { ok: true, status: res.status, ids, models };
   }
 
@@ -295,11 +306,11 @@ async function resolveCloudflareModels(rawKey, accountId, { fetchImpl } = {}) {
   if (!key || !String(accountId || '').trim()) return [];
 
   const check = await checkCloudflareKey(key, accountId, { fetchImpl });
-  if (!check.ok) return CLOUDFLARE_MODEL_CANDIDATES.slice();
+  if (!check.ok) return fallback(CLOUDFLARE_MODEL_CANDIDATES, check.error);
 
   const rows = Array.isArray(check.models) ? check.models : [];
   const models = rows.map(cloudflareRowToModel).filter(Boolean);
-  if (!models.length) return CLOUDFLARE_MODEL_CANDIDATES.slice();
+  if (!models.length) return fallback(CLOUDFLARE_MODEL_CANDIDATES, 'the list was empty');
 
   // Free-plan rows first: the catalog opens with the frontier models a Workers
   // Free account cannot run, so a list drawn as-is starts with rows that answer

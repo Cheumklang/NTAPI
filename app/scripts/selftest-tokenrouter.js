@@ -18,7 +18,6 @@ const {
   TOKENROUTER_PROVIDER,
   TOKENROUTER_BASE_URL,
   TOKENROUTER_MODEL_CANDIDATES,
-  MAX_ROWS,
   isFreeId,
   tokenrouterProviderConfig,
   tokenrouterModelEntries,
@@ -74,7 +73,21 @@ async function main() {
 
   const big = Array.from({ length: 200 }, (_, i) => ({ id: `vendor/model-${i}` }));
   const capped = await resolveTokenRouterModels(KEY, { fetchImpl: fake(200, { data: big }) });
-  check('the wall of ids is capped', capped.length === MAX_ROWS, String(capped.length));
+  check('every id the account lists is offered', capped.length === 200, String(capped.length));
+  const mixed = await resolveTokenRouterModels(KEY, {
+    fetchImpl: fake(200, {
+      data: [
+        { id: 'a/chat', tags: 'Text', supported_endpoint_types: ['openai'] },
+        { id: 'a/responses', tags: 'Text', supported_endpoint_types: ['openai-response'] },
+        { id: 'a/undescribed' },
+        { id: 'a/picture', tags: 'Image', supported_endpoint_types: ['image-generation'] },
+        { id: 'a/clip', tags: 'Video', supported_endpoint_types: ['openai'] },
+        { id: 'a/decider', tags: 'Text', supported_endpoint_types: ['system-one'] },
+      ],
+    }),
+  });
+  const mixedIds = mixed.map((m) => m.id).sort().join();
+  check('only what the gateway says is not chat stays out', mixedIds === 'a/chat,a/responses,a/undescribed', mixedIds);
 
   const unmatchedFree = await resolveTokenRouterModels(KEY, {
     fetchImpl: fake(200, { data: [{ id: 'vendor/some-new-free' }, { id: 'vendor/paid' }] }),

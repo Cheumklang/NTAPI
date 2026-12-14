@@ -36,7 +36,8 @@ const { formatSnapshot, findInTable } = require('./browser-snapshot');
 const { createTodoNudger } = require('./todo-nudge');
 const { sanitizeToolResult } = require('./binary-guard');
 const { createRefTables, resolveRefArgs, resolveFieldRefs } = require('./browser-target');
-const { ZRO_MODELS, zroProviderConfig, zroModelEntries } = require('./zro');
+const { ZRO_MODELS, zroProviderConfig, zroModelEntries, resolveZroModels } = require('./zro');
+const { fallback } = require('./catalog-facts');
 const { resolveNvidiaModels, nvidiaProviderConfig, nvidiaModelEntries } = require('./nvidia');
 const {
   resolveTokenHarborModels,
@@ -281,7 +282,7 @@ function modelEntry(provider, model) {
     provider,
     id: model.id,
     name: model.name,
-    plan: model.plan === 'paid' ? 'paid' : 'free',
+    plan: model.plan === 'paid' || model.plan === 'unknown' ? model.plan : 'free',
     planNote: model.planNote || '',
     // The price per million tokens, when the provider publishes one. The window
     // shows it in the language's currency, so it has to reach the renderer.
@@ -699,6 +700,29 @@ function catalogKeepMs(entry) {
 }
 /** Reads already on the wire, so two tabs opening at once share one request. */
 const catalogInFlight = new Map();
+/*
+ * Reads that failed with nothing real to fall back on. Held in memory only, so a
+ * provider that is down does not slow every new chat, and a built-in stand-in
+ * list is never written to disk as if the provider had sent it.
+ */
+const catalogMisses = new Map();
+
+/** Why a catalog answer is not the provider's own list, or '' when it is. */
+function catalogFailure(value) {
+  if (value?.stale) return String(value.stale);
+  if (value?.error) return String(value.error);
+  // FreePi's reader answers with neither field when it could not read.
+  const unread = value && !Array.isArray(value) && 'models' in value && value.models === undefined && value.model === undefined;
+  return unread ? 'the catalog did not answer' : '';
+}
+
+const KEPT_LAST = ' · kept the last list';
+
+/** The last real list, marked with why it was not replaced. */
+function keepLast(value, reason) {
+  const why = `${reason}${KEPT_LAST}`;
+  return Array.isArray(value) ? fallback(value, why) : { ...value, error: why };
+}
 /**
  * Where that cache survives a restart.
  *
@@ -742,7 +766,17 @@ function saveCatalogCache() {
   catalogSaveTimer.unref?.();
 }
 
-function cachedCatalog(name, key, run, empty = [], ttlMs = CATALOG_TTL_MS, { stale = true } = {}) {
+/**
+ * Nothing real to show: a resolver's built-in stand-in is dropped, so the menu
+ * never offers a model the provider did not send. The reason stays on it.
+ */
+function noList(value, reason) {
+  if (Array.isArray(value)) return fallback([], reason);
+  return { ...value, models: value?.models && [], error: reason };
+}
+
+/** `since` asks for a list read at or after that moment: what the refresh button promises. */
+function cachedCatalog(name, key, run, empty = [], ttlMs = CATALOG_TTL_MS, { stale = true, since = 0 } = {}) {
   const clean = String(key || '').trim();
   if (!clean) return Promise.resolve(empty);
   // The id is a hash, and it has to be: this map is written to disk, and a
@@ -750,10 +784,12 @@ function cachedCatalog(name, key, run, empty = [], ttlMs = CATALOG_TTL_MS, { sta
   const id = `${name}:${crypto.createHash('sha256').update(clean).digest('hex').slice(0, 16)}`;
   const hit = catalogCache.get(id);
   const age = hit ? Date.now() - hit.at : Infinity;
-  if (hit && age < (hit.ttl || CATALOG_TTL_MS)) return Promise.resolve(hit.value);
+  if (hit && (since ? hit.at >= since : age < (hit.ttl || CATALOG_TTL_MS))) return Promise.resolve(hit.value);
+  const miss = !since && !hit && catalogMisses.get(id);
+  if (miss && Date.now() - miss.at < CATALOG_TTL_MS) return Promise.resolve(miss.value);
   // Past its ten minutes but still a usable list: answer with it now and fetch
   // the new one behind the chat (see CATALOG_STALE_MAX_MS).
-  const serveOld = Boolean(hit) && stale && hit.stale !== false && age < CATALOG_STALE_MAX_MS;
+  const serveOld = !since && Boolean(hit) && stale && hit.stale !== false && age < CATALOG_STALE_MAX_MS;
   // Restored tabs are opened together, and without this each one asked the same
   // provider for the same catalog in the same instant — four times the traffic
   // and four chances to wait on the same slow endpoint.
@@ -762,11 +798,23 @@ function cachedCatalog(name, key, run, empty = [], ttlMs = CATALOG_TTL_MS, { sta
   const request = run()
     .then(
       (value) => {
+        // A failed read is never written down, and never replaces a real list.
+        const reason = catalogFailure(value);
+        if (reason) {
+          if (hit) return keepLast(hit.value, reason);
+          const none = noList(value, reason);
+          catalogMisses.set(id, { at: Date.now(), value: none });
+          return none;
+        }
+        catalogMisses.delete(id);
         catalogCache.set(id, stale ? { at: Date.now(), value, ttl: ttlMs } : { at: Date.now(), value, ttl: ttlMs, stale: false });
         saveCatalogCache();
         return value;
       },
-      () => (hit ? hit.value : empty)
+      (err) => {
+        if (!hit) return empty;
+        return Array.isArray(hit.value) ? keepLast(hit.value, err?.message || err) : hit.value;
+      }
     )
     .finally(() => catalogInFlight.delete(id));
   catalogInFlight.set(id, request);
@@ -1114,7 +1162,7 @@ async function createNtapiSession(options) {
   // tagged with its plan. A paid route spends FreePi credits at the multiplier
   // its `usage_x` names, so the row says the cost and the choice is the user's.
   const models = auth ? tagPlans(catalogModelsFor(catalog.models, catalog.model)) : [];
-  const defense = auth ? tagPlans(defenseModelsFor(catalog.models)) : [];
+  let defense = auth ? tagPlans(defenseModelsFor(catalog.models)) : [];
 
   // The catalog is fetched once per process (10-minute memory cache) and never
   // rejects: with no network it returns the verified fallback list.
@@ -1127,7 +1175,7 @@ async function createNtapiSession(options) {
 
   // Zro's picker is deliberately static: the free daily model plus the models
   // that draw on a usage pack.
-  const zroModels = activeZroKey ? ZRO_MODELS : [];
+  let zroModels = activeZroKey ? await cachedCatalog('zro', activeZroKey, () => resolveZroModels(activeZroKey)) : [];
 
   /*
    * One "new chat" used to fetch every provider's catalog again, one after the
@@ -1354,7 +1402,7 @@ async function createNtapiSession(options) {
         pi.registerProvider(LOCAL_CHAT_PROVIDER, localChatProviderConfig({ port: localPort }));
       }
       if (plan.zro) {
-        pi.registerProvider(ZRO_PROVIDER, zroProviderConfig({ apiKey: activeZroKey }));
+        pi.registerProvider(ZRO_PROVIDER, zroProviderConfig({ apiKey: activeZroKey, models: zroModels }));
       }
       if (plan.nvidia) {
         pi.registerProvider(
@@ -3096,7 +3144,7 @@ const providerApiExtension = providerApiAccess.length
   let freePiModels = models;
   let freePiEntries = freePiEntriesFor(freePiModels);
   let coarenaEntries = plan.coarena ? coarenaModelEntries(coarenaModels) : [];
-  let zroEntries = plan.zro ? zroModelEntries() : [];
+  let zroEntries = plan.zro ? zroModelEntries(zroModels) : [];
   let nvidiaEntries = plan.nvidia ? nvidiaModelEntries(nvidiaModels) : [];
   let tokenharborEntries = plan.tokenharbor ? tokenharborModelEntries(tokenharborModels) : [];
   let tokenrouterEntries = plan.tokenrouter ? tokenrouterModelEntries(tokenrouterModels) : [];
@@ -3117,6 +3165,13 @@ const providerApiExtension = providerApiAccess.length
   const brokenFile = catalogCachePath ? path.join(path.dirname(catalogCachePath), 'unusable-models.json') : null;
   const brokenModels = modelUsable.loadBroken(brokenFile);
   const refreshedCatalogs = {};
+  let refreshSince = 0;
+  let freePiReadError = '';
+  let hiddenCounts = {};
+
+  /** A real read of one provider's list, saved like any other. */
+  const readNow = (name, key, run, empty = []) =>
+    cachedCatalog(name, key, run, empty, CATALOG_TTL_MS, { since: refreshSince || Date.now() });
 
   /**
    * The dropdown, assembled in one place. A provider that can be swapped while
@@ -3130,7 +3185,7 @@ const providerApiExtension = providerApiAccess.length
         [PROVIDER_NAME]: freePiModels.map((model) => ({ ...model, vision: false })),
         [DEFENSE_PROVIDER_NAME]: defense.map((model) => ({ ...model, vision: false })),
         coarena: coarenaModels,
-        zro: ZRO_MODELS,
+        zro: zroModels,
         nvidia: nvidiaModels,
         tokenharbor: tokenharborModels,
         tokenrouter: tokenrouterModels,
@@ -3175,6 +3230,10 @@ const providerApiExtension = providerApiAccess.length
       catalogs
     );
     modelList = modelUsable.usableEntries(entries, catalogs, brokenModels, [LOCAL_CHAT_PROVIDER]);
+    // What was left off the menu, so the refresh button can say so.
+    hiddenCounts = {};
+    for (const e of entries) hiddenCounts[e.provider] = (hiddenCounts[e.provider] || 0) + 1;
+    for (const e of modelList) hiddenCounts[e.provider] -= 1;
     return modelList;
   }
   rebuildModelList();
@@ -3219,11 +3278,15 @@ const providerApiExtension = providerApiAccess.length
     }
 
     // force: the key may have changed, and the catalog is cheap to refetch.
-    const result = await fetchCoarenaModels({ force: true });
+    const result = await readNow('coarena', activeCoarenaKey, () => fetchCoarenaModels({ force: true }), {
+      models: [],
+      source: 'none',
+    });
     // Every route the new key can reach, labelled free or paid — including what
     // an earlier 402 taught this session about the free tier.
     coarenaModels = tagPlans(retagModels(result.models));
-    if (piApi) {
+    refreshedCatalogs.coarena = result.error ? fallback(coarenaModels, result.error) : coarenaModels;
+    if (piApi && coarenaModels.length) {
       piApi.registerProvider(
         COARENA_PROVIDER,
         coarenaProviderConfig({ apiKey: activeCoarenaKey, models: coarenaModels })
@@ -3250,10 +3313,13 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    if (piApi) {
-      piApi.registerProvider(ZRO_PROVIDER, zroProviderConfig({ apiKey: activeZroKey }));
+    const models = await readNow('zro', activeZroKey, () => resolveZroModels(activeZroKey));
+    zroModels = models;
+    if (piApi && models.length) {
+      piApi.registerProvider(ZRO_PROVIDER, zroProviderConfig({ apiKey: activeZroKey, models: zroModels }));
     }
-    zroEntries = zroModelEntries();
+    refreshedCatalogs.zro = models;
+    zroEntries = zroModelEntries(zroModels);
     return { ok: true, models: rebuildModelList() };
   }
 
@@ -3274,7 +3340,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveNvidiaModels(activeNvidiaKey);
+    const models = await readNow('nvidia', activeNvidiaKey, () => resolveNvidiaModels(activeNvidiaKey));
     if (piApi && models.length) {
       piApi.registerProvider(NVIDIA_PROVIDER, nvidiaProviderConfig({ apiKey: activeNvidiaKey, models }));
     }
@@ -3300,7 +3366,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveTokenHarborModels(activeTokenHarborKey);
+    const models = await readNow('tokenharbor', activeTokenHarborKey, () => resolveTokenHarborModels(activeTokenHarborKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         TOKENHARBOR_PROVIDER,
@@ -3329,7 +3395,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveTokenRouterModels(activeTokenRouterKey);
+    const models = await readNow('tokenrouter', activeTokenRouterKey, () => resolveTokenRouterModels(activeTokenRouterKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         TOKENROUTER_PROVIDER,
@@ -3358,7 +3424,10 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const catalog = await fetchLlm7Models({ force: true });
+    const catalog = await readNow('llm7', activeLlm7Key, () => fetchLlm7Models({ force: true }), {
+      models: [],
+      source: 'none',
+    });
     const models = tagPlans(catalog.models);
     // The catalog is public, so a failed fetch means an empty list rather than a
     // dead key: register only when there is something to register.
@@ -3368,7 +3437,7 @@ const providerApiExtension = providerApiAccess.length
         llm7ProviderConfig({ apiKey: activeLlm7Key, models })
       );
     }
-    refreshedCatalogs.llm7 = models;
+    refreshedCatalogs.llm7 = catalog.error ? fallback(models, catalog.error) : models;
     llm7Entries = llm7ModelEntries(models);
     return { ok: true, models: rebuildModelList() };
   }
@@ -3390,7 +3459,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveDeepSeekModels(activeDeepseekKey);
+    const models = await readNow('deepseek', activeDeepseekKey, () => resolveDeepSeekModels(activeDeepseekKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         DEEPSEEK_PROVIDER,
@@ -3420,7 +3489,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveAnthropicModels(activeAnthropicKey);
+    const models = await readNow('anthropic', activeAnthropicKey, () => resolveAnthropicModels(activeAnthropicKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         ANTHROPIC_PROVIDER,
@@ -3449,7 +3518,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveGoogleModels(activeGoogleKey);
+    const models = await readNow('google', activeGoogleKey, () => resolveGoogleModels(activeGoogleKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         GOOGLE_PROVIDER,
@@ -3491,7 +3560,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveZaiModels(activeZaiKey);
+    const models = await readNow('zai', activeZaiKey, () => resolveZaiModels(activeZaiKey));
     if (piApi && models.length) {
       piApi.registerProvider(ZAI_PROVIDER, zaiProviderConfig({ apiKey: activeZaiKey, models }));
     }
@@ -3514,7 +3583,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveOpenRouterModels(activeOpenRouterKey);
+    const models = await readNow('openrouter', activeOpenRouterKey, () => resolveOpenRouterModels(activeOpenRouterKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         OPENROUTER_PROVIDER,
@@ -3540,7 +3609,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveKiloModels(activeKiloKey);
+    const models = await readNow('kilo', activeKiloKey, () => resolveKiloModels(activeKiloKey));
     if (piApi && models.length) {
       piApi.registerProvider(KILO_PROVIDER, kiloProviderConfig({ apiKey: activeKiloKey, models }));
     }
@@ -3570,7 +3639,9 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveCloudflareModels(activeCloudflareKey, activeCloudflareAccount);
+    const models = await readNow('cloudflare', `${activeCloudflareKey}@${activeCloudflareAccount || ''}`, () =>
+      resolveCloudflareModels(activeCloudflareKey, activeCloudflareAccount)
+    );
     if (piApi && models.length) {
       piApi.registerProvider(
         CLOUDFLARE_PROVIDER,
@@ -3603,7 +3674,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveMistralModels(activeMistralKey);
+    const models = await readNow('mistral', activeMistralKey, () => resolveMistralModels(activeMistralKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         MISTRAL_PROVIDER,
@@ -3633,7 +3704,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveOpenaiModels(activeOpenaiKey);
+    const models = await readNow('openai', activeOpenaiKey, () => resolveOpenaiModels(activeOpenaiKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         OPENAI_PROVIDER,
@@ -3662,7 +3733,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolveGrokModels(activeGrokKey);
+    const models = await readNow('grok', activeGrokKey, () => resolveGrokModels(activeGrokKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         GROK_PROVIDER,
@@ -3691,7 +3762,7 @@ const providerApiExtension = providerApiAccess.length
       return { ok: true, models: rebuildModelList() };
     }
 
-    const models = await resolvePollinationsModels(activePollinationsKey);
+    const models = await readNow('pollinations', activePollinationsKey, () => resolvePollinationsModels(activePollinationsKey));
     if (piApi && models.length) {
       piApi.registerProvider(
         POLLINATIONS_PROVIDER,
@@ -3772,8 +3843,13 @@ const providerApiExtension = providerApiAccess.length
       'freepi',
       `${baseUrl}|${auth.jwt}`,
       () => cachedFetchCatalog(baseUrl, auth.jwt),
-      { model: undefined, models: undefined }
+      { model: undefined, models: undefined },
+      CATALOG_TTL_MS,
+      { since: refreshSince || Date.now() }
     );
+    freePiReadError = catalogFailure(catalog);
+    // Nothing was read: the one-row stand-in must not replace the real list.
+    if (catalog.models === undefined && catalog.model === undefined) return 0;
     const next = tagPlans(catalogModelsFor(catalog.models, catalog.model));
     if (!next.length) return 0;
     if (piApi) {
@@ -3785,19 +3861,33 @@ const providerApiExtension = providerApiAccess.length
         buildProviderConfig(baseUrl, auth.jwt, sessionId, next, PROVIDER_NAME)
       );
     }
+    const nextDefense = tagPlans(defenseModelsFor(catalog.models));
+    if (piApi) {
+      try {
+        piApi.unregisterProvider(DEFENSE_PROVIDER_NAME);
+      } catch {}
+      if (nextDefense.length) {
+        piApi.registerProvider(
+          DEFENSE_PROVIDER_NAME,
+          buildProviderConfig(baseUrl, auth.jwt, sessionId, nextDefense, DEFENSE_PROVIDER_NAME)
+        );
+      }
+    }
+    defense = nextDefense;
     freePiModels = next;
     freePiEntries = freePiEntriesFor(next);
     return next.length;
   }
 
-  async function refreshCatalogs() {
-    catalogCache.clear();
-    // free-pi keeps its own per-token memory of the catalog, so a manual refresh
-    // used to leave it holding the list from ten minutes ago (2026-12-05).
+  async function refreshCatalogs({ since = Date.now() } = {}) {
+    // Nothing is cleared: each step reads anew, and a read that fails keeps what
+    // was there. free-pi also keeps its own per-token memory of the catalog.
+    refreshSince = since;
     catalogByJwt.clear();
     const steps = [
       ['free-pi', auth, () => refreshFreePiCatalog()],
       ['coarena', activeCoarenaKey, () => applyCoarenaKey(activeCoarenaKey)],
+      ['zro', activeZroKey, () => applyZroKey(activeZroKey)],
       ['nvidia', activeNvidiaKey, () => applyNvidiaKey(activeNvidiaKey)],
       ['tokenharbor', activeTokenHarborKey, () => applyTokenHarborKey(activeTokenHarborKey)],
       ['tokenrouter', activeTokenRouterKey, () => applyTokenRouterKey(activeTokenRouterKey)],
@@ -3817,22 +3907,33 @@ const providerApiExtension = providerApiAccess.length
       ['openai', activeOpenaiKey, () => applyOpenaiKey(activeOpenaiKey)],
     ];
 
-    const errors = [];
-    for (const [name, key, run] of steps) {
-      if (!key) continue;
-      try {
-        await run();
-      } catch (err) {
-        errors.push({ provider: name, error: err instanceof Error ? err.message : String(err) });
-      }
-    }
+    // All at once: they are independent, and one slow provider used to hold up
+    // every one behind it.
+    const results = await Promise.all(
+      steps
+        .filter(([, key]) => key)
+        .map(async ([name, , run]) => {
+          try {
+            await run();
+            // Answered, but not from the provider: say which and why.
+            const why = name === 'free-pi' ? freePiReadError : refreshedCatalogs[name]?.stale;
+            if (!why) return null;
+            const kept = String(why).endsWith(KEPT_LAST);
+            return { provider: name, error: String(why).replace(KEPT_LAST, ''), kept };
+          } catch (err) {
+            return { provider: name, error: err instanceof Error ? err.message : String(err) };
+          }
+        })
+    );
+    refreshSince = 0;
+    const errors = results.filter(Boolean);
 
     rebuildModelList();
     const counts = {};
     for (const entry of modelList) {
       counts[entry.provider] = (counts[entry.provider] || 0) + 1;
     }
-    return { ok: errors.length === 0, counts, errors, models: modelList };
+    return { ok: errors.length === 0, counts, hidden: hiddenCounts, errors, models: modelList };
   }
 
   return {
@@ -4895,7 +4996,7 @@ module.exports = {
   createNtapiSession,
   // Tests only: the catalog cache, so a restart's saved answers and the hashed
   // ids they are filed under can be checked without a network or an app.
-  catalogCacheForTests: { catalogCache, cachedCatalog, loadCatalogCache, saveCatalogCache },
+  catalogCacheForTests: { catalogCache, catalogMisses, cachedCatalog, loadCatalogCache, saveCatalogCache },
   realityPolicyExtension,
   realityPolicyRule,
   REALITY_SECTION,
