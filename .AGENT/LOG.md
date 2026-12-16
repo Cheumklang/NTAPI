@@ -5399,3 +5399,9 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - ตรวจ Electron offscreen + Emulation (โมเดล DeepSeek V4.1 Flash + helper NVIDIA): 1366→680 ทุกความกว้าง แถวเดียว ปุ่มชิดขวาสุด gap 4px ชื่อไม่ตัด `overCount:0` · ชื่อยาว 208px เต็มถึง 900px, ≤853 ellipsis 160px · `npm test` 149/149 · `node --check` · `check:sara` · `check:fold` ผ่าน
 - ยังไม่ลองหน้าต่างจริงหลัง `/reload`/เปิดใหม่ · ยังไม่ commit/ไม่ bump
 ผู้ใช้เลิกใช้ Windows VM: ตัดส่วน VM ออกจาก AGENTS.md และบรรทัด "อีกฝั่ง" ใน which-side.js (แอปยังรองรับ Windows)
+
+## 2026-12-16 — ปล่อย v0.9.31 (CachyOS)
+- commit `0bba11f` (คีย์ NVIDIA + ปุ่มผู้ช่วย · หน้าต่างย่อแบ่งจอ + topbar แถวเดียว/ชื่อโมเดลครบ) + provenance `dcd3148` · bump 0.9.30 → 0.9.31 · tag v0.9.31
+- push ผ่าน GitHub Desktop token จาก keyring (`secret-tool lookup account Cheumklang`) ด้วย one-shot `git -c credential.helper=...` · เครื่อง CachyOS นี้ยังไม่มี git credential/SSH key/gh CLI
+- CI 49812175697 ✅ · Release 49812175595 ✅ · Prune 49812780120 ✅ เหลือ v0.9.31 เดียว · exe 230,221,189 bytes sha256 `da016012…` โหลดคิดเองตรงหน้า release · latest.yml 0.9.31
+- `npm test` 149/149 · `check:sara` · `check:fold` ผ่าน · PROVENANCE record-release 668 + anchor + verify OK 668

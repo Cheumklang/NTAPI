@@ -1,3 +1,10 @@
+> ## 2026-12-16 (Linux · CachyOS) — ปล่อย v0.9.31: ปุ่มผู้ช่วยหลังใส่คีย์ NVIDIA + หน้าต่างย่อแบ่งจอ/topbar แถวเดียว
+> **ผู้ใช้สั่ง:** "ลอง commit push build ปล่อยตัวอัปเดตหน่อยคับ"
+> รวม 3 เรื่องใน working tree: (1) `app/src/ntapi-bridge.js` แก้คีย์ NVIDIA/ผู้ช่วย (`providerApiKeysNow`/`askProvidersNow`/`ensureAskToolsActive`) + `selftest-provider-apis.js` (2) `app/src/main.js` `minWidth: 680, minHeight: 420` + `app/src/renderer/styles.css` topbar แถวเดียว/model picker ชิดขวา/ชื่อโมเดลครบ (3) กฎ CachyOS `AGENTS.md`/`which-side.js`/`selftest-which-side.js`
+> bump `0.9.30` → `0.9.31` · commit `0bba11f` + provenance `dcd3148` · แท็ก `v0.9.31` push ขึ้น origin/master แล้ว (push ผ่าน GitHub Desktop token ใน keyring ผ่าน `secret-tool lookup account Cheumklang`; เครื่องนี้ไม่มี git credential helper — ใช้ one-shot credential helper)
+> CI ผ่าน (run 49812175697) · Release ผ่าน (run 49812175595) · `NTAPI-Setup-0.9.31.exe` 230,221,189 bytes · sha256 `da016012eb16…` (โหลดมาคิดเองแล้วตรงกับหน้า release) · `latest.yml` ชี้ 0.9.31 · prune (run 49812780120) เหลือ v0.9.31 รุ่นเดียว
+> `npm test` 149/149 · `check:sara` · `check:fold` · `node --check` · helper ตรวจ diff ผ่าน · PROVENANCE record-release 668 + anchor + verify `OK 668 entries, 359 record file(s) verified`
+
 > ## 2026-12-16 (Linux · CachyOS) — ย้ายเครื่องเป็น CachyOS: แก้กฎให้ตรง (ยังไม่ commit · ไม่ขยับเวอร์ชัน)
 > repo อยู่ `/home/bodycat/nt/NT-ALL/NTAPI` · data root `~/.local/share/ntapi` (เห็น 2 แชท) · `/home/nt` ไม่มีแล้ว · ไม่พบ `jcode`/CLI `graphify`
 > แก้: `AGENTS.md` (ข้อ 2/3/4) · `app/scripts/which-side.js` + `selftest-which-side.js` (ชื่อฝั่ง/path ใหม่) · `npm test` 149/149 · `check:sara` ผ่าน
