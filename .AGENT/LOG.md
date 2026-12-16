@@ -5405,3 +5405,28 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - push ผ่าน GitHub Desktop token จาก keyring (`secret-tool lookup account Cheumklang`) ด้วย one-shot `git -c credential.helper=...` · เครื่อง CachyOS นี้ยังไม่มี git credential/SSH key/gh CLI
 - CI 49812175697 ✅ · Release 49812175595 ✅ · Prune 49812780120 ✅ เหลือ v0.9.31 เดียว · exe 230,221,189 bytes sha256 `da016012…` โหลดคิดเองตรงหน้า release · latest.yml 0.9.31
 - `npm test` 149/149 · `check:sara` · `check:fold` ผ่าน · PROVENANCE record-release 668 + anchor + verify OK 668
+
+## 2026-12-16 (CachyOS) — แยกโปรไฟล์ผู้ใช้ + ล็อกด้วยรหัส (เสร็จ ยังไม่ commit/ไม่ bump)
+- หน้าจอล็อกก่อนเข้าแอป: `profile-launcher.js` + `lock-preload.js` + `renderer/lock.html|css|js` · เพิ่ม/เลือกผู้ใช้ · ใส่รหัสผ่าน · ส่งต่อโปรไฟล์ผ่าน env `NTAPI_PROFILE_UNLOCK` แล้วลบทิ้งทันที
+- `accounts.json` (ชื่อ + salt/verifier scrypt, atomic 0600) · โปรไฟล์แยกที่ `profiles/u-xxxxxxxxxxxx` (0700) · `profile-accounts.js` + `selftest-profile-accounts.js` 35 ข้อ
+- คีย์ผู้ให้บริการ + token ntfy เข้ารหัส AES-256-GCM ด้วยคีย์จากรหัสผ่าน · ไฟล์ Electron safeStorage เดิมอ่านได้ผ่าน fallback และ rewrite ตอนย้ายเข้าโปรไฟล์แรก/เปลี่ยนรหัสผ่าน · เปลี่ยนรหัสผ่านแล้ว rekey พร้อม rollback
+- ผู้ใช้แรกย้ายข้อมูลเดิมทั้ง data root เข้าโปรไฟล์ + rewrite path ใน `prefs.json` · ผู้ใช้ถัดไปเริ่มโฟลเดอร์ว่าง
+- Settings → ผู้ใช้และการล็อก: ชื่อผู้ใช้ · ล็อก/เปลี่ยนผู้ใช้ · เปลี่ยนรหัสผ่าน (i18n en/th)
+- `npm test` 150/150 · `check:sara` · `check:fold` ผ่าน · E2E Electron จริงผ่าน CDP บน temp XDG: สร้าง/ย้าย/ล็อก/รหัสผิด/เปลี่ยนรหัส/เพิ่มผู้ใช้ที่สอง/แยกข้อมูล/สลับกลับ · ไม่แตะ data root จริง
+- ยังไม่ลอง Windows และหน้าตาจริงด้วยตา · ยังไม่ commit/ไม่ bump (0.9.31)
+
+## 2026-12-16 (CachyOS) — รูปโปรไฟล์แยกตามผู้ใช้ + หน้าล็อกอิน (ยังไม่ commit/ไม่ bump)
+- สาเหตุที่หน้าล็อกไม่ขึ้นรูป: `accounts.json` ไม่มีรูป และ `lock.js` วาดแค่ตัวอักษรแรก
+- `profile-accounts.js` เก็บ `picture` ต่อบัญชีใน `accounts.json` + `setUserPicture`/`publicUser` รองรับบัญชีเดิมที่ไม่มีฟิลด์ · `user-profile.js` เพิ่ม `cleanPicture`
+- `main.js` `profile:set` sync รูปไป registry และ `activeAccountInfo()` ส่งรูป · `profile-launcher.js` ส่งรูปใน `state()` (registry ก่อน, fallback `profile.json` ของบัญชีนั้น + sync ตอนย้าย legacy)
+- `lock.js`/`lock.css` แสดงรูปในรายชื่อและ card ล็อกอิน (CSP `img-src 'self' data:` รองรับอยู่แล้ว) · Settings → โปรไฟล์ของคุณ เป็นที่แก้รูป/ชื่อ · Settings → ผู้ใช้และการล็อก แสดงรูปโปรไฟล์ปัจจุบันด้วย
+- `npm test` 150/150 · `check:sara` · `check:fold` · E2E Electron temp XDG ผ่าน: legacy picture → lock row/card, เปลี่ยนรูป → registry/profile.json/lock อัปเดต, 2 โปรไฟล์มีรูปต่างกัน
+- ยังไม่ commit/ไม่ bump (0.9.31) · ยังไม่ลอง Windows/หน้าจอจริงด้วยตา
+
+## 2026-12-16 (CachyOS) — โปรไฟล์ใช้หรือไม่ใช้รหัสผ่านก็ได้ (เสร็จ ยังไม่ commit/ไม่ bump)
+- เดิมบังคับรหัสผ่านทุกบัญชี → เพิ่มโหมด `passwordless: true` ใน `accounts.json` (ไม่มี salt/verifier) · `createUser`/`verifyLogin`/`changePassword` (ตั้งรหัสครั้งแรก + `removePassword`) · ต้องมี `rekey` callback ทุกครั้งที่คีย์เปลี่ยน (helper h3 ตรวจพบความเสี่ยง orphan key ถ้าไม่มี)
+- `profile-launcher.js` ไม่ส่ง `NTAPI_PROFILE_UNLOCK` เมื่อไม่มีรหัส · `main.js` rekey ระหว่าง `electronSafeStorage` ↔ cipher รหัสผ่าน แล้ว relaunch กลับหน้าล็อก · `activeAccountInfo()`/`lock:state` ส่ง `passwordless`
+- หน้าล็อกมี checkbox ใช้รหัสผ่าน (เปิดไว้เป็นค่าเริ่มต้น) + คำเตือน · บัญชีไม่มีรหัสเข้าปุ่มเดียวและไม่มีช่องรหัส · Settings ตั้ง/ยกเลิกรหัสผ่านพร้อมยืนยัน · i18n en/th ครบ
+- เทสต์: `selftest-profile-accounts.js` 77 ข้อ · `npm test` 150/150 · `check:sara` · `check:fold` · E2E Electron temp XDG 27 assertions ผ่านทั้งหมด (ไม่แตะ data root จริง)
+- ข้อแลกเปลี่ยน: บัญชีไม่มีรหัส = ใครใช้เครื่องนี้เปิดได้ และคีย์ API ใช้ keychain ของระบบปฏิบัติการป้องกันแทนรหัสผ่าน
+- ยังไม่ commit/ไม่ bump (0.9.31) · ยังไม่ลอง Windows/หน้าจอจริงด้วยตา

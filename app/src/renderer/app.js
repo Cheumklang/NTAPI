@@ -791,10 +791,34 @@ const STRINGS = {
     approvalTitle: 'Allow this command?',
     errorPickModel: 'Choose another model',
     profileSection: 'Your profile',
+    accountSection: 'Users & lock',
+    accountProfileHead: 'This profile',
+    accountProfileHint: 'Chats, settings, profile picture and API keys in this profile belong only to this person. Edit your picture and name in Your profile. Switching users returns to the lock screen.',
+    accountLockBtn: 'Lock / switch user',
+    accountPasswordHead: 'Change password',
+    accountSetPasswordHead: 'Set a password',
+    accountPasswordHintNoPw: 'This profile has no password yet. Set one to protect this profile and encrypt its saved API keys.',
+    accountSetPasswordBtn: 'Set password',
+    accountRemovePwBtn: 'Remove password',
+    accountRemovePwConfirm: 'Remove the password from this profile? Anyone using this computer will be able to open it.',
+    accountPwRemoved: 'Password removed',
+    accountCurrentPw: 'Current password',
+    accountNewPw: 'New password',
+    accountConfirmPw: 'Confirm new password',
+    accountChangePwBtn: 'Change password',
+    accountPasswordHint: 'Your password encrypts this profile’s saved API keys. Changing it re-encrypts them; a forgotten password cannot recover this profile.',
+    accountPwWrong: 'Current password is wrong',
+    accountPwWeak: 'New password must be at least 4 characters',
+    accountPwMismatch: 'The new passwords do not match',
+    accountPwChanged: 'Password changed',
+    accountPwFailed: 'Could not change the password',
+    accountPwRekeyFailed: 'Could not re-encrypt saved API keys; password was not changed',
+    accountLockFailed: 'Could not lock the screen',
+    accountNoAccount: 'No local user is signed in',
     profilePictureHead: 'Profile picture',
     profilePicturePick: 'Choose a picture',
     profilePictureRemove: 'Remove',
-    profilePictureHint: 'Shown next to your messages. It stays on this computer and is not sent to any model.',
+    profilePictureHint: 'Shown on the lock screen and next to your messages. It stays on this computer and is not sent to any model.',
     profilePictureFailed: 'That picture could not be opened.',
     cropTitle: 'Position your picture',
     cropZoomLabel: 'Zoom',
@@ -1667,10 +1691,34 @@ const STRINGS = {
     approvalTitle: 'อนุญาตให้รันคำสั่งนี้ไหม?',
     errorPickModel: 'เลือกโมเดลอื่น',
     profileSection: 'โปรไฟล์ของคุณ',
+    accountSection: 'ผู้ใช้และการล็อก',
+    accountProfileHead: 'โปรไฟล์นี้',
+    accountProfileHint: 'แชท การตั้งค่า รูปโปรไฟล์ และคีย์ API ในโปรไฟล์นี้เป็นของคนนี้คนเดียว เปลี่ยนรูปและชื่อได้ที่ โปรไฟล์ของคุณ การสลับผู้ใช้จะกลับไปที่หน้าล็อกอิน',
+    accountLockBtn: 'ล็อกหน้าจอ / เปลี่ยนผู้ใช้',
+    accountPasswordHead: 'เปลี่ยนรหัสผ่าน',
+    accountSetPasswordHead: 'ตั้งรหัสผ่าน',
+    accountPasswordHintNoPw: 'โปรไฟล์นี้ยังไม่ใช้รหัสผ่าน ตั้งรหัสผ่านเพื่อป้องกันโปรไฟล์นี้และเข้ารหัสคีย์ API ที่บันทึกไว้',
+    accountSetPasswordBtn: 'ตั้งรหัสผ่าน',
+    accountRemovePwBtn: 'ยกเลิกรหัสผ่าน',
+    accountRemovePwConfirm: 'ยกเลิกรหัสผ่านของโปรไฟล์นี้? ใครที่ใช้เครื่องนี้จะเปิดโปรไฟล์นี้ได้ทันที',
+    accountPwRemoved: 'ยกเลิกรหัสผ่านแล้ว',
+    accountCurrentPw: 'รหัสผ่านปัจจุบัน',
+    accountNewPw: 'รหัสผ่านใหม่',
+    accountConfirmPw: 'ยืนยันรหัสผ่านใหม่',
+    accountChangePwBtn: 'เปลี่ยนรหัสผ่าน',
+    accountPasswordHint: 'รหัสผ่านใช้เข้ารหัสคีย์ API ที่บันทึกไว้ในโปรไฟล์นี้ เมื่อเปลี่ยนจะเข้ารหัสใหม่ให้ และหากลืมรหัสผ่านจะกู้โปรไฟล์นี้ไม่ได้',
+    accountPwWrong: 'รหัสผ่านปัจจุบันไม่ถูกต้อง',
+    accountPwWeak: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร',
+    accountPwMismatch: 'รหัสผ่านใหม่สองช่องไม่ตรงกัน',
+    accountPwChanged: 'เปลี่ยนรหัสผ่านแล้ว',
+    accountPwFailed: 'เปลี่ยนรหัสผ่านไม่สำเร็จ',
+    accountPwRekeyFailed: 'เข้ารหัสคีย์ API ใหม่ไม่สำเร็จ รหัสผ่านยังไม่เปลี่ยน',
+    accountLockFailed: 'ล็อกหน้าจอไม่สำเร็จ',
+    accountNoAccount: 'ยังไม่ได้เข้าสู่ระบบผู้ใช้ในเครื่อง',
     profilePictureHead: 'รูปโปรไฟล์',
     profilePicturePick: 'เลือกรูป',
     profilePictureRemove: 'ลบรูป',
-    profilePictureHint: 'ขึ้นข้างข้อความของคุณ เก็บไว้ในเครื่องนี้ ไม่ส่งให้โมเดล',
+    profilePictureHint: 'แสดงที่หน้าล็อกอินและข้างข้อความของคุณ เก็บไว้ในเครื่องนี้ ไม่ส่งให้โมเดล',
     profilePictureFailed: 'เปิดรูปนี้ไม่ได้',
     cropTitle: 'จัดตำแหน่งรูป',
     cropZoomLabel: 'ซูม',
@@ -3117,6 +3165,8 @@ function clockLabel(ts) {
 /* ------------------------------ your profile ------------------------------ */
 
 let userProfile = { name: '', greet: true, tone: '', use: '', starters: true, picture: '' };
+let localAccount = null;
+let localAccountWired = false;
 
 /** Example questions per use, as translation keys. */
 const STARTERS = {
@@ -3182,7 +3232,11 @@ function paintProfile() {
 
 async function saveProfile(patch) {
   userProfile = await api.profileSet(patch);
+  if (localAccount && patch && Object.prototype.hasOwnProperty.call(patch, 'picture')) {
+    localAccount = { ...localAccount, picture: userProfile.picture };
+  }
   paintProfile();
+  if (localAccountWired) paintLocalAccount();
 }
 
 /**
@@ -3266,6 +3320,135 @@ async function cropPicture(file) {
   });
 }
 
+function paintLocalAccount() {
+  const nameNode = el('accountProfileName');
+  if (nameNode) nameNode.textContent = localAccount?.name || '';
+  const img = el('accountPicturePreview');
+  if (img) {
+    const picture = userProfile.picture || localAccount?.picture || '';
+    img.hidden = !picture;
+    if (picture) img.src = picture;
+  }
+  const hasPassword = Boolean(localAccount && !localAccount.passwordless);
+  const curLabel = el('accountCurrentPwLabel');
+  if (curLabel) curLabel.hidden = !hasPassword;
+  const curInput = el('accountCurrentPw');
+  if (curInput) curInput.hidden = !hasPassword;
+  const removeBtn = el('accountRemovePwBtn');
+  if (removeBtn) removeBtn.hidden = !hasPassword;
+  const setKeyText = (node, key) => {
+    if (!node) return;
+    node.dataset.i18n = key;
+    node.textContent = t(key);
+  };
+  setKeyText(el('accountPasswordHead'), hasPassword ? 'accountPasswordHead' : 'accountSetPasswordHead');
+  setKeyText(el('accountChangePwBtn'), hasPassword ? 'accountChangePwBtn' : 'accountSetPasswordBtn');
+  setKeyText(el('accountPasswordHint'), hasPassword ? 'accountPasswordHint' : 'accountPasswordHintNoPw');
+}
+
+function initLocalAccountPanel() {
+  if (!localAccountWired) {
+    localAccountWired = true;
+    el('accountLockBtn')?.addEventListener('click', async () => {
+      const btn = el('accountLockBtn');
+      const msg = el('accountPasswordMsg');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await api.accountLock();
+        if (res && res.ok === false) throw new Error('lock failed');
+      } catch {
+        if (msg) {
+          msg.textContent = t('accountLockFailed');
+          msg.className = 'settings-hint account-msg error';
+        }
+        if (btn) btn.disabled = false;
+      }
+    });
+    el('accountChangePwBtn')?.addEventListener('click', async () => {
+      const current = el('accountCurrentPw');
+      const next = el('accountNewPw');
+      const confirm = el('accountConfirmPw');
+      const btn = el('accountChangePwBtn');
+      const msg = el('accountPasswordMsg');
+      const setMsg = (text, ok) => {
+        if (!msg) return;
+        msg.textContent = text;
+        msg.className = `settings-hint account-msg ${ok ? 'ok' : 'error'}`;
+      };
+      if (!current || !next || !confirm) return;
+      if (next.value.length < 4) {
+        setMsg(t('accountPwWeak'), false);
+        next.focus();
+        return;
+      }
+      if (next.value !== confirm.value) {
+        setMsg(t('accountPwMismatch'), false);
+        confirm.focus();
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const passwordless = Boolean(localAccount && localAccount.passwordless);
+        const res = await api.accountChangePassword(passwordless ? '' : current.value, next.value);
+        if (res?.ok) {
+          current.value = '';
+          next.value = '';
+          confirm.value = '';
+          if (res.user) {
+            localAccount = { ...(localAccount || {}), ...res.user };
+            paintLocalAccount();
+          }
+          setMsg(t('accountPwChanged'), true);
+        } else {
+          const map = {
+            'invalid-password': 'accountPwWrong',
+            'weak-password': 'accountPwWeak',
+            'rekey-failed': 'accountPwRekeyFailed',
+            'no-account': 'accountNoAccount',
+          };
+          setMsg(t(map[res?.error] || 'accountPwFailed'), false);
+        }
+      } catch {
+        setMsg(t('accountPwFailed'), false);
+      }
+      if (btn) btn.disabled = false;
+    });
+    el('accountRemovePwBtn')?.addEventListener('click', async () => {
+      const btn = el('accountRemovePwBtn');
+      const current = el('accountCurrentPw');
+      const msg = el('accountPasswordMsg');
+      const setMsg = (text, ok) => {
+        if (!msg) return;
+        msg.textContent = text;
+        msg.className = `settings-hint account-msg ${ok ? 'ok' : 'error'}`;
+      };
+      if (!localAccount || localAccount.passwordless) return;
+      if (!window.confirm(t('accountRemovePwConfirm'))) return;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await api.accountRemovePassword(current ? current.value : '');
+        if (res?.ok) {
+          localAccount = { ...localAccount, passwordless: true };
+          if (current) current.value = '';
+          paintLocalAccount();
+          setMsg(t('accountPwRemoved'), true);
+        } else {
+          const map = {
+            'invalid-password': 'accountPwWrong',
+            'rekey-failed': 'accountPwRekeyFailed',
+            'no-account': 'accountNoAccount',
+          };
+          setMsg(t(map[res?.error] || 'accountPwFailed'), false);
+        }
+      } catch {
+        setMsg(t('accountPwFailed'), false);
+      }
+      if (btn) btn.disabled = false;
+    });
+  }
+  paintLocalAccount();
+}
+
 async function initProfile() {
   el('profileName').addEventListener('change', (e) => saveProfile({ name: e.target.value }));
   for (const [id, key] of [['profileGreet', 'greet'], ['profileStarters', 'starters']]) {
@@ -3289,6 +3472,7 @@ async function initProfile() {
   });
   userProfile = await api.profileGet();
   paintProfile();
+  initLocalAccountPanel();
 }
 
 function addMessage(kind, ts, model = null) {
@@ -10900,6 +11084,7 @@ async function boot() {
   bootMark('prefs ready');
   appPrefs = info.prefs || info;
   profile = info.profile || {};
+  localAccount = info.account || null;
   if (info.lang) lang = info.lang === 'th' ? 'th' : 'en';
   // The attribute is already set by theme-boot.js before the first paint; this
   // keeps the in-memory copy and the button in step with it. Re-applying the same

@@ -52,6 +52,11 @@ contextBridge.exposeInMainWorld('ntapi', {
   getSettings: (cwd) => ipcRenderer.invoke('settings:get', { cwd }),
   profileGet: () => ipcRenderer.invoke('profile:get'),
   profileSet: (patch) => ipcRenderer.invoke('profile:set', patch),
+  accountLock: () => ipcRenderer.invoke('account:lock'),
+  accountChangePassword: (currentPassword, newPassword) =>
+    ipcRenderer.invoke('account:changePassword', { currentPassword, newPassword }),
+  accountRemovePassword: (currentPassword) =>
+    ipcRenderer.invoke('account:changePassword', { currentPassword, removePassword: true }),
   // MCP config: the app's own <data>/mcp.json, edited from Settings.
   mcpGet: () => ipcRenderer.invoke('mcp:get'),
   mcpSet: (payload) => ipcRenderer.invoke('mcp:set', payload),

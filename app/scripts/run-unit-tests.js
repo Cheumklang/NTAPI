@@ -81,6 +81,7 @@ const TESTS = [
   'selftest-chat-guard.js',
   'selftest-model-usable.js',
   'selftest-user-profile.js',
+  'selftest-profile-accounts.js',
   'selftest-busy-state.js',
   'selftest-activity-state.js',
   'selftest-message-order.js',

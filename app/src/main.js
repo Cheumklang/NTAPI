@@ -1,7 +1,7 @@
 'use strict';
 
 
-const { app, BrowserWindow, ipcMain, dialog, nativeTheme, shell, clipboard, safeStorage, Notification, globalShortcut, Menu, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeTheme, shell, clipboard, safeStorage: electronSafeStorage, Notification, globalShortcut, Menu, screen } = require('electron');
 
 /*
  * A window the agent cannot read is a window it cannot press buttons in, and
@@ -70,6 +70,62 @@ migrateUserDataDir({
 // Windows only shows toasts for an app whose AppUserModelID matches its
 // shortcut/installer entry; electron-builder stamps this same id.
 app.setAppUserModelId('ai.ntapi.desktop');
+
+/*
+ * Shared computer, separate people.
+ *
+ * With no profile selected this process is only the lock screen: it verifies a
+ * password and relaunches the app with that person's folder as NTAPI_DATA_DIR.
+ * The unlocked key is handed over in the relaunch environment and removed from
+ * process.env immediately, so no child process can inherit it.
+ */
+if (!process.env.NTAPI_ACTIVE_PROFILE) {
+  require('./profile-launcher').run();
+  return;
+}
+
+const profileAccounts = require('./profile-accounts');
+const ACTIVE_PROFILE_ID = process.env.NTAPI_ACTIVE_PROFILE || '';
+const ACCOUNTS_ROOT = process.env.NTAPI_ACCOUNTS_ROOT || '';
+const PROFILE_UNLOCK_HEX = process.env.NTAPI_PROFILE_UNLOCK || '';
+delete process.env.NTAPI_PROFILE_UNLOCK;
+// Keep the profile handoff out of every child process the app starts.
+delete process.env.NTAPI_ACTIVE_PROFILE;
+delete process.env.NTAPI_ACCOUNTS_ROOT;
+let PROFILE_UNLOCK = null;
+if (/^[0-9a-f]{64}$/i.test(PROFILE_UNLOCK_HEX)) {
+  try {
+    const buf = Buffer.from(PROFILE_UNLOCK_HEX, 'hex');
+    if (buf.length === 32) PROFILE_UNLOCK = buf;
+  } catch {}
+}
+const profileCipher = PROFILE_UNLOCK
+  ? profileAccounts.createProfileSafeStorage(PROFILE_UNLOCK, electronSafeStorage)
+  : null;
+if (PROFILE_UNLOCK) PROFILE_UNLOCK.fill(0);
+// Every provider key store and the ntfy config below takes a safeStorage-shaped
+// cipher. Inside a signed-in profile that cipher is keyed by the person's
+// password instead of the OS keychain, so another OS user or a copied data
+// folder cannot read saved API keys.
+const safeStorage = profileCipher || electronSafeStorage;
+
+/** The signed-in local account, for the Settings panel and the lock button. */
+function activeAccountInfo() {
+  if (!ACTIVE_PROFILE_ID || !ACCOUNTS_ROOT) return null;
+  try {
+    const reg = profileAccounts.loadRegistry(ACCOUNTS_ROOT);
+    const user = reg.users.find((u) => u.id === ACTIVE_PROFILE_ID);
+    const pub = user ? profileAccounts.publicUser(user) : null;
+    return {
+      id: ACTIVE_PROFILE_ID,
+      name: pub ? pub.name : '',
+      picture: pub ? pub.picture : '',
+      passwordless: pub ? pub.passwordless : false,
+    };
+  } catch {
+    return null;
+  }
+}
 
 const bridge = require('./ntapi-bridge');
 const { messagesBeforeCompaction } = require('./compacted-history');
@@ -4914,12 +4970,71 @@ ipcMain.handle('app:boot', async () => {
       subtitle: PROFILE_DEFAULTS.subtitle,
       brand: PROFILE_DEFAULTS.brand,
     },
+    account: activeAccountInfo(),
     prefs,
   };
 });
 
 ipcMain.handle('profile:get', async () => userProfile.readProfile(profilePath()));
-ipcMain.handle('profile:set', async (_e, patch = {}) => userProfile.writeProfile(profilePath(), patch));
+ipcMain.handle('profile:set', async (_e, patch = {}) => {
+  const next = userProfile.writeProfile(profilePath(), patch);
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'picture') && ACTIVE_PROFILE_ID && ACCOUNTS_ROOT) {
+    try {
+      profileAccounts.setUserPicture(ACCOUNTS_ROOT, ACTIVE_PROFILE_ID, next.picture);
+    } catch (err) {
+      console.error('[profile] picture sync:', err instanceof Error ? err.message : String(err));
+    }
+  }
+  return next;
+});
+
+/** Close this profile and reopen the lock screen where another user can sign in. */
+function relaunchToLauncher() {
+  if (!ACCOUNTS_ROOT) {
+    app.quit();
+    return;
+  }
+  process.env.NTAPI_DATA_DIR = ACCOUNTS_ROOT;
+  process.env.NTAPI_ACCOUNTS_ROOT = ACCOUNTS_ROOT;
+  delete process.env.NTAPI_ACTIVE_PROFILE;
+  delete process.env.NTAPI_PROFILE_UNLOCK;
+  app.relaunch({ args: process.argv.slice(1) });
+  setTimeout(() => app.exit(0), 150);
+}
+
+ipcMain.handle('account:lock', async () => {
+  setTimeout(() => relaunchToLauncher(), 40);
+  return { ok: true };
+});
+
+ipcMain.handle('account:changePassword', async (_e, payload = {}) => {
+  if (!ACCOUNTS_ROOT || !ACTIVE_PROFILE_ID) return { ok: false, error: 'no-account' };
+  const currentPassword = typeof payload.currentPassword === 'string' ? payload.currentPassword : '';
+  const newPassword = typeof payload.newPassword === 'string' ? payload.newPassword : '';
+  const removePassword = payload.removePassword === true;
+  const before = profileAccounts.loadRegistry(ACCOUNTS_ROOT);
+  const current = before.users.find((u) => u.id === ACTIVE_PROFILE_ID);
+  const wasPasswordless = Boolean(current && current.passwordless === true);
+  const cipherFor = (key) =>
+    key ? profileAccounts.createProfileSafeStorage(key, electronSafeStorage) : electronSafeStorage;
+  const result = profileAccounts.changePassword(ACCOUNTS_ROOT, {
+    id: ACTIVE_PROFILE_ID,
+    currentPassword,
+    newPassword,
+    removePassword,
+    rekey: (oldKey, newKey) => {
+      profileAccounts.rekeyEncryptedKeys(DATA_ROOT, cipherFor(oldKey), cipherFor(newKey));
+    },
+  });
+  if (!result.ok) return { ok: false, error: result.error };
+  if (profileCipher && result.key) profileCipher.setKey(result.key);
+  // Switching between password and no-password changes which cipher the key
+  // stores hold in this process; reopen the lock screen so the next launch uses
+  // the matching cipher for everything saved from now on.
+  const restarting = wasPasswordless || removePassword;
+  if (restarting) setTimeout(() => relaunchToLauncher(), 200);
+  return { ok: true, user: result.user, restarting };
+});
 
 ipcMain.handle('prefs:set', async (_e, patch = {}) => {
   const allowed = {};

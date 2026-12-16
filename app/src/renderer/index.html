@@ -1161,6 +1161,16 @@
               </span>
               <span class="settings-nav-label" data-i18n="profileSection">Your profile</span>
             </button>
+            <button type="button" class="settings-nav-item" data-section="account" role="tab" id="settingsTabAccount" aria-controls="settingsPanelAccount">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                  <path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                  <circle cx="12" cy="15.2" r="1.2" fill="currentColor" />
+                </svg>
+              </span>
+              <span class="settings-nav-label" data-i18n="accountSection">Users &amp; lock</span>
+            </button>
             <button type="button" class="settings-nav-item" data-section="workspace" role="tab" id="settingsTabWorkspace" aria-controls="settingsPanelWorkspace">
               <span class="settings-nav-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -1269,6 +1279,40 @@
                   <span data-i18n="profileStartersLabel">Show example questions in a new chat</span>
                 </label>
                 <p class="settings-hint" data-i18n="profileSentHint">Your name and these choices are sent to the model provider along with your messages.</p>
+              </div>
+            </section>
+
+            <section class="settings-panel" data-section="account" id="settingsPanelAccount" role="tabpanel" aria-labelledby="settingsTabAccount">
+              <div class="settings-group">
+                <div class="settings-head" data-i18n="accountProfileHead">This profile</div>
+                <div class="account-identity">
+                  <img id="accountPicturePreview" class="account-picture" alt="" hidden />
+                  <div id="accountProfileName" class="account-profile-name"></div>
+                </div>
+                <p class="settings-hint" data-i18n="accountProfileHint">
+                  Chats, settings and API keys in this profile belong only to this person. Switching users locks this profile until its password is entered again.
+                </p>
+                <div class="account-actions">
+                  <button type="button" class="ghost small" id="accountLockBtn" data-i18n="accountLockBtn">Lock / switch user</button>
+                </div>
+              </div>
+
+              <div class="settings-group">
+                <div class="settings-head" id="accountPasswordHead" data-i18n="accountPasswordHead">Change password</div>
+                <label class="settings-head" id="accountCurrentPwLabel" for="accountCurrentPw" data-i18n="accountCurrentPw">Current password</label>
+                <input id="accountCurrentPw" class="profile-field" type="password" maxlength="128" autocomplete="current-password" />
+                <label class="settings-head" for="accountNewPw" data-i18n="accountNewPw">New password</label>
+                <input id="accountNewPw" class="profile-field" type="password" maxlength="128" autocomplete="new-password" />
+                <label class="settings-head" for="accountConfirmPw" data-i18n="accountConfirmPw">Confirm new password</label>
+                <input id="accountConfirmPw" class="profile-field" type="password" maxlength="128" autocomplete="new-password" />
+                <div class="account-actions">
+                  <button type="button" class="ghost small" id="accountChangePwBtn" data-i18n="accountChangePwBtn">Change password</button>
+                  <button type="button" class="ghost small danger" id="accountRemovePwBtn" data-i18n="accountRemovePwBtn" hidden>Remove password</button>
+                </div>
+                <p id="accountPasswordMsg" class="settings-hint account-msg" aria-live="polite"></p>
+                <p id="accountPasswordHint" class="settings-hint" data-i18n="accountPasswordHint">
+                  Your password encrypts this profile’s saved API keys. Changing it re-encrypts them; a forgotten password cannot recover this profile.
+                </p>
               </div>
             </section>
 

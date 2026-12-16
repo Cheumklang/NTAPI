@@ -3,8 +3,9 @@
 /**
  * What the person told the app about themselves (Settings → Your profile).
  *
- * Kept in profile.json in the data root. The name, tone and use go to the model
- * with each request; the picture only ever appears in this window.
+ * Kept in profile.json in the profile folder. The name, tone and use go to the
+ * model with each request; the picture appears on the lock screen and next to
+ * this person's messages in the window.
  */
 const fs = require('node:fs');
 
@@ -24,9 +25,14 @@ const USES = {
 const PICTURE_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 const PICTURE_MAX = 200_000;
 
+/** Only a small PNG data URL is accepted as a profile picture. */
+function cleanPicture(value) {
+  return typeof value === 'string' && value.length <= PICTURE_MAX && PICTURE_RE.test(value) ? value : '';
+}
+
 function cleanProfile(raw) {
   const p = raw && typeof raw === 'object' ? raw : {};
-  const picture = typeof p.picture === 'string' && p.picture.length <= PICTURE_MAX && PICTURE_RE.test(p.picture);
+  const picture = cleanPicture(p.picture);
   return {
     // One line: it is pasted into the system prompt.
     name: String(p.name || '').replace(/[\s\u0000-\u001f"]+/g, ' ').trim().slice(0, 40),
@@ -34,7 +40,7 @@ function cleanProfile(raw) {
     tone: Object.hasOwn(TONES, p.tone) ? p.tone : '',
     use: Object.hasOwn(USES, p.use) ? p.use : '',
     starters: p.starters !== false,
-    picture: picture ? p.picture : '',
+    picture,
   };
 }
 
@@ -63,4 +69,4 @@ function profilePrompt(profile) {
   return lines.length ? `\n\n## About the person you are talking with\n${lines.join('\n')}` : '';
 }
 
-module.exports = { TONES, USES, cleanProfile, readProfile, writeProfile, profilePrompt };
+module.exports = { TONES, USES, PICTURE_RE, PICTURE_MAX, cleanPicture, cleanProfile, readProfile, writeProfile, profilePrompt };
