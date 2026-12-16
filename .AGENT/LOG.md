@@ -5430,3 +5430,9 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - เทสต์: `selftest-profile-accounts.js` 77 ข้อ · `npm test` 150/150 · `check:sara` · `check:fold` · E2E Electron temp XDG 27 assertions ผ่านทั้งหมด (ไม่แตะ data root จริง)
 - ข้อแลกเปลี่ยน: บัญชีไม่มีรหัส = ใครใช้เครื่องนี้เปิดได้ และคีย์ API ใช้ keychain ของระบบปฏิบัติการป้องกันแทนรหัสผ่าน
 - ยังไม่ commit/ไม่ bump (0.9.31) · ยังไม่ลอง Windows/หน้าจอจริงด้วยตา
+
+## 2026-12-16 (CachyOS) — ปล่อย v0.9.32
+- commit `a652416` (โปรไฟล์ผู้ใช้หลายคน หน้าล็อก รูปประจำโปรไฟล์ เลือกใช้/ไม่ใช้รหัสผ่าน) + hook สร้าง `85eb11d PROVENANCE: บันทึกคอมมิต a652416` · tag `v0.9.32` ชี้ `85eb11d` · push `origin HEAD v0.9.32`
+- CI 49829635660 ผ่าน · Release 49829635566 ผ่าน · Prune 49830369352 ผ่าน เหลือ release/tag v0.9.32 รุ่นเดียว (ลบ asset เก่า 2 ไฟล์ คืน 230,524,824 bytes)
+- `NTAPI-Setup-0.9.32.exe` 230,290,905 bytes · sha256 `e76963ac689f5cc90bb9b5f6516294940d8c776733ca5b0733689fa9541e78d8` · `latest.yml` ชี้ 0.9.32 · โหลดมาตรวจเองตรงกับ release body
+- `npm test` 150/150 · `check:sara` · `check:fold` · helper h1 audit PASS · PROVENANCE record-release 674 + anchor + record-session 675 + verify OK 675 entries
