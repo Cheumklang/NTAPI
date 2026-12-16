@@ -219,7 +219,7 @@ async function main() {
 
   check(
     'tool: every provider with a key is offered, not a fixed list',
-    /listAccess\(\{ access: true, keys: providerApiKeys \}\)/.test(bridge)
+    /listAccess\(\{ access: true, keys: providerApiKeysNow\(\) \}\)/.test(bridge)
   );
   check(
     'consent: the dialog offers allow once, allow all and cancel',

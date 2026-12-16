@@ -1989,9 +1989,9 @@ async function createNtapiSession(options) {
             // Each provider the user has a key for can search with its own tool;
             // the first one that answers wins. A missing key just skips that one.
             const routes = [
-              ['openrouter', providerApiKeys.openrouter],
-              ['google', providerApiKeys.google],
-              ['openai', providerApiKeys.openai],
+              ['openrouter', providerApiKeysNow().openrouter],
+              ['google', providerApiKeysNow().google],
+              ['openai', providerApiKeysNow().openai],
             ];
             const problems = [];
             for (const [provider, apiKey] of routes) {
@@ -2111,7 +2111,7 @@ async function createNtapiSession(options) {
               provider: 'pollinations',
               capability: 'image.generate',
               params: { prompt: params.prompt, width, height },
-              apiKey: providerApiKeys.pollinations,
+              apiKey: providerApiKeysNow().pollinations,
               cwd,
               saveDir: path.isAbsolute(imagesDir) ? imagesDir : path.join(cwd, imagesDir),
             });
@@ -2409,7 +2409,7 @@ async function createNtapiSession(options) {
           }
           if (!freePiReady()) {
             // Without FreePi: Gemini looks at the file with the user's own key.
-            if (!providerApiKeys.google) {
+            if (!providerApiKeysNow().google) {
               return {
                 content: [
                   {
@@ -2423,7 +2423,7 @@ async function createNtapiSession(options) {
               provider: 'google',
               capability: 'media.analyze',
               params: { files: [path.relative(cwd, target)], prompt: String(params?.question || 'Describe this image.') },
-              apiKey: providerApiKeys.google,
+              apiKey: providerApiKeysNow().google,
               cwd,
             });
             if (!viaGoogle.ok) {
@@ -2788,35 +2788,38 @@ async function createNtapiSession(options) {
  * anything, because every one of these calls costs the user money
  * (2026-11-26).
  */
-const providerApiKeys = {
-  grok: activeGrokKey || '',
-  google: activeGoogleKey || '',
-  mistral: activeMistralKey || '',
-  openrouter: activeOpenRouterKey || '',
-  deepseek: activeDeepseekKey || '',
-  zai: activeZaiKey || '',
-  kilo: activeKiloKey || '',
-  coarena: activeCoarenaKey || '',
-  zro: activeZroKey || '',
-  tokenharbor: activeTokenHarborKey || '',
-  tokenrouter: activeTokenRouterKey || '',
-  llm7: activeLlm7Key || '',
-  nvidia: activeNvidiaKey || '',
-  openai: activeOpenaiKey || '',
-  pollinations: activePollinationsKey || 'free',
-};
+// Read on every call, not once when the chat opens: a key saved while a chat is
+// already open must reach that chat's tools (helpers and ask_model included).
+function providerApiKeysNow() {
+  return {
+    grok: activeGrokKey || '',
+    google: activeGoogleKey || '',
+    mistral: activeMistralKey || '',
+    openrouter: activeOpenRouterKey || '',
+    deepseek: activeDeepseekKey || '',
+    zai: activeZaiKey || '',
+    kilo: activeKiloKey || '',
+    coarena: activeCoarenaKey || '',
+    zro: activeZroKey || '',
+    tokenharbor: activeTokenHarborKey || '',
+    tokenrouter: activeTokenRouterKey || '',
+    llm7: activeLlm7Key || '',
+    nvidia: activeNvidiaKey || '',
+    openai: activeOpenaiKey || '',
+    pollinations: activePollinationsKey || 'free',
+  };
+}
 // Every provider the user has a key for, so the question is asked once per call
 // instead of being pre-answered in Settings. Consent lives in this session only:
 // a new chat asks again (2026-11-26).
-const providerApiAccess = listAccess({ access: true, keys: providerApiKeys });
+const providerApiAccess = listAccess({ access: true, keys: providerApiKeysNow() });
 let providerApiAllowedAll = false;
 // `ask_model`: a plain question to another provider the user has a key for. One
 // request, no tools, so the model asked cannot call it back. The budget resets at
 // each new user message, so one question spends at most a few calls.
-const askModelProviders = askableProviders(providerApiAccess);
+const askProvidersNow = () => askableProviders(listAccess({ access: true, keys: providerApiKeysNow() }));
 const askBudget = createAskBudget();
-const askModelExtension = askModelProviders.length
-  ? {
+const askModelExtension = {
       name: 'ntapi-ask-model',
       factory(pi) {
         pi.on('before_agent_start', () => askBudget.reset());
@@ -2824,14 +2827,14 @@ const askModelExtension = askModelProviders.length
           name: 'ask_model',
           label: 'Ask Another Model',
           description:
-            `Ask a model from another provider one plain question and read its answer as text. Providers you can ask: ${askModelProviders.join(', ')}. ` +
+            'Ask a model from another provider one plain question and read its answer as text. Ask only a provider with a saved key that you ticked in Settings. ' +
             `Give the provider id and a model id that provider serves. At most ${askBudget.limit} calls per user question. ` +
             'Use it for a second opinion or a specialist model; the model asked has no tools.',
           promptSnippet: 'Ask another provider model a plain question',
           parameters: {
             type: 'object',
             properties: {
-              provider: { type: 'string', enum: askModelProviders },
+              provider: { type: 'string', description: 'Provider id, for example google, deepseek or openrouter' },
               model: { type: 'string', description: 'A model id that this provider serves' },
               prompt: { type: 'string', description: 'The complete question, with any context it needs' },
             },
@@ -2848,18 +2851,19 @@ const askModelExtension = askModelProviders.length
             }
             const provider = String(params?.provider || '');
             const api = PROVIDER_APIS[provider];
-            // Ticked in Settings: a provider the user unticked is refused even though
-            // the tool was declared with it, and no ticks at all means none.
+            // Ticked in Settings: a provider the user unticked is refused, and no
+            // ticks at all means none. Read now, so a key saved in this same chat counts.
             const ticked = typeof askModelAllowed === 'function' ? askModelAllowed() : null;
-            const open = Array.isArray(ticked) ? askModelProviders.filter((id) => ticked.includes(id)) : askModelProviders;
+            const all = askProvidersNow();
+            const open = Array.isArray(ticked) ? all.filter((id) => ticked.includes(id)) : all;
             if (!open.includes(provider) || !api) {
-              return fail(`That provider is not available here: ${provider || 'none given'}.`);
+              return fail(`That provider is not available here: ${provider || 'none given'}. Available: ${open.join(', ') || 'none'}.`);
             }
             const label = api.label || provider;
             const result = await askWithProvider({
               provider,
               baseUrl: api.baseUrl,
-              apiKey: providerApiKeys[provider],
+              apiKey: providerApiKeysNow()[provider],
               model: params?.model,
               prompt: params?.prompt,
               timeoutMs: ASK_MODEL_TIMEOUT_MS,
@@ -2872,8 +2876,7 @@ const askModelExtension = askModelProviders.length
           },
         });
       },
-    }
-  : null;
+};
 const providerApiExtension = providerApiAccess.length
   ? {
       name: 'ntapi-provider-apis',
@@ -2947,7 +2950,7 @@ const providerApiExtension = providerApiAccess.length
               provider: chosen.provider,
               capability: capability.id,
               params: params?.params || {},
-              apiKey: providerApiKeys[chosen.provider],
+              apiKey: providerApiKeysNow()[chosen.provider],
               cwd,
             });
             if (!result.ok) {
@@ -2978,7 +2981,7 @@ const providerApiExtension = providerApiAccess.length
     // provider key otherwise (see freePiReady in the tool bodies).
     ...SAFE_TOOLS,
     ...FREE_PI_TOOL_NAMES,
-    ...(askModelProviders.length ? HELPER_TOOL_NAMES : []),
+    ...(askProvidersNow().length ? HELPER_TOOL_NAMES : []),
     ...browserToolAllowList,
     ...systemToolAllowList,
     // The checklist is registered in every session; missing from this list it is
@@ -2992,7 +2995,7 @@ const providerApiExtension = providerApiAccess.length
     // Only declared when the user switched a provider on; without it the tool
     // would be registered but never offered to the model.
     ...(providerApiExtension ? ['provider_call'] : []),
-    ...(askModelExtension ? ['ask_model'] : []),
+    ...(askProvidersNow().length ? ['ask_model'] : []),
   ];
 
   // Only what the user actually chose reaches the SDK; everything else keeps pi's
@@ -3020,8 +3023,8 @@ const providerApiExtension = providerApiAccess.length
   );
 
   // Delegation inside this chat, on the providers ticked for `ask_model`.
-  const helpers = askModelProviders.length
-    ? createHelpers({
+  // Always created: a key saved after the chat opened must work without a new tab.
+  const helpers = createHelpers({
         sdk,
         cwd,
         agentDir: skillsAgentDir || agentDir,
@@ -3029,7 +3032,8 @@ const providerApiExtension = providerApiAccess.length
         modelRuntime: () => services.modelRuntime,
         providers: () => {
           const ticked = typeof askModelAllowed === 'function' ? askModelAllowed() : null;
-          return Array.isArray(ticked) ? askModelProviders.filter((id) => ticked.includes(id)) : askModelProviders;
+          const all = askProvidersNow();
+          return Array.isArray(ticked) ? all.filter((id) => ticked.includes(id)) : all;
         },
         gates: [
           pauseGate.extension.factory,
@@ -3046,8 +3050,7 @@ const providerApiExtension = providerApiAccess.length
         trackFile: trackHelperFile,
         onState: onHelper,
         chosen: () => (typeof helperChosen === 'function' ? helperChosen() : null),
-      })
-    : null;
+      });
 
   const sdkTrace = (label, ms) => {
     if (process.env.NTAPI_BOOT_TRACE) console.log(`[boot-sdk] ${label} ${ms}ms`);
@@ -3236,7 +3239,22 @@ const providerApiExtension = providerApiAccess.length
     hiddenCounts = {};
     for (const e of entries) hiddenCounts[e.provider] = (hiddenCounts[e.provider] || 0) + 1;
     for (const e of modelList) hiddenCounts[e.provider] -= 1;
+    ensureAskToolsActive();
     return modelList;
+  }
+
+  /**
+   * A provider key saved after this chat opened: the helper and ask_model tools
+   * were left out at session creation because no provider had a key yet. Turn
+   * them on for the next turn, without waiting for a new chat or a restart.
+   */
+  function ensureAskToolsActive() {
+    try {
+      if (!session || !askProvidersNow().length) return;
+      const active = session.getActiveToolNames();
+      const missing = [...HELPER_TOOL_NAMES, 'ask_model'].filter((name) => !active.includes(name));
+      if (missing.length) session.setActiveToolsByName([...active, ...missing]);
+    } catch {}
   }
   rebuildModelList();
 

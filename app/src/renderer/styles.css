@@ -5726,7 +5726,7 @@ html[lang="th"] .about-name-th {
  *      name ellipsises,
  *   4. the reasoning dropdown drops its own label and keeps its value.
  */
-@media (max-width: 1240px) {
+@media (max-width: 1400px) {
   .status-pill .status-credits { display: none; }
   #statusProvider .status-num { display: none; }
 }
@@ -8886,3 +8886,75 @@ html[data-theme='light'] .provider-mini[src$='zro.svg'] { background: #16181f; }
 
 /* The provider publishes no price and the app's table has none: neither colour. */
 .model-plan.unknown { border: 1px dashed var(--muted, #8a8f98); color: var(--muted, #8a8f98); background: transparent; }
+
+/* ---------------------- narrow / tiled / scaled window ----------------------
+ *
+ * On CachyOS the window is tiled beside another program, and display scaling
+ * lowers the CSS width further. The topbar must stay ONE row with the model
+ * picker flush right; wrapping .controls onto a second line put it in the
+ * wrong place. Secondary parts give way instead, in this order: status details,
+ * the vision label, the helper's label (existing <=1000 rule), the plan chip,
+ * then the status numbers (the pill stays as its popover handle). The chat
+ * model's name is the last thing to give way and is never capped to 120px.
+ */
+/* The title is what gives way first. Before this, the controls shrank in the
+ * same pass and the model button lost its name while the title still had
+ * hundreds of pixels of room. */
+.controls,
+.model-picker,
+.model-picker-btn,
+.model-picker-btn.helper-btn { flex-shrink: 0; }
+.model-picker-btn { width: auto; }
+
+@media (max-width: 1100px) {
+  #topbar { gap: 10px; padding: 8px 12px; }
+  #titleWrap { min-width: 80px; }
+  /* Every control keeps its content width; the model name must not shrink
+     while there is still secondary chrome to give up (see below). */
+  .controls { flex: 0 0 auto; min-width: 0; }
+  .model-picker { flex: 0 0 auto; min-width: 0; }
+  /* .model-picker-btn is shared with the helper button. The old <=1000 rule
+     `width: 100%` hit the helper too, made it 150px wide and pushed the chat
+     model past the right edge. Keep both buttons content-sized and unshrunk. */
+  .model-picker-btn { flex: 0 0 auto; width: auto; min-width: 0; max-width: min(340px, 100%); }
+  .model-picker-btn.helper-btn { width: auto; max-width: 150px; flex: 0 0 auto; }
+  .model-picker-name { max-width: 228px; min-width: 0; }
+  .vision-slot .think-btn-label { display: none; }
+  /* Status pill gives up its context figure first, then the credit figure. */
+  #statusFree #contextPct,
+  #statusFree .status-sep { display: none; }
+}
+
+@media (max-width: 900px) {
+  #titleWrap { min-width: 72px; }
+  #statusFree #usagePct { display: none; }
+  .status-pill { gap: 5px; padding: 0 7px; }
+  .controls .think-btn { padding: 0 7px; gap: 4px; }
+}
+
+@media (max-width: 860px) {
+  #topbar { gap: 8px; padding: 8px 10px; }
+  #titleWrap { min-width: 56px; }
+  /* Only genuinely long names ellipsise here; a normal one still shows whole. */
+  .model-picker-name { max-width: 160px; }
+  #composer { padding-left: 10px; padding-right: 10px; }
+  .transcript > * { padding: 0 12px; }
+}
+
+@media (max-width: 780px) {
+  #titleWrap { min-width: 40px; }
+  /* The pill keeps the live dot as the handle; the numbers are one click away. */
+  .status-pill #statusFree { display: none; }
+  .controls .think-btn { padding: 0 6px; }
+  .controls .think-btn-value { max-width: 64px; }
+  .composer-actions { flex-wrap: wrap; justify-content: flex-end; }
+}
+
+/* Tiny tiles: the model picker keeps its name; secondary controls step out. */
+@media (max-width: 700px) {
+  .vision-slot { display: none; }
+}
+
+@media (max-width: 680px) {
+  .think-slot { display: none; }
+}

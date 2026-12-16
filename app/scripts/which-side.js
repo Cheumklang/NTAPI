@@ -3,13 +3,13 @@
  * "ผมอยู่ฝั่งไหน" — the one command a session runs before it answers a question
  * that depends on the machine.
  *
- * The repo has two faces: /home/nt/NT-ALL/NTAPI on Ubuntu and Z:\NT-ALL\NTAPI
+ * The repo has two faces: /home/bodycat/nt/NT-ALL/NTAPI on Linux and a Z: path
  * inside the Windows VM. They are the same files, so nothing in the source says
  * which face is running: the answer has to come from the machine itself.
  *
  * Run from app/, on either side:
  *   node scripts/which-side.js
- *   node scripts/which-side.js "Z:\NT-ALL\NTAPI"      # classify a pasted path
+ *   node scripts/which-side.js "Z:\home\bodycat\nt\NT-ALL\NTAPI"      # classify a pasted path
  *
  * Exit code is 0 on both sides; it is a report, not a check.
  */
@@ -24,12 +24,6 @@ const path = require('node:path');
 const { sessionDirName } = require('../src/session-paths');
 
 const isWindows = process.platform === 'win32';
-
-// The two known faces of this repo. Neither is assumed to exist: on the VM the
-// Ubuntu home is reachable through the mapped drive, and the other way round
-// only if the share is mounted.
-const REPO_UBUNTU = '/home/nt/NT-ALL/NTAPI';
-const REPO_WINDOWS = 'Z:\\NT-ALL\\NTAPI';
 
 function exists(p) {
   try {
@@ -79,7 +73,7 @@ function sideOfPath(p) {
   if (!p) return null;
   const value = String(p);
   if (/^[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\\\')) return 'Windows';
-  if (value.startsWith('/')) return 'Ubuntu';
+  if (value.startsWith('/')) return 'Linux';
   return null;
 }
 
@@ -161,17 +155,15 @@ function pendingFromHandoff(repo) {
 const mark = (ok) => (ok ? '[มีจริง]' : '[มองไม่เห็น]');
 
 const repo = repoAbove(process.cwd());
-const other = isWindows ? REPO_UBUNTU : REPO_WINDOWS;
 const root = dataRoot();
 const counted = countChats(root);
 const here = process.cwd();
 const script = 'node scripts/which-side.js';
 
 const lines = [];
-lines.push(`ฝั่งที่ผมรันอยู่ : ${isWindows ? 'Windows VM' : 'Ubuntu (Linux)'}`);
+lines.push(`ฝั่งที่ผมรันอยู่ : ${isWindows ? 'Windows VM' : 'Linux'}`);
 lines.push(`หลักฐาน         : process.platform=${process.platform} · ${os.release()}`);
 lines.push(`repo ที่เห็น     : ${repo || '(ไม่พบ — cwd ไม่ได้อยู่ใน repo)'} ${repo ? mark(true) : ''}`);
-lines.push(`repo อีกฝั่ง     : ${other} ${mark(exists(other))}`);
 lines.push(`data root       : ${root} ${mark(exists(root))}`);
 lines.push(`cwd ที่ผมเรียก   : ${here} → โฟลเดอร์ประวัติ ${sessionDirName(here)}`);
 lines.push(`แชทที่มองเห็น    : ${counted.chats} แชท ใน ${counted.folders} โฟลเดอร์ (${path.join(root, 'sessions')})`);

@@ -5376,3 +5376,26 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - PROVENANCE record-release 660 + anchor + verify `OK 660`
 - ยังไม่ตรวจ: หน้าตาจริงด้วยตา · ธีมสว่าง · Windows · ทางเว้นช่องงาน
 - บทเรียน: ผู้ช่วยที่ตั้งไว้ (openrouter/auto-code) ล่มเพราะเครดิตไม่พอ (402) — งานปล่อยรุ่นเป็นลำดับเดียว ห้าม split ให้ผู้ช่วย จึงใช้ผู้ช่วยแค่รันเทสต์ขนาน
+
+## 2026-12-16 — ใส่คีย์ NVIDIA แล้วกดเปิดผู้ช่วยไม่ได้ (แก้แล้ว ยังไม่ commit)
+- ต้นเหตุ: `askModelProviders`/`helpers` ใน `app/src/ntapi-bridge.js` คำนวณครั้งเดียวตอนเปิดเซสชัน · คีย์ NVIDIA ถูกบันทึกหลังเปิดแอป (19:32 vs 19:30) ⇒ แท็บเดิมไม่มีเครื่องมือผู้ช่วยและ `helperOptions()` คืน `providers: []`
+- แก้: `providerApiKeysNow()` + `askProvidersNow()` อ่านคีย์/รายการที่ติ๊กสดทุกครั้ง · สร้าง `askModelExtension` และ `helpers` เสมอ · `ensureAskToolsActive()` เปิดเครื่องมือหลังคีย์เพิ่ม (เรียกจาก `rebuildModelList`) · `ask_model` ไม่มี enum รายชื่อเจ้า ตรวจตอนรัน
+- ไฟล์: `app/src/ntapi-bridge.js` · `app/scripts/selftest-provider-apis.js` (regex `providerApiKeysNow()`)
+- `npm test` 149/149 · `check:sara` · `check:fold` · `node --check` ผ่าน · ยังไม่ได้ลองในแอปจริงหลัง `/reload` · ยังไม่ commit/ไม่ bump
+
+## 2026-12-16 — CachyOS ย่อหน้าต่างแบ่งจอแล้วไม่เต็ม (แก้แล้ว ยังไม่ commit)
+- ต้นเหตุ: `minWidth:1240, minHeight:840` ใน `app/src/main.js` กัน tiling ไม่ให้ย่อเล็กกว่านั้น · topbar แถวเดียวล้นขวาตั้งแต่ ≤1000px (`#modelPickerBtn` ถูกตัด)
+- แก้: `minWidth:560, minHeight:420` · เพิ่ม CSS ท้าย `styles.css`: `@media ≤1100px` topbar/controls ตัดบรรทัดได้ + model picker หดได้ · `≤860px` controls ขึ้นบรรทัดใหม่เต็มแถว · `≤700px` ซ่อนข้อความปุ่มผู้ช่วยตอนปิด
+- วัดจริงด้วย Electron Emulation: 960×540, 960×1000, 760×600, 683×768, 600×520, 560×480, 560×420 — ไม่มี overflow (`overCount:0` ทุกขนาด)
+- `npm test` 149/149 · `check:sara` · `check:fold` ผ่าน · ยังไม่ลองบนหน้าต่างจริงหลัง `/reload` · ยังไม่ commit/ไม่ bump
+
+## 2026-12-16 — ย้ายเครื่องเป็น CachyOS
+แก้ AGENTS.md + which-side.js + selftest ให้ตรง path/ฝั่งใหม่ · บทเรียน: สคริปต์แก้ไฟล์ต้องคำนวณผลให้เสร็จก่อน open(..,"w") (รอบนี้ AGENTS.md ถูกล้างเป็น 0 ไบต์ กู้ด้วย git restore ครบ)
+
+## 2026-12-16 (CachyOS) — ซ่อม topbar จอแคบ: model picker อยู่ขวาสุด ชื่อโมเดลครบ (ยังไม่ commit)
+- อาการ: หลังแก้ CSS รอบก่อน topbar ตัด `.controls` ลงบรรทัดใหม่ (`flex-wrap` + `justify-content:flex-start`) ปุ่มโมเดลไม่อยู่ขวาสุด · ชื่อถูกตัดเพราะ `max-width:120px` (≤1000) + flex หดปุ่ม
+- แก้ `styles.css` ท้ายไฟล์: ลบ flex-wrap ทั้งหมด (topbar แถวเดียวเสมอ) · `.controls/.model-picker/.model-picker-btn { flex-shrink:0 }` ให้ title หดก่อน · ลบ `width:100%` ที่โดนปุ่ม helper · name max-width 228px (≤860 ย่อ 160 เฉพาะชื่อยาวมาก) · ย่อ secondary ตามลำดับ: ≤1100 ซ่อน contextPct/sep · ≤900 ซ่อน usagePct · ≤780 pill เหลือ live-dot · ≤700 ซ่อน vision-slot · ≤680 ซ่อน think-slot · เปลี่ยน breakpoint ซ่อน credits 1240→1400
+- `main.js` `minWidth: 680, minHeight: 420`
+- ตรวจ Electron offscreen + Emulation (โมเดล DeepSeek V4.1 Flash + helper NVIDIA): 1366→680 ทุกความกว้าง แถวเดียว ปุ่มชิดขวาสุด gap 4px ชื่อไม่ตัด `overCount:0` · ชื่อยาว 208px เต็มถึง 900px, ≤853 ellipsis 160px · `npm test` 149/149 · `node --check` · `check:sara` · `check:fold` ผ่าน
+- ยังไม่ลองหน้าต่างจริงหลัง `/reload`/เปิดใหม่ · ยังไม่ commit/ไม่ bump
+ผู้ใช้เลิกใช้ Windows VM: ตัดส่วน VM ออกจาก AGENTS.md และบรรทัด "อีกฝั่ง" ใน which-side.js (แอปยังรองรับ Windows)

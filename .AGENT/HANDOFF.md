@@ -1,3 +1,32 @@
+> ## 2026-12-16 (Linux · CachyOS) — ย้ายเครื่องเป็น CachyOS: แก้กฎให้ตรง (ยังไม่ commit · ไม่ขยับเวอร์ชัน)
+> repo อยู่ `/home/bodycat/nt/NT-ALL/NTAPI` · data root `~/.local/share/ntapi` (เห็น 2 แชท) · `/home/nt` ไม่มีแล้ว · ไม่พบ `jcode`/CLI `graphify`
+> แก้: `AGENTS.md` (ข้อ 2/3/4) · `app/scripts/which-side.js` + `selftest-which-side.js` (ชื่อฝั่ง/path ใหม่) · `npm test` 149/149 · `check:sara` ผ่าน
+> **ผู้ใช้ยืนยัน: เลิกใช้ Windows VM แล้ว** — ตัดออกจาก `AGENTS.md` และ `which-side.js` · `NTAPI.bat` ไม่ได้แก้ (ยังรันจากซอร์สบน Windows ด้วย `local` ได้)
+> **งานค้างรวมใน working tree:** (1) คีย์ NVIDIA/ปุ่มผู้ช่วย (2) หน้าต่างแบ่งจอบน CachyOS (3) กฎ CachyOS รอบนี้
+
+> ## 2026-12-16 (Linux · CachyOS) — ซ่อม topbar จอแคบ: model picker อยู่ขวาสุด ชื่อโมเดลครบ (ยังไม่ commit · ไม่ขยับเวอร์ชัน)
+> **อาการที่ผู้ใช้เจอ:** หลังแก้ CSS รอบก่อน topbar ตัดบรรทัด `.controls` ลงมาแถวใหม่ (`flex-wrap` + `justify-content:flex-start` ที่ ≤1100/≤860) ทำให้ปุ่มเลือกโมเดลไม่อยู่ขวาสุด และชื่อโมเดลถูกตัดเพราะกฎเดิม `max-width:120px` (≤1000) + flex หดปุ่ม
+> **แก้ (`app/src/renderer/styles.css` ท้ายไฟล์):** ลบ flex-wrap ทั้งหมด → topbar แถวเดียวเสมอ · `.controls/.model-picker/.model-picker-btn { flex-shrink:0 }` ให้ title หดก่อน · ลบ `width:100%` ที่โดนปุ่ม helper (เคยทำให้ helper กว้าง 150px ดันปุ่มโมเดลตกขอบ) · `model-picker-name max-width:228px` (≤860 ย่อ 160px เฉพาะชื่อยาวมาก) · `≤1100` ซ่อน contextPct/sep ก่อน, `≤900` ซ่อน usagePct, `≤780` pill เหลือ live-dot, `≤700` ซ่อน `.vision-slot`, `≤680` ซ่อน `.think-slot` · เปลี่ยน breakpoint ซ่อน credits จาก 1240 → 1400 · `app/src/main.js` `minWidth: 680, minHeight: 420`
+> **ตรวจด้วยการวัดจริง (Electron offscreen + Emulation, จำลองโมเดล DeepSeek V4.1 Flash + helper NVIDIA):** 1366/1280/1240/1100/1024/1000/960/900/853/800/760/700/683/680 — แถวเดียวทุกขนาด, ปุ่มโมเดลชิดขวาสุด (gap 4px = padding), ชื่อไม่ถูกตัด (`nameCut: false`), `overCount: 0` ทุกขนาด · ทดสอบชื่อยาว 208px: เต็มถึง 900px, ≤853 ย่อ 160px แบบ ellipsis, ไม่ล้น
+> `npm test` 149/149 · `node --check src/main.js` · `check:sara` · `check:fold` ผ่าน · ยังไม่ลองหน้าต่างจริงหลัง `/reload`/เปิดใหม่
+> **งานค้างรวมใน working tree:** (1) คีย์ NVIDIA/ปุ่มผู้ช่วย (2) หน้าต่างแบ่งจอ + topbar รอบนี้ (3) กฎ CachyOS
+> **ต้นเหตุ:** `BrowserWindow` ตั้ง `minWidth: 1240, minHeight: 840` ใน `app/src/main.js` → ตัวจัดการหน้าต่าง (tiling) ย่อเล็กกว่านั้นไม่ได้ หน้าต่างจึงล้นออกนอกช่องที่แบ่งไว้ · และที่ความกว้าง ≤1000px topbar แถวเดียวล้นขวา (`#modelPickerBtn` ถูกตัด) เพราะปุ่มผู้ช่วยกับ model picker หดไม่พอ
+> **แก้:** `app/src/main.js` → `minWidth: 560, minHeight: 420` · `app/src/renderer/styles.css` เพิ่มท้ายไฟล์: `@media (max-width:1100px)` ให้ `#topbar`/`.controls` ตัดบรรทัดได้ + `.model-picker-btn` หดได้ (`min-width:0`) · `@media (max-width:860px)` controls ขึ้นบรรทัดใหม่เต็มแถว, ลด padding composer/transcript · `@media (max-width:700px)` ซ่อนข้อความปุ่มผู้ช่วยตอนปิด + ปุ่ม composer ตัดบรรทัด
+> **ตรวจด้วยการวัดจริง (Electron + Emulation):** 960×540, 960×1000, 760×600, 683×768, 600×520, 560×480, 560×420 — ไม่มี element ใน titlebar/topbar/composer ล้นออกนอกหน้าต่าง (`overCount: 0` ทุกขนาด · ก่อนแก้ 1000/960 ล้น 5 ชิ้น)
+> `npm test` 149/149 · `check:sara` · `check:fold` ผ่าน · ภาพ capture ในเครื่องทดสอบใช้ไม่ได้ (GPU process crash — ไม่ใช่บั๊กแอป)
+> **ยังไม่ตรวจ:** หน้าต่างจริงบน CachyOS หลัง `/reload`/เปิดใหม่ (tiling ย่อได้จริงไหม) · Windows
+> **สถานะ git:** ยังไม่ commit — 2 เรื่องในกองเดียวกัน (`app/src/ntapi-bridge.js` + `selftest-provider-apis.js` จากเรื่องคีย์ NVIDIA · และ `app/src/main.js` + `app/src/renderer/styles.css` จากเรื่องหน้าต่างเล็ก)
+
+> ## 2026-12-16 (Ubuntu) — ใส่คีย์ NVIDIA แล้วกดเปิดผู้ช่วยไม่ได้ (ยังไม่ commit · ไม่ขยับเวอร์ชัน)
+> **ต้นเหตุ:** `askModelProviders` คำนวณครั้งเดียวตอนเปิดเซสชัน (`app/src/ntapi-bridge.js`) · คีย์ NVIDIA ถูกบันทึกทีหลัง (19:32 หลังเปิดแอป 19:30) ⇒ เซสชันเดิมไม่มี `helpers` และไม่มีเครื่องมือ `helper_start`/`helper_result` · กดปุ่มผู้ช่วยได้ `providers: []` → ขึ้นข้อความ "ยังไม่มีผู้ให้บริการให้ใช้"
+> **แก้:** `providerApiKeys` → `providerApiKeysNow()` อ่านคีย์สดทุกครั้ง · `askProvidersNow()` อ่านคีย์+รายการที่ติ๊กสด · สร้าง `askModelExtension` และ `helpers` เสมอ (ไม่ผูกกับจำนวนคีย์ตอนเปิดเซสชัน) · `ensureAskToolsActive()` เปิดเครื่องมือให้เองหลังคีย์ถูกเพิ่ม (เรียกจาก `rebuildModelList`) · `ask_model` ไม่มี enum รายชื่อเจ้าอีกต่อไป ตรวจตอนรันแทน
+> ไฟล์: `app/src/ntapi-bridge.js` · `app/scripts/selftest-provider-apis.js` (regex `providerApiKeysNow()`)
+> `npm test` 149/149 · `check:sara` · `check:fold` · `node --check` ผ่าน
+> **ยังไม่ตรวจในแอปจริง:** ต้องปิดเปิดแอปใหม่หรือ `/reload` ให้โหลดโค้ดนี้ก่อน แล้วกดปุ่มผู้ช่วยว่าเมนูขึ้น NVIDIA จริง · ยังไม่ลองฝั่ง Windows
+> **สถานะ git:** ยังไม่ commit (`app/src/ntapi-bridge.js`, `app/scripts/selftest-provider-apis.js`, `PROVENANCE/ledger.jsonl`, `HANDOFF.md`, `LOG.md`)
+
+> ## 2026-12-15 (Ubuntu) — ปล่อย v0.9.30: แถวผู้ช่วยบอกของจริงระหว่างทำงาน (คำสั่ง "commit push ปล่อย update")
+
 > ## 2026-12-15 (Ubuntu) — ปล่อย v0.9.30: แถวผู้ช่วยบอกของจริงระหว่างทำงาน (คำสั่ง "commit push ปล่อย update")
 > ระหว่างผู้ช่วยทำงาน แถวในแชทบอก **ใช้เครื่องมืออะไรกับไฟล์ไหน** (อ่าน/เขียน/แก้/รันคำสั่ง/ค้นหา …) · ชื่อผู้ช่วย (ผู้ให้บริการ/รุ่น) · ทำไปแล้วกี่ขั้น · วินาทีที่นับสด (เดินทุก 1 วิ) · แถวที่รอผู้ช่วย (`helper_result`) บอกว่ากำลังรอใครและเขากำลังทำอะไร · ชี้ที่แถวเห็นงานที่มอบให้ทั้งก้อน · แถวสถานะยาวแล้วตัดด้วย … ไม่ดันแถวอื่น
 > ไฟล์: `app/src/helper-agent.js` (`tell()` ส่ง id/label/tool/target/steps) · `app/src/renderer/app.js` (`helperNow`/`helperWaitText`/`paintHelpers` + i18n en/th) · `app/src/renderer/styles.css` · `app/scripts/selftest-helper-agent.js`

@@ -22,7 +22,7 @@ const run = (...args) =>
 
 // 1) The report names the side, the evidence and the data root, on either OS.
 const report = run();
-assert.match(report, /ฝั่งที่ผมรันอยู่ : (Windows VM|Ubuntu \(Linux\))/, 'the side is named');
+assert.match(report, /ฝั่งที่ผมรันอยู่ : (Windows VM|Linux)/, 'the side is named');
 assert.match(report, /process\.platform=(win32|linux|darwin)/, 'the evidence is the machine, not a guess');
 assert.match(report, /repo ที่เห็น +: /, 'the repo this side sees is reported');
 assert.match(report, /data root +: /, 'the data root this side uses is reported');
@@ -37,10 +37,10 @@ assert.match(report, /จาก HANDOFF +:/, 'the handoff note is quoted');
 
 // 2) A path the user pasted is classified by its spelling, and the history
 //    folder it would land on is named — that is what makes the pair obvious.
-const ubuntu = run('/home/nt/NT-ALL/NTAPI');
-assert.match(ubuntu, /path ที่ผู้ใช้ให้ +: \/home\/nt\/NT-ALL\/NTAPI/, 'the pasted path is echoed back');
-assert.match(ubuntu, /หน้านั้นคือ +: ฝั่ง Ubuntu/, 'a slash path is the Ubuntu face');
-assert.match(ubuntu, /โฟลเดอร์ประวัติ +: NT-ALL-NTAPI/, 'the history folder is named');
+const linux = run('/home/bodycat/nt/NT-ALL/NTAPI');
+assert.match(linux, /path ที่ผู้ใช้ให้ +: \/home\/bodycat\/nt\/NT-ALL\/NTAPI/, 'the pasted path is echoed back');
+assert.match(linux, /หน้านั้นคือ +: ฝั่ง Linux/, 'a slash path is the Linux face');
+assert.match(linux, /โฟลเดอร์ประวัติ +: NT-ALL-NTAPI/, 'the history folder is named');
 
 const windows = run('Z:\\NT-ALL\\NTAPI');
 assert.match(windows, /หน้านั้นคือ +: ฝั่ง Windows/, 'a drive path is the Windows face');
@@ -49,12 +49,12 @@ assert.match(windows, /โฟลเดอร์ประวัติ +: NT-ALL-N
 // 3) Git-Bash rewrites a /home/... argument; the report must undo that, so the
 //    session quotes what the user typed instead of the shell's mangling.
 assert.match(
-  ubuntu,
+  linux,
   /\(shell แปลงมาเป็น|\n/,
   'the raw argument is either restated or was not mangled'
 );
 assert.ok(
-  !/path ที่ผู้ใช้ให้ +: C:\/Program Files\/Git\/home/.test(ubuntu),
+  !/path ที่ผู้ใช้ให้ +: C:\/Program Files\/Git\/home/.test(linux),
   'the shell-mangled path never replaces the typed one'
 );
 

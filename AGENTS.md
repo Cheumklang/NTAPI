@@ -14,46 +14,21 @@
 - ตรวจหลังแก้ข้อความไทย: `cd app && npm run check:sara` · แก้ทั้งไฟล์: `npm run check:sara -- --fix`
 - ของเก่าที่พลาดแล้วไม่ต้องไล่แก้ ยกเว้นไฟล์ที่กำลังแก้/ข้อความที่ผู้ใช้เห็น
 
-## 2) ผมอยู่เครื่องไหน — Ubuntu หรือ Windows VM (2026-11-21 · path ฝั่ง VM แก้ 2026-11-27)
+## 2) เครื่องพัฒนา — CachyOS เครื่องเดียว (2026-12-16)
 
-repo เดียวกันมีสองหน้า — ไฟล์ชุดเดียวกันเป๊ะ ไม่ใช่สำเนา:
-
-| ฝั่ง | path (แบบที่ผู้ใช้วาง / ที่ผมเห็น) |
-|---|---|
-| Ubuntu (เครื่องจริง) | `/home/nt/NT-ALL/NTAPI` |
-| Windows VM | `Z:\home\nt\NT-ALL\NTAPI` |
-
-- **ฝั่ง VM ใช้ `Z:\home\nt\NT-ALL\NTAPI` เต็มแบบนี้เท่านั้น** — `Z:` map ไปที่ **root ของ Ubuntu (`/`)** ไม่ใช่ `/home/nt`
-  · `Z:\NT-ALL\NTAPI` / `Z:\NTAPI` / `Z:\.local\share\ntapi` = **แมปแบบเก่า ใช้ไม่ได้แล้ว** (ของจริงบนเครื่อง: `ntapi-run.log` เขียน `source=Z:\home\nt\NT-ALL\NTAPI\app` · `data-root=Z:\home\nt\.local\share\ntapi keyword=shared`)
-  · เห็น path เก่าในเอกสาร/ประวัติ (`HANDOFF.md`, `LOG.md`) = บันทึกของวันนั้น ห้ามคัดลอกมาสั่งงานวันนี้
-- `Z:` = โฟลเดอร์ Ubuntu ที่ map เข้า VM → แก้ฝั่งไหนอีกฝั่งเห็นทันที ไม่ต้อง sync/copy
+- repo: `/home/bodycat/nt/NT-ALL/NTAPI` · user `bodycat` · CachyOS (ตระกูล Arch) ลงแพ็กเกจด้วย `pacman` ไม่ใช่ `apt`
+- **เลิกใช้ Windows VM แล้ว (ผู้ใช้สั่ง 2026-12-16)** — ไม่มีอีกฝั่งให้ sync/เช็ค · "Ubuntu", "Windows VM", `Z:\`, `/home/nt/...` ใน `HANDOFF.md`/`LOG.md`/คอมเมนต์ = บันทึกเก่า ห้ามคัดลอกมาสั่งงาน
 - **ตรวจจริงจากเครื่องเสมอ ห้ามเดาจาก path ที่ผู้ใช้พิมพ์** — `cd app && node scripts/which-side.js "<path>"`
-  (สำรอง: `uname -s` = Linux/Ubuntu · `node -p process.platform` = win32)
-- **ทุกครั้งที่ข้อความของผู้ใช้มี path ของโปรเจกต์ (repo / workspace / data root) ต้องพิมพ์ยืนยันก่อนทำงานอื่นทุกครั้ง** — ห้ามเงียบ ห้ามข้ามเพราะคิดว่ารู้แล้ว ห้ามถามกลับว่าอยู่เครื่องไหน
-  · รูปแบบที่ผู้ใช้พิมพ์ฝั่ง VM = `Z:\home\nt\NT-ALL\NTAPI` (ไม่ใช่ `Z:\NT-ALL\NTAPI` แบบเก่า) · ฝั่ง Ubuntu = `/home/nt/NT-ALL/NTAPI`
+- **ทุกครั้งที่ข้อความของผู้ใช้มี path ของโปรเจกต์ (repo / workspace / data root) ต้องพิมพ์ยืนยันก่อนทำงานอื่นทุกครั้ง** — ห้ามถามกลับว่าอยู่เครื่องไหน
 - **ผู้ใช้พิมพ์ path เดียว ไม่มีคำสั่งอื่น = "เริ่มงานที่ repo นี้"** → ทำทันที ห้ามถามว่าอยากให้ทำอะไร
-  1. ยืนยัน 2–3 บรรทัด: รับทราบ path · ผมอยู่ฝั่งไหน + หลักฐานจากสคริปต์ · repo ที่เห็น/อีกฝั่งเห็นไหม · ชื่อโฟลเดอร์ประวัติ
+  1. ยืนยัน 2–3 บรรทัด: รับทราบ path · เครื่อง + หลักฐานจากสคริปต์ · ชื่อโฟลเดอร์ประวัติ (`NT-ALL-NTAPI`)
   2. งานค้าง 3–6 บรรทัด จากส่วน `--- งานค้าง ---`: version · ไฟล์ยังไม่ commit · HANDOFF · อะไรที่ "ต้องถามก่อน"
   3. แล้วหยุดรอคำสั่ง — ห้ามเริ่มแก้โค้ดเอง
-- พิมพ์ path ของ**อีกฝั่ง** → บอกตรง ๆ ว่ามองไม่เห็น แล้วระบุ path ที่เห็นแทน
-- ผู้ใช้บอก "ย้ายมาแล้ว / ผมอยู่ VM" → **ห้ามถามซ้ำว่าอยู่ที่ไหน** ตรวจจริงแล้วประกาศ 1 บรรทัด ทำงานต่อจากแชทเดิม
-- ชื่อโฟลเดอร์ประวัติ = 2 ท่อนท้ายของ workspace (`NTAPI` ทั้งสองฝั่ง) — ต้องเปิด workspace คู่กันแบบนี้ ไม่งั้นแชทไม่เจอกัน
-- ผลสองฝั่งต่างกัน (เทสต์แดง/เขียว) → รายงานตามฝั่งที่รันจริง ห้ามอ้างผลอีกฝั่ง
-- Git-Bash ฝั่ง Windows แปลง `/home/...` เป็น `C:/Program Files/Git/home/...` — สคริปต์ถอดให้แล้ว ให้ยึดค่าที่ผู้ใช้พิมพ์
 
-**หลักฐานว่าเป็นไฟล์เดียวกัน (inode เดียว ไม่ใช่สำเนา):** เขียน `ntapi-run.log` จากฝั่งหนึ่ง อีกฝั่งเห็น mtime เดียวกัน (Windows เขียนเป็น CRLF + path `Z:\home\nt\...`)
-- อยู่ Ubuntu อยากรู้ว่า Windows ทำอะไร → `cat /home/nt/NT-ALL/NTAPI/ntapi-run.log` ห้ามขอให้ผู้ใช้ก็อปคอนโซลมาวาง
-- `NTAPI.bat` ต้อง log ทุกการตัดสินใจ (electron จากไหน · node · npm exit code · ปิดด้วยรหัสอะไร) — log คือช่องอ่านข้ามฝั่ง
-- `*.log` อยู่ใน `.gitignore` ⇒ ไม่ขึ้น git (เดินทางผ่านโฟลเดอร์ที่แชร์ ไม่ใช่ commit)
-- อยู่ Windows จะส่งผลให้ Ubuntu → เขียนไฟล์ใน repo root (`ntapi-run.log`, `docs/*.md`) แต่ห้ามทับไฟล์ที่อีกฝั่งกำลังใช้
-
-**เป้าหมาย: แก้โค้ดครั้งเดียว ทดสอบได้ทั้ง Windows และ Linux — ห้ามดูแลสองชุด**
+**แอปยังปล่อยให้ผู้ใช้ Windows — แก้โค้ดครั้งเดียว ต้องใช้ได้ทั้ง Windows และ Linux ห้ามดูแลสองชุด**
 - ห้ามสำเนาโค้ด/สอง branch ต่อแพลตฟอร์ม — แยกเฉพาะ adapter (`src/system/windows.js`+`uia.ps1` / `linux.js`+`atspi.py`)
-- `app/node_modules` เป็นของ Linux — ฝั่ง Windows ใช้ electron ตัวเองที่ `%LOCALAPPDATA%\NTAPI-dev`
-  · เพิ่ม/อัป dependency → `npm install` ฝั่ง Ubuntu แล้ว commit `package-lock.json` · ห้าม `npm install` ใน `Z:`
-- ไฟล์ runtime ที่แยกโดยธรรมชาติยอมให้แยก (data root/session/provider) แต่ไฟล์ที่ใช้ร่วมดีบัก/สื่อสารต้องอยู่ repo root
-- ฟีเจอร์ใหม่ต้องถามก่อนว่า "ฝั่งที่ผมไม่ได้อยู่จะพังไหม" (path separator, CRLF, codepage, PowerShell vs python, `C:\` vs `$HOME`)
-- เทสต์ต้องผ่านฝั่งที่แก้ (`cd app && npm test` — จำนวนดูจาก output จริง) · ฝั่งตรงข้ามทดสอบมือผ่าน `NTAPI.bat` / `npm start`
+- แก้อะไรต้องถามตัวเองว่า "Windows จะพังไหม" (path separator, CRLF, codepage, PowerShell vs python, `C:\` vs `$HOME`)
+- เทสต์: `cd app && npm test` (จำนวนดูจาก output จริง) · ไม่มีเครื่อง Windows ให้ลอง ⇒ รายงานว่า "ยังไม่ลองบน Windows" ห้ามอ้างว่าผ่าน
 
 ## 3) สองโปรแกรมในรีโป + data root
 
@@ -67,29 +42,25 @@ repo เดียวกันมีสองหน้า — ไฟล์ชุ�
 
 **data root (แก้ 2026-11-21)**
 - Linux/macOS = `$XDG_DATA_HOME/ntapi` หรือ `~/.local/share/ntapi` · Windows local = `C:\NTAPI`
-- **ค่าเริ่มต้นของ `NTAPI.bat` (ไม่มี arg) = ใช้ data root ของ Ubuntu ผ่าน `Z:\home\nt\.local\share\ntapi`** เมื่อ Z: map และมี `sessions` ⇒ แชทเดียวกันสองฝั่ง ไม่ต้อง copy/sync
-  · path นี้ `NTAPI.bat` คำนวณเองจาก `%HERE%\..\..` (ไม่ตายตัวกับไดรฟ์) — ค่า hardcode `Z:\.local\share\ntapi` ในไฟล์เป็นของแมปเก่า ห้ามใช้ยืนยันด้วยตา
-  · `local` = เก็บแชทเครื่องนี้ (`C:\NTAPI`) · `shared` = บังคับโฟลเดอร์ Ubuntu · `sync` = copy แชท Ubuntu ไป `C:\NTAPI\sessions`
-  · `NTAPI.bat` หา path เองจากตำแหน่งไฟล์ (repo = 2 ชั้นใต้ home) ไม่ตายตัวกับไดรฟ์ `Z:`
 - `NTAPI_DATA_DIR` / `FREEPI_DATA_DIR` override ได้เสมอ (ตั้งแล้วจะไม่ย้ายอะไรเลย)
 - Linux เดิมสร้าง `C:\NTAPI` แบบ relative ในโฟลเดอร์ที่รัน → `resolveDataRoot()`/`moveDataRoot` ย้ายข้อมูลให้ครั้งแรก + rewrite path ใน `prefs.json`
 - **ห้ามเปิดสองแอปพร้อมกันบนโฟลเดอร์เดียวกัน** (เขียน jsonl เดียว = turn หาย)
-- `prefs.json` (แท็บล่าสุด) ข้ามฝั่งไม่ได้เพราะเก็บ path เต็ม → เปิดแชทจากรายการ
 - เทสต์: `node app/scripts/selftest-data-root.js` (อยู่ใน `npm test`)
 
-**Windows launcher**
+**Windows launcher** (รันจากซอร์สบน Windows · โหมด `shared`/`sync` เป็นของ VM ที่เลิกใช้แล้ว)
 - `NTAPI.vbs` = ไม่ขึ้นหน้าต่าง cmd เลย · `NTAPI.bat` ไม่มี arg = ส่งต่อ `.vbs` ให้ซ่อนหน้าต่างเอง
-- args: `console` (ค้างคอนโซลดู error) · `debug` (`--enable-logging`) · `quiet` (detached จบทันที) · `local|shared|sync` · ใส่ร่วมกันได้ เช่น `NTAPI.bat console local`
-- โหมดซ่อนหน้าต่าง **ห้าม `pause`** — ข้อความเดิมที่เคยขึ้นคอนโซล (exit code, Z: ไม่ได้ map) ออกเป็น dialog (`call :say`) ไม่งั้นผู้ใช้เห็นแค่ "ไม่ขึ้นอะไรเลย"
+- args: `console` (ค้างคอนโซลดู error) · `debug` (`--enable-logging`) · `quiet` (detached จบทันที) · `local` · ใส่ร่วมกันได้ เช่น `NTAPI.bat console local`
+- โหมดซ่อนหน้าต่าง **ห้าม `pause`** — ข้อความเดิมที่เคยขึ้นคอนโซล (exit code ฯลฯ) ออกเป็น dialog (`call :say`) ไม่งั้นผู้ใช้เห็นแค่ "ไม่ขึ้นอะไรเลย"
 - log อยู่ที่ `ntapi-run.log` ข้าง `.bat` เสมอ (ทั้งสองโหมด)
 - `.bat` และ `.vbs` **ต้อง CRLF เสมอ** (`.gitattributes` บังคับ) — LF ทำให้ cmd พังเงียบ
 - ห้ามข้อความไทยใน `.bat` / `.ps1` (codepage) — เขียน ASCII
 
 ## 4) เครื่องมือประจำ repo
+> ตรวจบน CachyOS 2026-12-16: ยังไม่มี `jcode` (รวมถึง `~/.jcode`, `~/.config/jcode`) และ CLI `graphify` · ข้อ 2–3 ใช้ได้หลังติดตั้งใหม่เท่านั้น
 1. **ponytail** — โหมดเขียนโค้ดแบบกระชับ ตามระดับที่ตั้งไว้ใน session
 2. **Graphify** — knowledge graph (`/.pi/skills/graphify/` · CLI ต้องติดตั้งบนเครื่องที่รัน) — กราฟอาจเก่าหลังแก้โค้ด
 3. **jcode** — CLI coding agent ฝั่ง dev เท่านั้น (ไม่เกี่ยวกับแอปที่ผู้ใช้โหลด) · เปิด session ด้วยข้อความนี้เสมอ แล้วค่อยสั่งงานต่อ
-   - พิมพ์ให้มันตรง ๆ ว่า `/home/nt/NT-ALL/NTAPI อ่านกฏด้วย` (ไม่มีเครื่องหมายคำพูด) — มันจะอ่าน `AGENTS.md` + `.AGENT/HANDOFF.md` เองแล้วทำงานต่อได้
+   - พิมพ์ให้มันตรง ๆ ว่า `/home/bodycat/nt/NT-ALL/NTAPI อ่านกฏด้วย` (ไม่มีเครื่องหมายคำพูด) — มันจะอ่าน `AGENTS.md` + `.AGENT/HANDOFF.md` เองแล้วทำงานต่อได้
    - ต้องใช้ `--provider-profile kilo --model nvidia/nemotron-3-ultra-550b-a55b:free` · `kilo-auto/free` วนใน thinking ไม่เรียก tool
    - คำตอบมันต้องถูกตรวจทุกข้อ (เคยเดาแกน ydotool ผิด + อ้างว่า `turnFailure` ไม่มี `upgrade`) — ห้ามเชื่อโดยไม่ grep
    - ห้ามปล่อยให้มันแก้ไฟล์ใน workspace หลักพร้อม session ผม · ห้ามให้ commit
@@ -97,7 +68,7 @@ repo เดียวกันมีสองหน้า — ไฟล์ชุ�
    - `.AGENT/JCODE_BRIEF.md` **ถูกลบตามคำสั่งผู้ใช้ (2026-11-27)** — กฏทั้งหมดอยู่ในข้อนี้แล้ว อย่าสร้างใหม่
    - `HANDOFF.md` ยาวมาก (40+ บล็อก) — jcode อ่านแล้วอ้างข้อมูลเก่าปน (เคยบอก Kilo token เสียทั้งที่แก้แล้ว) ⇒ ให้เชื่อบล็อกบนสุด
 - **claude-mem ถอนการติดตั้งแล้ว (2026-11-22)** — ห้ามใช้/ติดตั้งกลับ เว้นแต่ผู้ใช้สั่งใหม่ · ปลั๊กอิน/worker/launcher/extension/`~/.claude-mem` ถูกลบหมดแล้ว
-- การติดตั้ง/ปลั๊กอินระดับผู้ใช้แยกกันสองเครื่อง — ตรวจความพร้อมของฝั่งปัจจุบันก่อนใช้ · อย่าแก้โค้ดแอปเพียงเพื่อตั้งค่าเครื่องมือ
+- ตรวจว่าเครื่องมือติดตั้งอยู่จริงก่อนใช้ · อย่าแก้โค้ดแอปเพียงเพื่อตั้งค่าเครื่องมือ
 
 ## 5) กติกาเหล็ก
 - **ทุกคำสั่ง shell ต้องมี `timeout`** เริ่ม 120 วินาที · โดนตัดเพราะงานไม่จบ → เพิ่มกว่าเดิมเสมอ (120 → 240 → 480 …)

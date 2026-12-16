@@ -4530,8 +4530,12 @@ function createWindow() {
     width: saved.width,
     height: saved.height,
     ...(Number.isSafeInteger(saved.x) ? { x: saved.x, y: saved.y } : {}),
-    minWidth: 1240,
-    minHeight: 840,
+    // Small enough to tile beside another program (CachyOS/Wayland split screen):
+    // half of a 1366 screen is 683 wide, half of 1080p is 960 wide, and a
+    // quarter tile can be 540 tall. CSS drops secondary topbar controls below
+    // 700/680 so the model picker keeps its full name at the minimum.
+    minWidth: 680,
+    minHeight: 420,
     backgroundColor: readTheme() === 'light' ? '#f5f6fa' : '#0f1115',
     transparent: false,
     // Windows 11 rounds and shadows a frameless window for us; elsewhere the
