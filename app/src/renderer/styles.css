@@ -1808,6 +1808,18 @@ mark.tx-hit.is-current {
 }
 .msg.assistant .body { white-space: pre-wrap; word-break: break-word; }
 
+/* The agent's reaction under a user message: one small chip under the bubble. */
+.msg.user > .msg-reaction {
+  align-self: flex-end;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-3);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 /*
  * Countdown under a message typed while the agent is working.
  *

@@ -36,6 +36,7 @@ const { formatSnapshot, findInTable } = require('./browser-snapshot');
 const { createTodoNudger } = require('./todo-nudge');
 const { sanitizeToolResult } = require('./binary-guard');
 const { createRefTables, resolveRefArgs, resolveFieldRefs } = require('./browser-target');
+const { REACTIONS } = require('./chat-reactions');
 const { ZRO_MODELS, zroProviderConfig, zroModelEntries, resolveZroModels } = require('./zro');
 const { fallback } = require('./catalog-facts');
 const { resolveNvidiaModels, nvidiaProviderConfig, nvidiaModelEntries } = require('./nvidia');
@@ -985,6 +986,12 @@ async function createNtapiSession(options) {
      * with { ok, reason }. Omitted means agent_list and agent_message are not registered.
      */
     agentPeers = null,
+    /**
+     * The window's way to put one reaction under the user message that started the
+     * turn: `react(emoji)` answers with { ok, reason }. Omitted means chat_react is not
+     * declared to the model at all, so it costs no tokens in sessions that do not use it.
+     */
+    chatReaction = null,
     /**
      * The app's browser bridge (see src/browser-bridge.js). When present the
      * agent gets the browser_* tools; when null they are not registered at all,
@@ -2578,6 +2585,45 @@ async function createNtapiSession(options) {
       }
     : null;
 
+  /* ------------- chat_react: one reaction under the user's message ------------- */
+  // Only registered when the window passes chatReaction. The emoji list is short on
+  // purpose; the description asks for rare use, because each call is one more round trip.
+  const chatReactionExtension = chatReaction
+    ? {
+        name: 'ntapi-chat-react',
+        factory(pi) {
+          pi.registerTool({
+            name: 'chat_react',
+            label: 'React to message',
+            description:
+              `Put one emoji reaction under the user's message that started this turn, such as ${REACTIONS[0]} to show it was received. Use it rarely: at most once per turn, and only when a reaction is a better reply than words.`,
+            promptSnippet: "Put one emoji reaction under the user's message",
+            parameters: {
+              type: 'object',
+              properties: {
+                emoji: { type: 'string', enum: [...REACTIONS], description: 'One of the allowed reactions' },
+              },
+              required: ['emoji'],
+            },
+            async execute(_id, params) {
+              const result = await chatReaction.react(String(params?.emoji || ''));
+              if (!result?.ok) {
+                return {
+                  content: [{ type: 'text', text: result?.reason || 'No reaction was added.' }],
+                  details: {},
+                  isError: true,
+                };
+              }
+              return {
+                content: [{ type: 'text', text: `Reacted ${params.emoji} to the user's message.` }],
+                details: { emoji: params.emoji },
+              };
+            },
+          });
+        },
+      }
+    : null;
+
   /* ------------- web_fetch and read_pdf: local, every provider ------------- */
   // They run on this computer and need no FreePi backend, so every provider
   // gets them. Registered in every session, like `todo`.
@@ -2955,6 +3001,8 @@ const providerApiExtension = providerApiAccess.length
     'read_pdf',
     // Other agent chats of this app: declared only when the window gave us the peers.
     ...(agentPeersExtension ? ['agent_list', 'agent_message'] : []),
+    // Declared only when the window gave us the reaction callback.
+    ...(chatReactionExtension ? ['chat_react'] : []),
     // Only declared when the user switched a provider on; without it the tool
     // would be registered but never offered to the model.
     ...(providerApiExtension ? ['provider_call'] : []),
@@ -3054,6 +3102,7 @@ const providerApiExtension = providerApiAccess.length
           todoExtension,
           localReadExtension,
           ...(agentPeersExtension ? [agentPeersExtension] : []),
+          ...(chatReactionExtension ? [chatReactionExtension] : []),
           ...(askUserExtension ? [askUserExtension] : []),
           ...(providerApiExtension ? [providerApiExtension] : []),
           ...(askModelExtension ? [askModelExtension] : []),

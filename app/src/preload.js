@@ -266,6 +266,7 @@ contextBridge.exposeInMainWorld('ntapi', {
   onSettled: on('agent:settled'),
   onRecovered: on('agent:recovered'),
   onTurnStart: on('agent:turnStart'),
+  onReaction: on('agent:reaction'),
   onTodos: on('agent:todos'),
   onQuestion: on('agent:question'),
   onQuestionClosed: on('agent:question-closed'),

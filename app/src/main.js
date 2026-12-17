@@ -782,6 +782,9 @@ function readTheme() {
  * deliberately does not share that store any more, so app chats and terminal
  * chats are separate lists.
  */
+const { isReaction, readReactions, reactionFor, writeReaction, REACTIONS } = require('./chat-reactions');
+// The agent's reactions under the user's messages, kept apart from the session files.
+const REACTIONS_FILE = path.join(DATA_ROOT, 'chat-reactions.json');
 const SESSIONS_ROOT = path.join(DATA_ROOT, 'sessions');
 const SKILLS_ROOT = path.join(DATA_ROOT, 'skills');
 
@@ -3468,6 +3471,27 @@ function liveTurnStartIndex(messages, tab) {
   return 0;
 }
 
+/*
+ * The agent's reaction under the user message that started its turn. The newest user
+ * message in the session is that turn, because the prompt is in the session before the
+ * answer streams. Stored under the session file and the message's own time, so a
+ * reload draws it again. A chat with no session file yet is shown live but not kept.
+ */
+function reactToTurn(tabId, emoji) {
+  const tab = tabs.get(tabId);
+  const session = tab && tab.handle && tab.handle.session;
+  if (!session) return { ok: false, reason: 'This chat is not running.' };
+  if (!isReaction(emoji)) return { ok: false, reason: `Use one of these: ${REACTIONS.join(' ')}` };
+  const turn = [...(session.messages || [])]
+    .reverse()
+    .find((m) => m && m.role === 'user' && Number.isFinite(Number(m.timestamp)));
+  if (!turn) return { ok: false, reason: 'There is no user message to react to yet.' };
+  const ts = Number(turn.timestamp);
+  const saved = session.sessionFile ? writeReaction(REACTIONS_FILE, session.sessionFile, ts, emoji) : false;
+  sendTab(tabId, 'agent:reaction', { emoji, ts });
+  return { ok: true, saved };
+}
+
 /**
  * The whole stored chat, as the transcript draws it. tabState sends only its
  * newest window; session:history-range sends the older chunks on request.
@@ -3491,6 +3515,17 @@ function tabMessages(tab) {
   // the turn redraws as "user asked, nothing came back". Only the last failure of
   // the current prompt is added, and only while the turn did not recover — a
   // successful reply below it means the story already ended well.
+  // The agent's reactions, put back on the user messages they belong to. The store is
+  // one small file, read per draw, so a reload shows what the turn already got.
+  if (tab.handle.session.sessionFile) {
+    const reactions = readReactions(REACTIONS_FILE);
+    for (const m of messages) {
+      if (m && m.kind === 'user' && Number.isFinite(Number(m.ts))) {
+        const emoji = reactionFor(reactions, tab.handle.session.sessionFile, Number(m.ts));
+        if (emoji) m.reaction = emoji;
+      }
+    }
+  }
   const failure = turnFailure({
     messages: tab.handle.session.messages,
     limitFailure: tab.limitFailure,
@@ -4064,6 +4099,8 @@ async function attachTab(tabId, manager, cwd) {
       list: () => peersFor(tabId),
       send: (toTabId, text) => deliverPeerMessage(tabId, toTabId, text),
     },
+    // The agent's one reaction under the message that started its turn (chat_react).
+    chatReaction: { react: (emoji) => reactToTurn(tabId, emoji) },
     thinkingLevel: readPrefs().thinkingLevel || 'off',
     // Auto-compaction stays off unless prefs.json asks for it. Read once per tab.
     compaction: readCompactionPrefs(),

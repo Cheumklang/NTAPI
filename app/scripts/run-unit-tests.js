@@ -24,6 +24,7 @@ const TESTS = [
   'selftest-control-fixes.js',
   'selftest-reality-policy.js',
   'selftest-live-turn-start.js',
+  'selftest-chat-reaction.js',
   'selftest-skill-menu.js',
   'selftest-skill-notes.js',
   'selftest-extension-lifecycle.js',

@@ -84,6 +84,7 @@ const STRINGS = {
     browserChipWaiting: 'Browser control: waiting for extension',
     browserChipOn: 'Browser control: ready',
     browserCopied: 'Copied',
+    reactedWith: 'NTAPI reacted to this message',
     browserNotInstalled: 'Extension folder is missing from this build.',
     browserDebugBarNote: 'While the AI works, Chrome shows a yellow bar. Do not close it.',
     pause: 'Pause',
@@ -964,6 +965,7 @@ const STRINGS = {
     browserChipWaiting: 'ควบคุมเบราว์เซอร์: รอส่วนขยาย',
     browserChipOn: 'ควบคุมเบราว์เซอร์: พร้อมใช้งาน',
     browserCopied: 'คัดลอกแล้ว',
+    reactedWith: 'NTAPI ใส่รีแอคชันในข้อความนี้',
     browserNotInstalled: 'ไม่พบโฟลเดอร์ส่วนขยายในบิลด์นี้',
     browserDebugBarNote: 'ระหว่างที่ AI ทำงาน Chrome จะขึ้นแถบสีเหลือง อย่าปิดแถบนั้น',
     pause: 'พัก',
@@ -3558,6 +3560,33 @@ function fileChipsFor(paths) {
   }));
 }
 
+/*
+ * The agent's reaction under a message the user sent: one small chip under the
+ * bubble. A turn holds one reaction, so a later one replaces the chip.
+ */
+function paintReaction(wrap, emoji) {
+  if (!wrap || !emoji) return;
+  wrap.querySelectorAll('.msg-reaction').forEach((node) => node.remove());
+  const chip = document.createElement('span');
+  chip.className = 'msg-reaction';
+  chip.textContent = emoji;
+  chip.title = t('reactedWith');
+  chip.setAttribute('aria-label', t('reactedWith'));
+  wrap.appendChild(chip);
+}
+
+/* The reaction the agent put under the message that started the running turn. */
+function applyReaction(p = {}) {
+  const view = viewFor(p);
+  if (!view || !p.emoji) return;
+  const turn = [...(view.messages || [])].reverse().find((m) => m && m.kind === 'user');
+  if (!turn) return;
+  turn.reaction = p.emoji;
+  if (view !== activeView()) return;
+  const bubbles = transcript.querySelectorAll('.msg.user');
+  paintReaction(bubbles[bubbles.length - 1], p.emoji);
+}
+
 function renderUserMessage(text, attachments, extra = {}) {
   const wrap = addMessage('user', extra.ts);
   const bubble = wrap.querySelector('.bubble');
@@ -3609,6 +3638,8 @@ function renderUserMessage(text, attachments, extra = {}) {
   // A replay draws the whole history at once and settles the position when it is
   // done; forcing the bottom here for each replayed message cost one full layout
   // per message, which is what made opening a long chat take seconds.
+  // A reaction the agent already put on this message, drawn again after a reload.
+  if (extra.reaction) paintReaction(wrap, extra.reaction);
   if (!replayingTranscript) scrollToBottom(true);
 
   return wrap;
@@ -5061,7 +5092,7 @@ function renderActiveTab() {
   const gaps = [];
   const draw = (m, index) => {
     if (m.kind === 'user') {
-      const userWrap = renderUserMessage(m.text, [...(m.images || []), ...fileChipsFor(m.filePaths)], { imagePaths: m.imagePaths, cwd: view.cwd, ts: m.ts });
+      const userWrap = renderUserMessage(m.text, [...(m.images || []), ...fileChipsFor(m.filePaths)], { imagePaths: m.imagePaths, cwd: view.cwd, ts: m.ts, reaction: m.reaction });
       // Its place in the stored chat, so "My messages" can find the bubble again.
       userWrap.dataset.msgIndex = String(index);
       currentAssistant = null;
@@ -14608,6 +14639,7 @@ api.onBusy((p) => {
   }
 });
 
+api.onReaction((p) => applyReaction(p));
 api.onTurnStart((p) => {
   const view = viewFor(p);
   if (!view || !view.steerPending) return;
