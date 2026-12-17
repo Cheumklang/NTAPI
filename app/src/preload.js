@@ -69,22 +69,12 @@ contextBridge.exposeInMainWorld('ntapi', {
   // "The window has painted something." The update splash stays up until this
   // arrives, so closing it early would uncover an empty window.
   uiReady: () => ipcRenderer.send('ui:ready'),
-  // Browser control: the chip in the toolbar owns enable/disable.
+  // Browser control runs whenever NTAPI runs; this only reports its state.
   browserStatus: () => ipcRenderer.invoke('browser:status'),
-  browserToggle: (enabled) => ipcRenderer.invoke('browser:toggle', { enabled: Boolean(enabled) }),
   browserInstallInfo: () => ipcRenderer.invoke('browser:installInfo'),
   browserOpenFolder: () => ipcRenderer.invoke('browser:openFolder'),
-  browserWatch: () => ipcRenderer.invoke('browser:watch'),
-  browserTabs: () => ipcRenderer.invoke('browser:tabs'),
-  browserClaim: (tabId) => ipcRenderer.invoke('browser:claim', { tabId }),
-  // No tab id releases them all; one id takes back exactly that tab.
-  browserRelease: (tabId) => ipcRenderer.invoke('browser:release', { tabId }),
-  browserAutopilot: (on) => ipcRenderer.invoke('browser:autopilot', { on: Boolean(on) }),
   onBrowserStatus: on('browser:status'),
   onBrowserActivity: on('browser:activity'),
-  onBrowserClaimState: on('browser:claimState'),
-  onBrowserAutopilotState: on('browser:autopilotState'),
-  onBrowserResume: on('browser:resume'),
 
   // Coarena key: the renderer sees status only, never the key itself.
   providerKeyHealth: () => ipcRenderer.invoke('providers:key-health'),

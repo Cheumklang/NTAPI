@@ -67,12 +67,8 @@ for (const name of referenced) {
 // a stale "Checking..." and looks disconnected.
 check('the status is refreshed on load', /refresh\(\);?\s*$/.test(js.trim()));
 
-// The hand-over button is the point of the popup.
-check('the popup offers a hand-over button', /id="claim"/.test(html));
-check('the hand-over button has a click handler', /claimEl\.addEventListener\(['"]click['"]/.test(js));
-check('a missing hand-over button degrades instead of throwing', /if\s*\(\s*claimEl\s*\)/.test(js));
-
-// `claimEl` must never be read unguarded at the top level.
-check('the hand-over handler is guarded', /if\s*\(\s*claimEl\s*\)\s*\{\s*\n\s*claimEl\.addEventListener/.test(js));
+// The popup hands nothing over: the agent works in any tab the user has open.
+check('the popup has no hand-over button', !/id="claim"/.test(html));
+check('the popup script sends no hand-over', !/claim-here/.test(js) && !/claimEl/.test(js));
 
 process.exit(failed ? 1 : 0);

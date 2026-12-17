@@ -12,4 +12,5 @@ contextBridge.exposeInMainWorld('ntapiLock', {
       passwordless: Boolean(options && options.passwordless),
     }),
   quit: () => ipcRenderer.invoke('lock:quit'),
+  resize: (height) => ipcRenderer.invoke('lock:resize', { height: Number(height) }),
 });

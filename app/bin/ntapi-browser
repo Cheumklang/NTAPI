@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# ntapi-browser — read a page from the tab handed to NTAPI (read-only).
+# Uses node when the machine has it, otherwise the Electron that ships with the app.
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"
+app="$(dirname "$here")"
+cli="$app/scripts/browser-cli.js"
+if [ ! -f "$cli" ]; then
+  echo "ntapi-browser: missing $cli" >&2
+  exit 2
+fi
+if command -v node >/dev/null 2>&1; then
+  exec node "$cli" "$@"
+fi
+electron="$app/node_modules/electron/dist/electron"
+if [ ! -x "$electron" ]; then
+  echo "ntapi-browser: no node on this machine and no bundled Electron at $electron" >&2
+  exit 2
+fi
+exec env ELECTRON_RUN_AS_NODE=1 "$electron" "$cli" "$@"

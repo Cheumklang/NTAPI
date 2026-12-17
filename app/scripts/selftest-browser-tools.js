@@ -19,7 +19,7 @@ function check(name, ok, detail) {
 }
 
 const names = Object.keys(BROWSER_TOOLS);
-check('twenty-two bridge-backed browser tools', names.length === 22, names.join(','));
+check('twenty-three bridge-backed browser tools', names.length === 23, names.join(','));
 
 // Every tool has a spec with a matching command, and the commands are distinct.
 const specs = browserToolSpecs();
@@ -34,7 +34,7 @@ check(
 // ever tries to send a command the extension does not implement.
 const local = browserLocalToolSpecs();
 const specOf = (name) => [...specs, ...local].find((s) => s.name === name);
-check('app-side browser tools are catalogued apart', local.map((s) => s.name).sort().join(',') === 'browser_claim,browser_find');
+check('app-side browser tools are catalogued apart', local.map((s) => s.name).sort().join(',') === 'browser_find');
 check('every local spec is marked local and has no command', local.every((s) => s.local === true && !s.cmd));
 check('the two catalogues do not overlap', local.every((s) => !names.includes(s.name)));
 
@@ -43,7 +43,6 @@ check('browser_click needs approval', isGuardedTool('browser_click') === true);
 check('browser_fill needs approval', isGuardedTool('browser_fill') === true);
 check('browser_eval needs approval', isGuardedTool('browser_eval') === true);
 check('browser_dialog needs approval', isGuardedTool('browser_dialog') === true);
-check('browser_claim needs approval', isGuardedTool('browser_claim') === true);
 check('browser_read never asks', isGuardedTool('browser_read') === false);
 check('browser_screenshot never asks', isGuardedTool('browser_screenshot') === false);
 check('browser_snapshot never asks', isGuardedTool('browser_snapshot') === false);
@@ -77,8 +76,6 @@ const descriptionOf = (name) => {
 check('browser_tabs says whose browser it is', /chrome/i.test(descriptionOf('browser_tabs')));
 check('browser_tabs says it is not this app\'s window', /does not have its own browser window/i.test(descriptionOf('browser_tabs')));
 check('browser_open names Chrome', /chrome/i.test(descriptionOf('browser_open')));
-check('browser_claim names Chrome', /chrome/i.test(descriptionOf('browser_claim')));
-check('browser_claim mentions the extension', /extension/i.test(descriptionOf('browser_claim')));
 check(
   'no tool still promises an NTAPI browser window',
   ![...specs, ...local].some((s) => /NTAPI browser window/i.test(`${s.description} ${s.promptSnippet || ''}`))
@@ -93,7 +90,6 @@ const allowListed = allBrowserToolNames();
 const registered = [...specs, ...local].map((s) => s.name);
 check('every registered browser tool is allow-listed', registered.every((n) => allowListed.includes(n)), registered.filter((n) => !allowListed.includes(n)).join(', '));
 check('the allow-list names no phantom tool', allowListed.every((n) => registered.includes(n)), allowListed.filter((n) => !registered.includes(n)).join(', '));
-check('claim is allow-listed, so the agent can ask for a tab', allowListed.includes('browser_claim'));
 check('snapshot is allow-listed, so the agent can read a page', allowListed.includes('browser_snapshot'));
 
 process.exit(failed ? 1 : 0);

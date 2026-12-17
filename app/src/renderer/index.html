@@ -915,7 +915,6 @@
             <div class="hint" id="statusHint" data-i18n="idle">Idle</div>
             <div id="activityStrip" class="activity-strip" hidden role="status" aria-live="polite">
               <div id="activityLines" class="activity-lines"></div>
-              <button id="activityStop" class="ghost small danger" data-i18n="activityStop">Stop</button>
             </div>
           </div>
         </footer>      </main>
@@ -1013,40 +1012,19 @@
     <div id="browserOverlay" class="overlay" hidden>
       <div class="dialog browser-dialog" role="dialog" aria-modal="true" aria-labelledby="browserTitle">
         <h2 id="browserTitle" data-i18n="browserTitle">Browser control</h2>
-        <p id="browserStatusLine" class="dialog-sub">—</p>
+        <p id="browserStatusLine" class="dialog-sub">Waiting for the extension</p>
 
-        <ol class="browser-steps">
-          <li>
-            <h3 class="step-title" data-i18n="stepEnable">Turn it on</h3>
-            <div class="ntfy-slide browser-slide" id="browserPower" role="group" data-i18n-aria="browserTitle" aria-label="browser control">
-              <button type="button" class="ntfy-slide-opt" data-on="1" data-i18n="browserConnect">On</button>
-              <button type="button" class="ntfy-slide-opt" data-on="0" data-i18n="browserDisconnect">Off</button>
-            </div>
-          </li>
-
-          <li>
-            <h3 class="step-title" data-i18n="browserInstallTitle">One-time setup</h3>
-            <p class="step-hint" data-i18n="browserInstallSteps">1. Open the extension folder</p>
-            <div class="dialog-actions wrap">
+        <div class="browser-rows">
+          <div class="browser-row">
+            <span class="browser-label" data-i18n="browserExtension">Extension (install once)</span>
+            <div class="browser-row-actions">
               <button id="browserOpenFolder" class="ghost" data-i18n="browserOpenFolder">Open folder</button>
-              <button id="browserCopyUrl" class="ghost" data-i18n="browserCopyExtensions">Copy chrome://extensions</button>
+              <button id="browserCopyUrl" class="ghost" data-i18n="browserCopyExtensions" title="chrome://extensions">Copy</button>
             </div>
-          </li>
+          </div>
+        </div>
 
-          <li>
-            <h3 class="step-title" data-i18n="browserTabsTitle">Work in one of your tabs</h3>
-            <p class="step-hint" data-i18n="browserTabsHint">Hand the agent a tab you are already signed into. It only ever touches that one.</p>
-            <div id="browserTabsList" class="tab-list" role="list"></div>
-            <div class="dialog-actions handover">
-              <button id="browserRelease" class="ghost danger" data-i18n="browserRelease" hidden>Release the tab</button>
-              <button id="browserAutopilot" class="ghost" data-i18n="browserAutopilotOn" hidden>Let it work without asking</button>
-              <button id="browserWatch" class="ghost" data-i18n="browserWatch" hidden>Watch what the agent does</button>
-            </div>
-            <p id="browserAutopilotNote" class="step-hint" hidden></p>
-          </li>
-        </ol>
-
-        <p class="step-hint note" data-i18n="browserDebugBarNote">Chrome shows a yellow "started debugging this browser" bar while the agent works. Leave it alone — dismissing it disconnects the agent.</p>
+        <p class="browser-note" data-i18n="browserDebugBarNote">While the AI works, Chrome shows a yellow bar. Do not close it.</p>
 
         <div class="dialog-actions footer">
           <button id="browserClose" class="send" data-i18n="close">Close</button>

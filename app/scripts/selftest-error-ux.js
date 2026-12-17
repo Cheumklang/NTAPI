@@ -120,37 +120,27 @@ check(
   css.indexOf('.transcript > .error-banner') > css.indexOf('.transcript > *')
 );
 
-// 7. The browser dialog's buttons: a tidy helper row, then a footer with the
-// destructive action kept away from the way out.
+// 7. The browser dialog: one row of extension helpers, one note, and a footer with
+// only the way out. No on/off switch and no step list: stopping is done by closing
+// the browser or NTAPI, so the dialog does not offer a switch that would not stop it.
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'index.html'), 'utf8');
-const wrapRow = html.match(/<div class="dialog-actions wrap">[\s\S]*?<\/div>/);
-check('the helper buttons share one row', Boolean(wrapRow));
+const browserBlock = html.match(/<div id="browserOverlay"[\s\S]*?<div class="dialog-actions footer">/);
+const browserRows = browserBlock ? browserBlock[0].split('class="browser-row"') : [];
+check('the browser dialog has exactly one row', browserRows.length === 2);
 check(
-  'that row holds the two install helpers',
-  Boolean(wrapRow) && ['browserOpenFolder', 'browserCopyUrl'].every((id) => wrapRow[0].includes(id))
+  'that row holds the open-folder and copy helpers',
+  browserRows.length === 2 && browserRows[1].includes('browserOpenFolder') && browserRows[1].includes('browserCopyUrl')
 );
-check('the helper row no longer ends the dialog', Boolean(wrapRow) && !wrapRow[0].includes('browserClose'));
-
-// The footer now nests the on/off pill's own <div>, so the slice runs to the
-// next closing tag pair rather than the pill's inner one.
-const footerRow = html.match(/<div class="dialog-actions footer">[\s\S]*?<\/div>\s*<\/div>/);
+check('the on/off switch is gone from the markup', !html.includes('browserPower'));
+check('the old step list is gone', !html.includes('browser-steps') && !html.includes('dialog-actions wrap'));
+const footerRow = html.match(/<div class="dialog-actions footer">[\s\S]*?<\/div>/);
 check(
   'the footer holds only the way out',
   Boolean(footerRow) && footerRow[0].includes('browserClose') && !footerRow[0].includes('browserPower')
 );
-// The on/off pill sits in step 1, next to the instruction it belongs to.
-const stepsRow = html.match(/<ol class="browser-steps">[\s\S]*?<\/ol>/);
-check(
-  'step 1 carries the on/off pill and every step carries its own controls',
-  Boolean(stepsRow) &&
-    stepsRow[0].includes('browserPower') &&
-    stepsRow[0].includes('browserOpenFolder') &&
-    stepsRow[0].includes('browserTabsList')
-);
 
-const wrapCss = css.match(/\n\.dialog-actions\.wrap \{[\s\S]*?\n\}/);
-check('the helper row may wrap instead of overflowing', Boolean(wrapCss) && /flex-wrap:\s*wrap/.test(wrapCss[0]));
-check('the helpers share the width evenly', /\n\.dialog-actions\.wrap \.ghost \{[^}]*flex:\s*1 1 auto/.test(css));
+const rowCss = css.match(/\n\.browser-row \{[\s\S]*?\n\}/);
+check('each browser row sets its label and control in a grid', Boolean(rowCss) && /display:\s*grid/.test(rowCss[0]));
 const footCss = css.match(/\n\.dialog-actions\.footer \{[\s\S]*?\n\}/);
 check(
   'the footer separates the way out from the primary button',

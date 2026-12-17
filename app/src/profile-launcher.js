@@ -14,12 +14,15 @@
 
 const path = require('node:path');
 const fs = require('node:fs');
-const { app, BrowserWindow, ipcMain, safeStorage: electronSafeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, safeStorage: electronSafeStorage } = require('electron');
 const accounts = require('./profile-accounts');
 const userProfile = require('./user-profile');
 
 let win = null;
 let baseRoot = null;
+// The window follows the content height (the renderer reports it), but never
+// shrinks below this, so a bare screen still looks like a window.
+const LOCK_MIN_HEIGHT = 300;
 const failedAttempts = new Map();
 
 function resolveBaseRoot() {
@@ -46,7 +49,19 @@ function resolveBaseRoot() {
   }
 }
 
-function launcherLang() {
+/**
+ * The language the lock screen speaks. The app's language lives in each
+ * profile's own prefs.json, so use the most recently used profile's choice
+ * (`users` arrives sorted by last login). The OS locale only decides when no
+ * profile has chosen a language yet.
+ */
+function launcherLang(users) {
+  for (const user of users) {
+    try {
+      const prefs = JSON.parse(fs.readFileSync(path.join(accounts.profileDir(baseRoot, user.id), 'prefs.json'), 'utf8'));
+      if (prefs.lang === 'th' || prefs.lang === 'en') return prefs.lang;
+    } catch {}
+  }
   try {
     return String(app.getLocale() || '').toLowerCase().startsWith('th') ? 'th' : 'en';
   } catch {
@@ -80,22 +95,19 @@ function pictureFor(user) {
 
 function state() {
   const reg = accounts.loadRegistry(baseRoot);
-  return {
-    corrupt: reg.corrupt,
-    lang: launcherLang(),
-    users: reg.users
-      .map((u) => {
-        const pub = accounts.publicUser(u);
-        return {
-          id: pub.id,
-          name: pub.name,
-          picture: pictureFor(u),
-          passwordless: pub.passwordless,
-          lastLogin: pub.lastLogin || null,
-        };
-      })
-      .sort((a, b) => String(b.lastLogin || '').localeCompare(String(a.lastLogin || ''))),
-  };
+  const users = reg.users
+    .map((u) => {
+      const pub = accounts.publicUser(u);
+      return {
+        id: pub.id,
+        name: pub.name,
+        picture: pictureFor(u),
+        passwordless: pub.passwordless,
+        lastLogin: pub.lastLogin || null,
+      };
+    })
+    .sort((a, b) => String(b.lastLogin || '').localeCompare(String(a.lastLogin || '')));
+  return { corrupt: reg.corrupt, lang: launcherLang(users), users };
 }
 
 function registerIpc() {
@@ -164,14 +176,34 @@ function registerIpc() {
     setTimeout(() => app.quit(), 20);
     return { ok: true };
   });
+
+  // Fit the window to the content the renderer measured: keep the width, take
+  // the height (clamped to the screen), and move up if it would run off the
+  // bottom of the work area.
+  ipcMain.handle('lock:resize', async (event, payload = {}) => {
+    const target = BrowserWindow.fromWebContents(event.sender);
+    if (!target || target.isDestroyed() || target.isFullScreen()) return { ok: false };
+    const wanted = Number(payload.height);
+    if (!Number.isFinite(wanted)) return { ok: false };
+    const area = screen.getDisplayMatching(target.getBounds()).workArea;
+    const height = Math.round(Math.min(Math.max(wanted, LOCK_MIN_HEIGHT), area.height - 24));
+    const [width] = target.getContentSize();
+    target.setContentSize(width, height);
+    const bounds = target.getBounds();
+    const bottom = area.y + area.height;
+    if (bounds.y + bounds.height > bottom) {
+      target.setPosition(bounds.x, Math.max(area.y, bottom - bounds.height));
+    }
+    return { ok: true, height };
+  });
 }
 
 function createWindow() {
   win = new BrowserWindow({
     width: 460,
-    height: 640,
+    height: 420,
     minWidth: 380,
-    minHeight: 540,
+    minHeight: LOCK_MIN_HEIGHT,
     resizable: false,
     maximizable: false,
     fullscreenable: false,

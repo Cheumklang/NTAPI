@@ -11,7 +11,6 @@ const TEXT = {
     setupTitle: 'สร้างโปรไฟล์แรก',
     setupSub: 'แชท รหัสผู้ให้บริการ และข้อมูลของแอปในเครื่องนี้จะถูกย้ายเข้าโปรไฟล์นี้ เลือกใช้รหัสผ่านเพื่อกันคนอื่นเปิด หรือจะไม่ใช้รหัสผ่านก็ได้',
     loginTitle: 'เลือกโปรไฟล์เพื่อเข้าใช้งาน',
-    loginSub: 'แต่ละคนมีแชท การตั้งค่า และคีย์ API แยกกัน',
     createTitle: 'เพิ่มผู้ใช้ใหม่',
     createSub: 'โปรไฟล์ใหม่เริ่มจากว่าง แชทและคีย์ API แยกจากคนอื่นทั้งหมด',
     name: 'ชื่อที่แสดง',
@@ -20,8 +19,6 @@ const TEXT = {
     confirm: 'ยืนยันรหัสผ่าน',
     usePassword: 'ใช้รหัสผ่านสำหรับโปรไฟล์นี้',
     noPasswordHint: 'ไม่ใช้รหัสผ่าน: ใครใช้เครื่องนี้ก็เปิดโปรไฟล์นี้ได้ และคีย์ API จะถูกป้องกันด้วยระบบของเครื่องแทนรหัสผ่าน',
-    noPassword: 'ไม่มีรหัสผ่าน',
-    noPasswordLogin: 'โปรไฟล์นี้ไม่มีรหัสผ่าน กดปุ่มด้านล่างเพื่อเข้าใช้งาน',
     loginBtn: 'เข้าสู่ระบบ',
     enterBtn: 'เข้าใช้งาน',
     createBtn: 'สร้างโปรไฟล์และเข้าใช้งาน',
@@ -52,7 +49,6 @@ const TEXT = {
     setupTitle: 'Create your profile',
     setupSub: 'Chats, provider keys and app data on this computer move into this profile. Choose a password to keep others out, or skip the password.',
     loginTitle: 'Choose a profile',
-    loginSub: 'Each person has separate chats, settings and API keys.',
     createTitle: 'Add a new user',
     createSub: 'A new profile starts empty — separate chats and API keys from everyone else.',
     name: 'Display name',
@@ -61,8 +57,6 @@ const TEXT = {
     confirm: 'Confirm password',
     usePassword: 'Use a password for this profile',
     noPasswordHint: 'No password: anyone using this computer can open this profile. Saved API keys are protected by this computer’s keychain instead.',
-    noPassword: 'No password',
-    noPasswordLogin: 'This profile has no password. Press the button below to open it.',
     loginBtn: 'Sign in',
     enterBtn: 'Open profile',
     createBtn: 'Create profile and sign in',
@@ -150,7 +144,10 @@ function formatLastLogin(value) {
 }
 
 function renderHeading(title, sub) {
-  return el('div', { class: 'lock-hero' }, [el('h1', { text: title }), el('p', { text: sub })]);
+  return el('div', { class: 'lock-hero' }, [
+    el('h1', { text: title }),
+    sub ? el('p', { text: sub }) : null,
+  ]);
 }
 
 function makeField(labelText, input) {
@@ -289,14 +286,8 @@ function loginForm() {
     type: 'submit',
     text: text(needsPassword ? 'loginBtn' : 'enterBtn'),
   });
-  const form = el('form', { class: 'lock-card', novalidate: true }, [
-    el('div', { class: 'lock-card-user' }, [
-      avatarNode(user, 'lock-avatar-lg'),
-      el('h2', { class: 'lock-card-title', text: user ? user.name : '' }),
-    ]),
-    needsPassword
-      ? makeField(text('password'), pw)
-      : el('p', { class: 'lock-hint lock-passwordless-note', text: text('noPasswordLogin') }),
+  const form = el('form', { class: 'lock-login', novalidate: true }, [
+    needsPassword ? makeField(text('password'), pw) : null,
     submit,
     msg,
   ]);
@@ -352,10 +343,7 @@ function userList() {
         [
           avatarNode(user),
           el('span', { class: 'lock-user-name', text: user.name }),
-          el('span', {
-            class: 'lock-user-meta',
-            text: user.passwordless ? text('noPassword') : formatLastLogin(user.lastLogin),
-          }),
+          user.passwordless ? null : el('span', { class: 'lock-user-meta', text: formatLastLogin(user.lastLogin) }),
         ]
       )
     )
@@ -391,7 +379,7 @@ function render() {
   }
   selectedId = selectedId || state.users[0].id;
   main.replaceChildren(
-    renderHeading(text('loginTitle'), text('loginSub')),
+    renderHeading(text('loginTitle')),
     userList(),
     loginForm(),
     el('button', {
@@ -419,6 +407,19 @@ async function init() {
       el('button', { class: 'lock-link', type: 'button', text: text('quitBtn'), onclick: () => api.quit() })
     );
   }
+}
+
+// The window is as tall as the content: report the body height whenever it
+// changes (profiles added, a message appearing, the busy spinner). The body
+// is sized by its content, not by the window, so this cannot feed back on itself.
+function syncWindowHeight() {
+  if (!api || typeof api.resize !== 'function') return;
+  const height = Math.ceil(document.body.getBoundingClientRect().height);
+  if (height > 0) api.resize(height).catch(() => {});
+}
+
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => syncWindowHeight()).observe(document.body);
 }
 
 init();

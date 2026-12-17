@@ -5,7 +5,7 @@
 
 set -u
 
-APP="/home/nt/NT-ALL/NTAPI/app"
+APP="/home/bodycat/NT-ALL/NTAPI/app"
 ELECTRON="$APP/node_modules/electron/dist/electron"
 
 if [ ! -x "$ELECTRON" ]; then
@@ -14,11 +14,51 @@ if [ ! -x "$ELECTRON" ]; then
   exit 1
 fi
 
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+
+# GNOME gives a window its dock icon by matching the window's app id (Wayland) or
+# WM_CLASS (X11) to a desktop entry it knows about. An entry sitting on the
+# Desktop is not one of them: the shell searches ~/.local/share/applications and
+# /usr/share/applications, and a window with no entry there gets no icon at all.
+# So the entry is written on every launch (only when it is out of date) and it
+# names the same `ntapi` id the window is started with below.
+install_desktop_entry() {
+  [ "$(id -u)" = "0" ] && return 0
+  dir="$HOME/.local/share/applications"
+  file="$dir/ntapi.desktop"
+  mkdir -p "$dir" 2>/dev/null || return 0
+  want=$(printf '%s\n' \
+    '[Desktop Entry]' \
+    'Type=Application' \
+    'Version=1.0' \
+    'Name=NTAPI' \
+    'GenericName=Free AI Hub' \
+    'Comment=รวม AI ที่มีโควตาฟรีไว้ในที่เดียว (รันจากซอร์สบน Linux)' \
+    "Exec=$SELF" \
+    "TryExec=$SELF" \
+    "Path=$APP" \
+    "Icon=$APP/build/icon.png" \
+    'Terminal=false' \
+    'StartupNotify=true' \
+    'StartupWMClass=ntapi' \
+    'Categories=Network;Chat;' \
+    'Keywords=AI;Chat;NTAPI;')
+  if [ -f "$file" ] && [ "$(cat "$file" 2>/dev/null)" = "$want" ]; then
+    return 0
+  fi
+  printf '%s\n' "$want" >"$file" 2>/dev/null || return 0
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$dir" >/dev/null 2>&1
+  return 0
+}
+install_desktop_entry
+
 mode="${NTAPI_MODE:-normal}"
 
 case "$mode" in
   normal)
-    exec "$ELECTRON" --no-sandbox --password-store=basic "$APP"
+    # --class/--name are what the window reports as its identity, and they match
+    # StartupWMClass in the desktop entry installed above.
+    exec "$ELECTRON" --no-sandbox --password-store=basic --class=ntapi --name=ntapi "$APP"
     ;;
   root)
     # pkexec ล้าง environment ทิ้ง จึงต้องหาที่ทางไป session ของผู้ใช้เอง

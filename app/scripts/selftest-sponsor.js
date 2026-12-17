@@ -105,13 +105,15 @@ check('the feed is primed from cache before the window is drawn', /primeSponsorC
 const clickHandler = main.slice(main.indexOf("ipcMain.handle('sponsor:click'"), main.indexOf("ipcMain.handle('app:openExternal'"));
 check('a click is counted before the browser opens', (() => {
   const writeAt = clickHandler.indexOf('writePrefs');
-  const openAt = clickHandler.indexOf('shell.openExternal');
+  const openAt = clickHandler.indexOf('openInSystemBrowser');
   return writeAt !== -1 && openAt !== -1 && writeAt < openAt;
 })());
 // The id must resolve to a slot in the feed we validated; the renderer cannot
 // invent a destination.
 check('the click must name a slot from the feed', /findSlot\(rawId\)/.test(clickHandler));
-check('the opened url comes from the feed, not the renderer', /shell\.openExternal\(slot\.url\)/.test(clickHandler));
+// The link goes through the one opener that can tell the window it failed, and
+// the destination is still the feed's url rather than anything the page sent.
+check('the opened url comes from the feed, not the renderer', /openInSystemBrowser\(slot\.url\)/.test(clickHandler));
 check('a failed prefs write does not block the link', /catch \{\}/.test(clickHandler));
 
 // ------------------------------------------------------------- renderer

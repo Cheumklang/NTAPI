@@ -937,12 +937,6 @@ async function createNtapiSession(options) {
     /** Tools that always need approval. Read-only ones never do. */
     guardedTools = DEFAULT_GUARDED_TOOLS,
     /**
-     * Hand a browser tab over to the agent on its own request. Resolves to the
-     * claim `{ ok, claim }` or `{ ok: false, error }`; omitted means the agent
-     * has no way to ask, so `browser_claim` reports that honestly.
-     */
-    claimTab = null,
-    /**
      * Desktop control (Linux AT-SPI). Main owns the switch and the audit log; the
      * tools below only forward, so a call after the user turned it off answers
      * SYSTEM_CONTROL_OFF instead of acting.
@@ -1622,33 +1616,6 @@ async function createNtapiSession(options) {
   }
 
   async function runLocalBrowserTool(spec, params) {
-    if (spec.name === 'browser_claim') {
-      if (typeof claimTab !== 'function') {
-        return browserErrorResult(
-          'NO_CLAIM',
-          'No browser tab has been handed to the agent yet. Ask the user to hand one over from the Browser control chip.'
-        );
-      }
-      const claimed = await claimTab();
-      if (!claimed || !claimed.ok) {
-        // The reason matters: "the extension is not connected" and "no tab is
-        // open" need different actions from the user, and neither is a refusal.
-        return browserErrorResult(
-          (claimed && claimed.code) || 'NO_CLAIM',
-          (claimed && claimed.error) || 'The request did not go through.',
-        );
-      }
-      const claim = claimed.claim || {};
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `The user handed over "${claim.title || claim.url || 'a tab'}" (${claim.domain || 'unknown site'}), tab ${claim.tabId}. Work only in that tab.`,
-          },
-        ],
-        details: { ok: true, claim },
-      };
-    }
     const query = params && typeof params === 'object' ? params : {};
     const { tabId, table } = tableForCall(query);
     if (!table) {
@@ -1683,15 +1650,8 @@ async function createNtapiSession(options) {
       pi.on('before_agent_start', (event) => {
         if (!event || typeof event.systemPrompt !== 'string') return;
         if (event.systemPrompt.includes('## Browser workflow')) return;
-        // Read the claim now, not at registration: the user can hand a tab over,
-        // or release it, between turns. Without this line the model cannot tell a
-        // ready tab from no tab, so it re-asks for one the user already gave.
-        const tab = typeof browserBridge.claimedTab === 'function' ? browserBridge.claimedTab() : null;
-        const tabLine = tab
-          ? `- A tab is ALREADY handed over and ready: tab ${tab.tabId} — ${tab.url || 'unknown URL'}` +
-            `${tab.title ? ` ("${tab.title}")` : ''}. ` +
-            `Do NOT call browser_claim for it — start with browser_snapshot. Only ask again if the tab was released or the extension reports it gone. It is the user's tab, lent for its own site: for any other site call browser_open, which opens a tab of your own in the NTAPI group, and leave theirs where it is.\n`
-          : `- No tab is handed over yet. If the task needs one of the user's own pages, call browser_claim once; if it is refused, tell the user, in their language, to open the browser card in the app's left sidebar and press the button that hands over their current tab. A site the user has no tab for needs no hand-over at all — call browser_open with the URL instead.\n`;
+        const tabLine =
+          "- Every tab the user has open in Chrome is yours to use, with no hand-over. browser_tabs lists them with their ids. Name the tab you mean with the tab argument, every time you work in more than one.\n";
         return {
           systemPrompt:
             event.systemPrompt +
@@ -1699,7 +1659,7 @@ async function createNtapiSession(options) {
             `- You drive the user's own Google Chrome through a companion extension they installed. This app has no browser window of its own, so never talk about an "NTAPI browser" — it is always the user's Chrome.\n` +
             `- The user saying "the page I have open", "this news item", "ผมเปิดให้แล้ว" and the like refers to their Chrome tab. Never ask them to paste a URL or copy the text when a tab can be read.\n` +
             tabLine +
-            `- A site no tab covers is still reachable: call browser_open with the URL (the app asks the user to approve it). The tab that opens is yours — work in it by the tab id it returned, and do not ask for a hand-over for it.\n` +
+            `- To work on a site no tab covers, call browser_open with the URL (the app asks the user to approve it). The tab that opens is yours: work in it by the tab id it returned.\n` +
             `- Take a browser_snapshot before acting on a page, and act by the \`ref\` it returns — do not guess a CSS selector when you have a ref.\n` +
             `- Every action returns a fresh snapshot: read it rather than assuming what changed.\n` +
             `- A menu that only opens on mouse-over: browser_hover its parent, then use the items in the new snapshot. Dropdowns, checkboxes and radios are set with browser_fill. Shortcuts go through browser_key ("Control+a", "PageDown").\n` +
@@ -1707,9 +1667,8 @@ async function createNtapiSession(options) {
             `- The user sees a "NTAPI is working" frame with a Stop button in the tab you act on. If they press Stop, the turn ends — do not continue that work.\n` +
             `- If a ref is rejected as stale, take a snapshot again — the page moved under you.\n` +
             `- When a page will not cooperate, call ask_user saying what you expected and what you see, then snapshot again before continuing.\n` +
-            `- Work only in tabs the user handed over, or tabs you opened yourself. Every other tab is off limits, and naming one is refused.\n` +
-            `- With more than one tab in hand, name the tab you mean with \`tab\` (browser_tabs lists the ids). A call that names none is refused instead of guessed.\n` +
-            `- Doing the work without a dialog per step never covers browser_eval, and never an action that pays, purchases or deletes — those still ask.`,
+            `- Name the tab you mean with \`tab\` (browser_tabs lists the ids). A call that names none acts on the tab the user is looking at, so name one whenever you can.\n` +
+            `- browser_eval, and any action that pays, purchases or deletes, always asks first.`,
         };
       });
 
@@ -1740,11 +1699,15 @@ async function createNtapiSession(options) {
             // Attaching a video means Chrome copies the file before the page
             // reacts, which is slower than any click; give it a minute.
             const slow = ['screenshot', 'snapshot', 'upload'].includes(spec.cmd);
-            const timeoutMs = slow ? 60000 : 15000;
+            // A download waits for Chrome to finish the whole file.
+            const timeoutMs = spec.cmd === 'download' ? 16 * 60 * 1000 : slow ? 60000 : 15000;
 
+            // A download always lands in this chat's downloads folder; the model never names the folder.
+            const { placeDownload } = require('./browser-download');
             let result;
             try {
               result = await browserBridge.call(spec.cmd, args, { timeoutMs });
+              if (spec.cmd === 'download') result = placeDownload(result, downloadsDirAbs);
             } catch (err) {
               const code = (err && err.code) || 'ERROR';
               return browserErrorResult(code, (err && err.message) || String(err));
@@ -4167,7 +4130,6 @@ const browserRefTables = createRefTables();
 
 const BROWSER_LOCAL_TOOLS = {
   browser_find: { write: false },
-  browser_claim: { write: true },
 };
 
 const BROWSER_LOCAL_TOOL_DOCS = {
@@ -4181,12 +4143,6 @@ const BROWSER_LOCAL_TOOL_DOCS = {
       ref: { type: 'string', description: 'An exact ref from the last snapshot' },
       max: { type: 'integer', description: 'Largest number of matches (default 20)' },
     },
-  },
-  browser_claim: {
-    description:
-      "Ask the user to let you work in one of the Google Chrome tabs they already have open. The app asks them for approval and shows which tab. Every other browser tool then targets that tab until it is released. Fails if the companion extension is not connected.",
-    snippet: 'Ask to work in one of the open Chrome tabs',
-    props: {},
   },
 };
 
@@ -4597,13 +4553,13 @@ const DEFAULT_GUARDED_TOOLS = [
 const BROWSER_TOOL_DOCS = {
   browser_tabs: {
     description:
-      "List the tabs in the user's own Google Chrome that they can hand over, or focus one. This app does not have its own browser window — it drives Chrome through a companion extension the user installed. An empty list usually means the extension is not connected or the user has not paired it yet. Read-only.",
-    snippet: 'List or focus the tabs the user handed over',
+      "List the tabs open in the user's own Google Chrome, or focus one. This app does not have its own browser window — it drives Chrome through a companion extension the user installed. An empty list usually means the extension is not connected. Read-only.",
+    snippet: 'List or focus the open Chrome tabs',
     props: { tab: { type: 'integer', description: 'Tab id to focus' }, focus: { type: 'boolean' } },
   },
   browser_find_tab: {
     description:
-      'Find the open tab whose URL or title contains `match`, and get its id. Use this instead of scanning browser_tabs when a task names a site ("the TikTok upload page", "facebook"). Returns the ids of the tabs already handed over too, so you know which of them you may act on straight away.',
+      'Find the open tab whose URL or title contains `match`, and get its id. Use this instead of scanning browser_tabs when a task names a site ("the TikTok upload page", "facebook"). It returns the ids too, so you can name the tab in the next call.',
     snippet: 'Find the tab whose url or title matches',
     props: {
       match: { type: 'string', description: 'Text to look for in the url or title, e.g. "tiktok"' },
@@ -4668,7 +4624,7 @@ const BROWSER_TOOL_DOCS = {
   },
   browser_open: {
     description:
-      "Open a URL in a tab of the agent's own, in the user's Google Chrome (already signed in), inside the collapsed NTAPI tab group, usable straight away without a hand-over. A tab the user handed over is never reused for this — it stays on its own site. Pass `tab` only to reuse a tab this tool opened earlier. It never opens a second window.",
+      "Open a URL in a new tab of the agent's own, in the user's Google Chrome (already signed in), inside the collapsed NTAPI tab group, usable straight away. Each call opens a new tab: it never reuses one, and it never opens a second window.",
     snippet: 'Open a URL in the user\'s Chrome',
     required: ['url'],
     props: {
@@ -4699,10 +4655,22 @@ const BROWSER_TOOL_DOCS = {
     },
   },
   browser_goto: {
-    description: "Navigate a tab to a URL. A tab the user handed over can only go to pages of its own site; for any other site use browser_open, which gives the agent a tab of its own.",
+    description: "Navigate a tab to a URL.",
     snippet: 'Navigate the current tab',
     required: ['url'],
     props: { tab: { type: 'integer' }, url: { type: 'string' } },
+  },
+  browser_download: {
+    description:
+      "Save a file the page offers into the chat's downloads folder. Give `url` of the file, or the `ref`, `selector` or `text` of the link or button that starts the download (from browser_snapshot). It runs in the page with the person's own sign-in, so a file behind a login works. It waits until Chrome has the whole file, which can take minutes for a video. The person approves each download first.",
+    snippet: 'Download a file the page offers',
+    props: {
+      tab: { type: 'integer' },
+      url: { type: 'string', description: 'Absolute URL of the file, when no link has to be pressed' },
+      ref: { type: 'string', description: 'The link or button that starts the download, from the snapshot' },
+      selector: { type: 'string', description: 'CSS selector of that link or button' },
+      text: { type: 'string', description: 'Visible text of that link or button' },
+    },
   },
   browser_click: {
     description:
@@ -4831,7 +4799,7 @@ const BROWSER_TOOL_DOCS = {
   },
   browser_close: {
     description:
-      "Close a tab the agent opened, or several at once when tidying up after a job. Only tabs the agent opened itself can be closed — a tab the user handed over is refused, because closing it is the user's decision. Asks for approval.",
+      "Close a tab the agent opened, or several at once when tidying up after a job. Only tabs in the agent's own NTAPI group can be closed; the user's own tabs are refused, because closing them is the user's decision. Asks for approval.",
     snippet: 'Close an agent tab',
     props: {
       tab: { type: 'integer' },
@@ -4886,7 +4854,8 @@ function browserResultContent(spec, result, imagesDir, canSeeImages) {
     const rows = (result.tabs || []).map(
       (t) =>
         `- [${t.id}] ${t.title || '(untitled)'} - ${t.url || ''}` +
-        `${t.claimed ? ' [handed over]' : ''}${t.owned ? ' [agent tab]' : ''}`
+        `${t.agent ? ' [agent tab]' : ''}`
+
     );
     return rows.length ? rows.join('\n') : 'No tab matched. Try browser_tabs to see what is open.';
   }

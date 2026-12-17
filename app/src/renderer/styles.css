@@ -2587,13 +2587,6 @@ mark.tx-hit.is-current {
 .dialog-actions .ghost { padding: 8px 16px; font-size: 13px; }
 .dialog-actions .send { padding: 8px 18px; }
 
-/* A row of helper buttons of different lengths reads as ragged when it is only
-   right-aligned, so the row shares its width out equally instead. */
-.dialog-actions.wrap {
-  flex-wrap: wrap;
-}
-.dialog-actions.wrap .ghost { flex: 1 1 auto; }
-
 /* Footer: the destructive action on the left, the way out on the right. Keeps
    "Turn off" out of the path to the primary button. */
 .dialog-actions.footer {
@@ -2601,62 +2594,44 @@ mark.tx-hit.is-current {
   margin-top: 8px;
 }
 
-/* The browser dialog is the tallest one: a 600px window used to cut its footer
-   off with no way to reach it. Scroll inside the dialog instead. */
-/* The browser dialog is a checklist, not an essay: each numbered step carries
- * its own controls, so the reader never has to look elsewhere for the button
- * that belongs to the instruction they just read. */
-.browser-steps {
-  counter-reset: step;
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.browser-steps > li {
-  counter-increment: step;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.step-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
-}
-.step-title::before {
-  content: counter(step);
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .08);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-}
-/* One sentence per step, so the list stays a list and does not turn into a manual. */
-.step-hint {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--muted);
-}
-.step-hint.note { margin-top: 12px; }
-.step-row { margin: 0; display: flex; align-items: center; gap: 8px; }
-.browser-slide { align-self: flex-start; }
-.browser-slide .ntfy-slide-opt { min-width: 58px; }
+/* The browser dialog is small and symmetric: two rows (label on the left, the
+   control on the right), one note, and a full-width Close. It scrolls inside
+   itself on a short window so the Close button is never cut off. */
 .browser-dialog {
+  max-width: 420px;
   max-height: calc(100vh - 48px);
   overflow-y: auto;
+}
+.browser-rows {
+  margin: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.browser-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.browser-label {
+  font-size: 13px;
+  color: var(--text);
+}
+.browser-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.browser-note {
+  margin: 0 0 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.browser-dialog .dialog-actions.footer .send {
+  flex: 1 1 auto;
+  justify-content: center;
 }
 
 /* "Allow everything" is not the primary action — it stays quiet and only turns
@@ -8906,7 +8881,7 @@ html[data-theme='light'] .provider-mini[src$='zro.svg'] { background: #16181f; }
 
 /* ---------------------- narrow / tiled / scaled window ----------------------
  *
- * On CachyOS the window is tiled beside another program, and display scaling
+ * On Ubuntu the window is tiled beside another program, and display scaling
  * lowers the CSS width further. The topbar must stay ONE row with the model
  * picker flush right; wrapping .controls onto a second line put it in the
  * wrong place. Secondary parts give way instead, in this order: status details,

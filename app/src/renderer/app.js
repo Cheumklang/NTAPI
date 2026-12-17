@@ -76,49 +76,19 @@ const STRINGS = {
     updateOverlayHint: 'You do not need to start it again. Leave this window; it goes away by itself.',
     updatedToast: 'Updated to v{v} — everything is where you left it.',
     browserTitle: 'Browser control',
-    browserOff: 'Browser control is off. The agent cannot use your browser.',
-    browserWaiting: 'Waiting for the Chrome extension to connect…',
-    browserConnected: 'Connected. The agent can drive your Chrome.',
-    browserExtensionVersion: 'extension',
-    browserInstallTitle: 'Install the extension (once)',
-    browserInstallSteps: 'Open the extension folder, then in Chrome: chrome://extensions -> Developer mode -> Load unpacked -> pick that folder',
-    stepEnable: 'Turn it on',
+    browserWaiting: 'Waiting for the extension',
+    browserConnected: 'Ready',
+    browserExtension: 'Extension (install once)',
     browserOpenFolder: 'Open folder',
-    browserCopyExtensions: 'Copy chrome://extensions',
-    browserWatch: 'Watch what the agent does',
-    browserDisconnect: 'Off',
-    browserConnect: 'On',
-    browserChipOff: 'Browser control: off',
-    browserChipWaiting: 'Browser control: waiting for the extension',
-    browserChipOn: 'Browser control: connected',
+    browserCopyExtensions: 'Copy',
+    browserChipWaiting: 'Browser control: waiting for extension',
+    browserChipOn: 'Browser control: ready',
     browserCopied: 'Copied',
-    browserInstalled: 'Extension folder is ready.',
     browserNotInstalled: 'Extension folder is missing from this build.',
-    browserTabsTitle: 'Hand it a tab',
-    browserTabsHint: 'Hand the agent a tab you are already signed into. It only ever touches that one.',
-    browserNoTabs: 'No tabs found. Is Chrome running?',
-    browserTabAgent: 'agent tab',
-    browserClaimTab: 'Use this tab',
-    browserClaimed: 'Handed over',
-    browserReleaseTab: 'Release this tab',
-    browserRelease: 'Release the tab',
-    browserClaimFailed: 'Could not hand that tab over',
-    browserAutopilotOn: 'Let it work without asking',
-    browserAutopilotOff: 'Ask me for every step again',
-    browserAutopilotNote: 'Hand-over mode: the agent works in this tab without a dialog per step.',
-    browserAutopilotUntil: 'Stops on its own at',
-    browserDebugBarNote:
-      'Chrome shows a yellow "started debugging this browser" bar while the agent works. Leave it alone — dismissing it disconnects the agent.',
-    activityStop: 'Stop',
+    browserDebugBarNote: 'While the AI works, Chrome shows a yellow bar. Do not close it.',
     pause: 'Pause',
     play: 'Play',
     activityFailed: 'failed',
-    autopilotStopIdle: 'Hand-over mode ended after five quiet minutes.',
-    autopilotStopTabClosed: 'Hand-over mode ended: the tab was closed.',
-    autopilotStopLeftSite: 'Hand-over mode ended: the page left this site.',
-    autopilotStopFailures: 'Hand-over mode ended after three failures in a row.',
-    autopilotStopStopped: 'Hand-over mode stopped.',
-    autopilotStopFeatureOff: 'Hand-over mode ended: browser control was turned off.',
     workspace: 'Workspace',
     savedSessions: 'Saved sessions',
     new: '+ New',
@@ -986,49 +956,19 @@ const STRINGS = {
     updateOverlayHint: 'ไม่ต้องกดเปิดใหม่ ปล่อยไว้ได้เลย หน้าต่างนี้จะหายไปเอง',
     updatedToast: 'อัปเดตเป็น v{v} แล้ว — ทุกอย่างอยู่ที่เดิม',
     browserTitle: 'ควบคุมเบราว์เซอร์',
-    browserOff: 'ยังปิดอยู่ — AI จะใช้เบราว์เซอร์ของคุณไม่ได้',
-    browserWaiting: 'รอส่วนขยาย Chrome เชื่อมต่อ…',
-    browserConnected: 'เชื่อมต่อแล้ว — AI ขับ Chrome ของคุณได้',
-    browserExtensionVersion: 'ส่วนขยาย',
-    browserInstallTitle: 'ติดตั้งส่วนขยาย (ครั้งเดียว)',
-    browserInstallSteps: 'เปิดโฟลเดอร์ส่วนขยาย แล้วใน Chrome: chrome://extensions -> เปิด Developer mode -> Load unpacked -> เลือกโฟลเดอร์นั้น',
-    stepEnable: 'เปิดการทำงาน',
+    browserWaiting: 'รอส่วนขยาย',
+    browserConnected: 'พร้อมใช้งาน',
+    browserExtension: 'ส่วนขยาย (ติดตั้งครั้งเดียว)',
     browserOpenFolder: 'เปิดโฟลเดอร์',
-    browserCopyExtensions: 'คัดลอก chrome://extensions',
-    browserWatch: 'ดูว่า AI ทำอะไรอยู่',
-    browserDisconnect: 'ปิด',
-    browserConnect: 'เปิด',
-    browserChipOff: 'ควบคุมเบราว์เซอร์: ปิด',
+    browserCopyExtensions: 'คัดลอก',
     browserChipWaiting: 'ควบคุมเบราว์เซอร์: รอส่วนขยาย',
-    browserChipOn: 'ควบคุมเบราว์เซอร์: เชื่อมต่อแล้ว',
+    browserChipOn: 'ควบคุมเบราว์เซอร์: พร้อมใช้งาน',
     browserCopied: 'คัดลอกแล้ว',
-    browserInstalled: 'โฟลเดอร์ส่วนขยายพร้อมใช้งาน',
     browserNotInstalled: 'ไม่พบโฟลเดอร์ส่วนขยายในบิลด์นี้',
-    browserTabsTitle: 'มอบแท็บให้ AI',
-    browserTabsHint: 'มอบแท็บที่คุณล็อกอินอยู่ให้ AI — มันจะแตะเฉพาะแท็บนั้นเท่านั้น',
-    browserNoTabs: 'ไม่พบแท็บ — Chrome เปิดอยู่ไหมครับ',
-    browserTabAgent: 'แท็บของ AI',
-    browserClaimTab: 'ใช้แท็บนี้',
-    browserClaimed: 'มอบแล้ว',
-    browserReleaseTab: 'คืนแท็บนี้',
-    browserRelease: 'ปล่อยแท็บ',
-    browserClaimFailed: 'มอบแท็บนี้ไม่ได้',
-    browserAutopilotOn: 'ให้ทำต่อโดยไม่ถามทุกขั้น',
-    browserAutopilotOff: 'กลับมาถามทุกขั้น',
-    browserAutopilotNote: 'โหมดมอบงาน: AI ทำงานในแท็บนี้โดยไม่เด้งถามทีละขั้น',
-    browserAutopilotUntil: 'จะหยุดเองเมื่อ',
-    browserDebugBarNote:
-      'Chrome จะขึ้นแถบเหลือง "started debugging this browser" ระหว่างที่ AI ทำงาน — อย่าปิดแถบนั้น เพราะจะตัดการเชื่อมต่อทันที',
-    activityStop: 'หยุด',
+    browserDebugBarNote: 'ระหว่างที่ AI ทำงาน Chrome จะขึ้นแถบสีเหลือง อย่าปิดแถบนั้น',
     pause: 'พัก',
     play: 'ทำต่อ',
     activityFailed: 'ล้มเหลว',
-    autopilotStopIdle: 'โหมดมอบงานจบลงหลังเงียบไป 5 นาที',
-    autopilotStopTabClosed: 'โหมดมอบงานจบลง เพราะแท็บถูกปิด',
-    autopilotStopLeftSite: 'โหมดมอบงานจบลง เพราะหน้าเว็บออกนอกไซต์นี้',
-    autopilotStopFailures: 'โหมดมอบงานจบลงหลังล้มเหลวติดกัน 3 ครั้ง',
-    autopilotStopStopped: 'โหมดมอบงานถูกหยุด',
-    autopilotStopFeatureOff: 'โหมดมอบงานจบลง เพราะปิดการควบคุมเบราว์เซอร์',
     workspace: 'โฟลเดอร์งาน',
     savedSessions: 'แชทที่บันทึกไว้',
     new: '+ ใหม่',
@@ -14003,27 +13943,6 @@ document.addEventListener('keydown', (e) => {
 /* ------------------------- browser control chip ------------------------- */
 
 let browserState = { enabled: false, connected: false, port: 0, installed: true };
-/** The tab the user handed over most recently, if any. Null means the agent's own window. */
-let browserClaim = null;
-/** Every tab handed over. A task can span sites (Facebook and TikTok), so this
- *  is a list, and each row in the picker can be taken back on its own. */
-let browserClaims = [];
-/** Hand-over mode, and how long it has left. */
-let autopilotState = { on: false };
-/** Every real tab, for the picker. */
-let browserTabs = [];
-
-
-const AUTOPILOT_REASON_KEY = {
-  idle: 'autopilotStopIdle',
-  tabClosed: 'autopilotStopTabClosed',
-  leftSite: 'autopilotStopLeftSite',
-  failures: 'autopilotStopFailures',
-  featureOff: 'autopilotStopFeatureOff',
-  released: 'autopilotStopStopped',
-  user: 'autopilotStopStopped',
-  stopped: 'autopilotStopStopped',
-};
 
 function hostOf(url) {
   try {
@@ -14037,122 +13956,14 @@ function renderBrowserChip() {
   const btn = el('browserBtn');
   if (!btn) return;
   const dot = btn.querySelector('.dot');
-  const state = !browserState.enabled
-    ? 'off'
-    : autopilotState.on
-      ? 'autopilot'
-      : browserClaims.length
-        ? 'claimed'
-        : browserState.connected
-          ? 'on'
-          : 'waiting';
+  const state = browserState.connected ? 'on' : 'waiting';
   if (dot) dot.className = `dot ${state}`;
-  btn.setAttribute('aria-pressed', browserState.enabled ? 'true' : 'false');
-  const key =
-    state === 'off'
-      ? 'browserChipOff'
-      : state === 'waiting'
-        ? 'browserChipWaiting'
-        : state === 'claimed' || state === 'autopilot'
-          ? 'browserClaimed'
-          : 'browserChipOn';
-  btn.title = t(key);
-}
-
-function renderTabList() {
-  const list = el('browserTabsList');
-  if (!list) return;
-  list.textContent = '';
-  if (!browserState.enabled) return;
-  if (!browserTabs.length) {
-    const empty = document.createElement('p');
-    empty.className = 'dialog-sub small';
-    empty.textContent = t('browserNoTabs');
-    list.appendChild(empty);
-    return;
-  }
-  for (const tab of browserTabs) {
-    const handedOver = browserClaims.some((entry) => entry.tabId === tab.id);
-    const row = document.createElement('div');
-    row.className = `tab-row${handedOver ? ' claimed' : ''}`;
-    row.setAttribute('role', 'listitem');
-
-    const info = document.createElement('div');
-    info.className = 'tab-info';
-    const title = document.createElement('span');
-    title.className = 'tab-title';
-    title.textContent = tab.title || tab.url || '—';
-    const host = document.createElement('span');
-    host.className = 'tab-host';
-    host.textContent = [hostOf(tab.url), tab.agent ? t('browserTabAgent') : ''].filter(Boolean).join(' · ');
-    info.append(title, host);
-    row.appendChild(info);
-
-    if (handedOver) {
-      const badge = document.createElement('span');
-      badge.className = 'tool-chip';
-      badge.textContent = t('browserClaimed');
-      row.appendChild(badge);
-      // Taking one tab back must not take the others with it: a two-site job
-      // should survive the user revoking the site they are done with.
-      const drop = document.createElement('button');
-      drop.className = 'ghost small';
-      drop.textContent = t('browserReleaseTab');
-      drop.addEventListener('click', () => releaseOneTab(tab.id));
-      row.appendChild(drop);
-    } else if (!tab.agent) {
-      const use = document.createElement('button');
-      use.className = 'ghost small';
-      use.textContent = t('browserClaimTab');
-      use.addEventListener('click', () => claimBrowserTab(tab.id));
-      row.appendChild(use);
-    }
-    list.appendChild(row);
-  }
-}
-
-function renderAutopilot() {
-  const button = el('browserAutopilot');
-  if (button) {
-    button.hidden = !browserClaim;
-    button.textContent = t(autopilotState.on ? 'browserAutopilotOff' : 'browserAutopilotOn');
-  }
-  const release = el('browserRelease');
-  if (release) release.hidden = !browserClaims.length;
-
-  const note = el('browserAutopilotNote');
-  if (note) {
-    note.hidden = !autopilotState.on;
-    if (autopilotState.on) {
-      const left = Math.max(0, Math.round((autopilotState.until - Date.now()) / 60000));
-      note.textContent = `${t('browserAutopilotNote')} ${t('browserAutopilotUntil')} ~${left} min.`;
-    }
-  }
-  const stop = el('activityStop');
-  if (stop) stop.hidden = !autopilotState.on;
+  btn.title = t(state === 'on' ? 'browserChipOn' : 'browserChipWaiting');
 }
 
 function renderBrowserDialog() {
   const line = el('browserStatusLine');
-  if (line) {
-    const base = t(
-      !browserState.enabled ? 'browserOff' : browserState.connected ? 'browserConnected' : 'browserWaiting'
-    );
-    const version = browserState.extensionVersion
-      ? ` · ${t('browserExtensionVersion')} ${browserState.extensionVersion}`
-      : '';
-    line.textContent = base + version;
-  }
-  const power = el('browserPower');
-  if (power) {
-    for (const option of power.querySelectorAll('.ntfy-slide-opt')) {
-      option.setAttribute('aria-pressed', String((option.dataset.on === '1') === Boolean(browserState.enabled)));
-    }
-  }
-  const watch = el('browserWatch');
-  if (watch) watch.hidden = !browserState.connected;
-  renderTabList();
-  renderAutopilot();
+  if (line) line.textContent = t(browserState.connected ? 'browserConnected' : 'browserWaiting');
 }
 
 function describeActivity(entry) {
@@ -14166,16 +13977,8 @@ function pushActivity(entry) {
   const strip = el('activityStrip');
   const lines = el('activityLines');
   if (!strip || !lines) return;
-  /*
-   * One line, always the newest.
-   *
-   * This used to append and keep six rows, so a burst of browser commands grew
-   * the footer upward and shoved the composer and transcript up with it — the
-   * chat visibly jumped while the agent worked. The strip is a "what is it doing
-   * right now" readout, not a log: the previous command has already been
-   * superseded by the time a new one arrives, and a scrolling history belongs in
-   * the transcript's tool cards, where it already is.
-   */
+  // One line, always the newest: the strip is a "what is it doing right now"
+  // readout. A scrolling history belongs in the transcript's tool cards.
   lines.replaceChildren();
   const row = document.createElement('div');
   row.className = `activity-line${entry.ok ? '' : ' bad'}`;
@@ -14183,7 +13986,6 @@ function pushActivity(entry) {
   row.title = row.textContent;
   lines.appendChild(row);
   strip.hidden = false;
-  renderAutopilot();
 }
 
 function clearActivity() {
@@ -14191,49 +13993,6 @@ function clearActivity() {
   const lines = el('activityLines');
   if (lines) lines.textContent = '';
   if (strip) strip.hidden = true;
-}
-
-async function refreshBrowserTabs() {
-  const res = await api.browserTabs().catch(() => null);
-  browserTabs = res && res.ok ? res.tabs || [] : [];
-  renderTabList();
-}
-
-async function claimBrowserTab(tabId) {
-  const res = await api.browserClaim(tabId).catch(() => null);
-  if (!res || !res.ok) {
-    showToast({ title: t('browserTitle'), body: String((res && res.error) || t('browserClaimFailed')) });
-    return;
-  }
-  browserClaim = res.claim;
-  browserClaims = res.claims || (res.claim ? [res.claim] : []);
-  renderBrowserChip();
-  renderBrowserDialog();
-  await refreshBrowserTabs();
-}
-
-/** Give one tab back, leaving any other handed-over tab in place. */
-async function releaseOneTab(tabId) {
-  const res = await api.browserRelease(tabId).catch(() => null);
-  if (res && Array.isArray(res.claims)) browserClaims = res.claims;
-  else browserClaims = browserClaims.filter((entry) => entry.tabId !== tabId);
-  if (!browserClaims.some((entry) => browserClaim && entry.tabId === browserClaim.tabId)) {
-    browserClaim = browserClaims.length ? browserClaims[browserClaims.length - 1] : null;
-  }
-  renderBrowserChip();
-  renderBrowserDialog();
-  await refreshBrowserTabs();
-}
-
-async function releaseBrowserTab() {
-  await api.browserRelease().catch(() => null);
-  browserClaim = null;
-  browserClaims = [];
-  autopilotState = { on: false };
-  clearActivity();
-  renderBrowserChip();
-  renderBrowserDialog();
-  await refreshBrowserTabs();
 }
 
 async function refreshBrowserStatus() {
@@ -14248,15 +14007,13 @@ async function refreshBrowserStatus() {
 async function openBrowserDialog() {
   el('browserOverlay').hidden = false;
   renderBrowserDialog();
-  // Focus follows the state, so Enter acts on what is already chosen.
-  el('browserPower').querySelector('.ntfy-slide-opt[aria-pressed="true"]')?.focus();
-  await refreshBrowserTabs();
+  // Nothing in the dialog changes state, so focus lands on the way out.
+  el('browserClose').focus();
 }
 
 el('browserBtn').addEventListener('click', async () => {
   // The chip only opens the dialog. Turning control on (and off) is the on/off
-  // pill's job: a chip click used to enable it outright, and to disable it just
-  // as fast, which is not a decision a status dot should make.
+  // pill's job: a status dot should not make that decision.
   await openBrowserDialog();
 });
 
@@ -14272,22 +14029,6 @@ el('browserCopyUrl').addEventListener('click', async () => {
   } catch {}
 });
 
-el('browserWatch').addEventListener('click', async () => {
-  const res = await api.browserWatch().catch(() => null);
-  if (res && !res.ok) showToast({ title: t('browserTitle'), body: String(res.error || '') });
-});
-
-for (const option of el('browserPower').querySelectorAll('.ntfy-slide-opt')) {
-  option.addEventListener('click', async () => {
-    const on = option.dataset.on === '1';
-    if (on === Boolean(browserState.enabled)) return;
-    const next = await api.browserToggle(on).catch(() => null);
-    if (next) browserState = { ...browserState, ...next };
-    renderBrowserChip();
-    renderBrowserDialog();
-  });
-}
-
 el('browserClose').addEventListener('click', () => {
   el('browserOverlay').hidden = true;
 });
@@ -14295,39 +14036,9 @@ el('browserClose').addEventListener('click', () => {
 if (typeof api.onBrowserStatus === 'function') {
   api.onBrowserStatus((status) => {
     browserState = { ...browserState, ...status };
-    // The status carries the claim and the mode, so a second window or a
-    // restart cannot leave this one showing a tab nobody handed over.
-    if ('claim' in status) browserClaim = status.claim || null;
-    if (Array.isArray(status.claims)) browserClaims = status.claims;
-    else if ('claim' in status) browserClaims = status.claim ? [status.claim] : [];
-    if (status.autopilot) autopilotState = status.autopilot;
+    if (!browserState.enabled) clearActivity();
     renderBrowserChip();
     renderBrowserDialog();
-  });
-}
-
-if (typeof api.onBrowserClaimState === 'function') {
-  api.onBrowserClaimState(({ claim, claims }) => {
-    browserClaim = claim || null;
-    browserClaims = Array.isArray(claims) ? claims : claim ? [claim] : [];
-    if (!browserClaim) clearActivity();
-    renderBrowserChip();
-    renderBrowserDialog();
-  });
-}
-
-if (typeof api.onBrowserAutopilotState === 'function') {
-  api.onBrowserAutopilotState(({ state }) => {
-    const wasOn = autopilotState.on;
-    autopilotState = state || { on: false };
-    renderBrowserChip();
-    renderAutopilot();
-    // Say why the run ended; a mode that just vanishes is worse than one that
-    // never turned on.
-    if (wasOn && !autopilotState.on) {
-      showToast({ title: t('browserTitle'), body: t(AUTOPILOT_REASON_KEY[autopilotState.reason] || 'autopilotStopStopped') });
-      clearActivity();
-    }
   });
 }
 
@@ -14336,33 +14047,6 @@ if (typeof api.onBrowserActivity === 'function') {
     if (entry) pushActivity(entry);
   });
 }
-
-if (typeof api.onBrowserResume === 'function') {
-  // The agent is about to look at the page again; the user may have moved or
-  // closed the tab while answering, so re-read where things stand.
-  api.onBrowserResume(() => refreshBrowserStatus());
-}
-
-el('browserRelease').addEventListener('click', releaseBrowserTab);
-
-el('browserAutopilot').addEventListener('click', async () => {
-  const res = await api.browserAutopilot(!autopilotState.on).catch(() => null);
-  if (res && res.state) autopilotState = res.state;
-  if (res && !res.ok && res.error) showToast({ title: t('browserTitle'), body: String(res.error) });
-  renderBrowserChip();
-  renderAutopilot();
-});
-
-el('activityStop').addEventListener('click', async () => {
-  // Stop now, do not wait for the round trip: a Stop button that lags is worse
-  // than no Stop button.
-  autopilotState = { on: false, reason: 'user' };
-  renderBrowserChip();
-  renderAutopilot();
-  clearActivity();
-  await api.browserAutopilot(false).catch(() => null);
-});
-
 
 // Refresh the balance as soon as a turn ends — it just spent credits.
 api.onSettled(() => refreshUsage({ silent: true }));

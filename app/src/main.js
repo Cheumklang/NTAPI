@@ -138,10 +138,11 @@ const {
   EXTENSION_ID,
   DEFAULT_PORT,
   CHROME_EXTENSIONS_URL,
+  BROWSER_TOOLS,
+  checkUploadFiles,
 } = require('./browser-bridge');
-const { createClaims } = require('./browser-claims');
+const { createBrowserGateway } = require('./browser-gateway');
 const { createSystem, SYSTEM_STOP_HOTKEY } = require('./system');
-const { createAutopilot } = require('./browser-autopilot');
 const {
   isPolicy,
   normalizePolicy,
@@ -263,6 +264,21 @@ const { readSessionInfos } = require('./session-index');
  */
 const { protocol, net } = require('electron');
 const { pathToFileURL } = require('node:url');
+const { openUrl } = require('./open-url');
+
+/*
+ * Which desktop entry this window belongs to.
+ *
+ * GNOME gives a window its dock icon by matching the window's app id (Wayland)
+ * or WM_CLASS (X11) to a desktop entry it already knows about. Nothing declared
+ * that, so the window was an orphan and the dock had no icon to show for it —
+ * the entry on the Desktop is not one GNOME searches. `ntapi-launch.sh` installs
+ * `~/.local/share/applications/ntapi.desktop` on every launch; this line is what
+ * makes the running window answer with the same id.
+ */
+try {
+  if (typeof app.setDesktopName === 'function') app.setDesktopName('ntapi.desktop');
+} catch {}
 
 try {
   protocol.registerSchemesAsPrivileged([
@@ -1209,6 +1225,172 @@ const browserBridge = createBrowserBridge({
 
 browserBridge.onStatus((status) => send('browser:status', status));
 
+/* --------------------------- the door for other programs ---------------------------
+ *
+ * A coding CLI or another chat window cannot use the extension — its origin is
+ * pinned to this app — so it reads through this instead: loopback, a token only
+ * the user's own account can read, read-only tools, and every tab the person has
+ * open. See `browser-gateway.js` for why.
+ */
+
+/** Whether the person lets other programs in at all (Settings keeps the default). */
+function externalBrowserMode() {
+  const prefs = readPrefs().browserBridge || {};
+  return typeof prefs.external === 'string' ? prefs.external : 'read-only';
+}
+
+
+// Other programs may change a page or move a file, but every such action asks the
+// person first. Nothing is remembered: a yes covers that one action and no other.
+let externalWritePending = false;
+const EXTERNAL_DOWNLOAD_WAIT_MS = 16 * 60 * 1000;
+/** What the approval dialog says a write means, in plain words. */
+const EXTERNAL_WRITE_LABELS = {
+  browser_open: 'เปิดหน้าใหม่ในแท็บของเอเจนต์',
+  browser_goto: 'ไปยังหน้าอื่นในแท็บนี้',
+  browser_click: 'คลิก',
+  browser_type: 'พิมพ์ข้อความ',
+  browser_fill: 'กรอกค่าในฟอร์ม',
+  browser_key: 'กดปุ่มคีย์บอร์ด',
+  browser_drag: 'ลากวาง',
+  browser_eval: 'รันโค้ด JavaScript ในหน้า',
+  browser_dialog: 'ตอบกล่องข้อความของหน้า',
+  browser_close: 'ปิดแท็บ',
+  browser_navigate: 'ย้อนกลับ ไปข้างหน้า หรือโหลดใหม่',
+  browser_upload: 'อัปโหลดไฟล์จากเครื่องนี้ไปยังหน้าเว็บ',
+  browser_download: 'ดาวน์โหลดไฟล์จากหน้าเว็บมาเก็บในเครื่องนี้',
+};
+
+/** The detail line of the approval: what goes to the page, control characters removed, cut short. */
+function externalWriteDetail(tool, args, files) {
+  const clean = (text) => String(text).replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/gu, ' ');
+  if (tool === 'browser_upload') {
+    return files.map((file) => `${clean(path.basename(file.path))} (${file.bytes} bytes)`).join('\n');
+  }
+  const { tab: _tab, ...rest } = args;
+  const json = clean(JSON.stringify(rest));
+  return json.length > 300 ? `${json.slice(0, 300)} ... (${json.length} ตัวอักษร)` : json;
+}
+
+const { placeDownload } = require('./browser-download');
+const { createApproval, CHOICE } = require('./external-approval');
+const externalApproval = createApproval();
+
+async function confirmExternalWrite({ tool, args, client, signal }) {
+  const fail = (code, message) => {
+    throw Object.assign(new Error(message), { code });
+  };
+  const spec = BROWSER_TOOLS[tool];
+  if (!spec || !spec.write) fail('UNKNOWN_TOOL', `Not a changing tool: ${tool}`);
+  if (externalBrowserMode() !== 'ask') {
+    externalApproval.reset();
+    fail('READ_ONLY', 'The person has not turned on changes for other programs (browserBridge.external = "ask").');
+  }
+  const input = args && typeof args === 'object' ? { ...args } : {};
+  const opens = tool === 'browser_open';
+  if (!opens && !Number.isInteger(input.tab)) {
+    fail('BAD_ARGS', 'Name the tab with `tab`. browser_tabs lists the open tabs.');
+  }
+  let files = [];
+  if (tool === 'browser_upload') {
+    const checked = checkUploadFiles(input.files);
+    if (!checked.ok) fail(checked.code, checked.message);
+    files = checked.files.map((file) => ({ path: file, bytes: fs.statSync(file).size }));
+    input.files = checked.files;
+  }
+  // The folder is named here; it is made only after the person says yes (placeDownload makes it).
+  const folder = tool === 'browser_download'
+    ? path.join(defaultFolder('downloads'), 'external', new Date().toISOString().replace(/[:.]/g, '-'))
+    : null;
+  if (externalWritePending) fail('BUSY', 'Another request is waiting for the person to approve it.');
+  if (!win || win.isDestroyed() || signal.aborted) fail('CANCELLED', 'Approval unavailable: NTAPI has no window to ask in.');
+
+  externalWritePending = true;
+  try {
+    const where = opens ? '' : `\nแท็บ: ${input.tab}`;
+    let approved = externalApproval.allowedWithoutAsking();
+    const { response } = approved ? { response: CHOICE.all } : await dialog.showMessageBox(win, {
+      type: 'question',
+      message: 'อนุญาตให้โปรแกรมภายนอกทำงานนี้ในเบราว์เซอร์ไหม',
+      detail: `โปรแกรม: ${client || 'ไม่ระบุ'}\nการทำงาน: ${EXTERNAL_WRITE_LABELS[tool] || tool}${where}\nรายละเอียด: ${externalWriteDetail(tool, input, files)}`,
+      buttons: ['ยกเลิก', 'อนุมัติครั้งนี้', 'อนุมัติทั้งหมด'],
+      defaultId: 0,
+      cancelId: 0,
+      signal,
+    });
+    if (!approved) approved = !signal.aborted && externalApproval.answer(response);
+    if (!approved || signal.aborted) fail('CANCELLED', 'The person did not approve this.');
+    if (externalBrowserMode() !== 'ask') fail('READ_ONLY', 'The person turned changes off before the approval.');
+    const timeoutMs = tool === 'browser_download'
+      ? EXTERNAL_DOWNLOAD_WAIT_MS
+      : tool === 'browser_upload' ? 120000 : 30000;
+    const result = await browserBridge.call(spec.cmd, input, { timeoutMs });
+    return folder ? placeDownload(result, folder) : result;
+  } finally {
+    externalWritePending = false;
+  }
+}
+
+const browserGateway = createBrowserGateway({
+  descriptorPath: path.join(DATA_ROOT, 'browser-gateway.json'),
+  version: app.getVersion(),
+  tools: BROWSER_TOOLS,
+  confirmedWrite: confirmExternalWrite,
+  writesAllowed: () => externalBrowserMode() === 'ask',
+  log: (line) => console.log('[gateway]', line),
+  call: (cmd, args, opts) =>
+    // `tabs` is answered by the browser's real tab list, so its ids are the ones the other tools take.
+    browserBridge.call(cmd === 'tabs' ? 'tabs-real' : cmd, args, opts),
+  callable: () => {
+    const mode = externalBrowserMode();
+    if (mode === 'off') {
+      return { ok: false, code: 'DISABLED', message: 'Other programs are not allowed to read tabs right now (Settings → browser control).' };
+    }
+    if (!browserBridge.status().connected) {
+      return { ok: false, code: 'NOT_CONNECTED', message: 'The browser extension is not connected.' };
+    }
+    return { ok: true };
+  },
+  audit: (entry) => {
+    try {
+      fs.appendFileSync(
+        path.join(DATA_ROOT, 'browser-audit.log'),
+        `${JSON.stringify({ ts: new Date().toISOString(), via: 'external', ...entry })}\n`
+      );
+    } catch {}
+  },
+});
+
+/**
+ * Browser control has one owner at a time: the app, or the daemon that runs
+ * without a window (scripts/browser-daemon.js). Opening the app takes control
+ * from a running daemon; quitting the app gives it up.
+ */
+const browserOwner = require('./browser-owner');
+const OWNER_ROOT = browserOwner.defaultDataRoot();
+
+async function claimBrowserControl() {
+  const holder = browserOwner.liveOwner(OWNER_ROOT);
+  if (holder && holder.kind === 'daemon') {
+    console.log(`[browser] stopping the browser daemon (pid ${holder.pid}) to take over`);
+    const gone = await browserOwner.stopDaemon(OWNER_ROOT, { waitMs: 8000 });
+    if (!gone) throw new Error('The browser daemon did not stop. Close it and try again.');
+  }
+  await browserBridge.start();
+  browserOwner.claimOwner(OWNER_ROOT, { kind: 'app', port: browserBridge.status().port });
+}
+
+function releaseBrowserControl() {
+  try {
+    browserOwner.releaseOwner(OWNER_ROOT, process.pid);
+  } catch {}
+}
+
+/** Open the door, or close it. Both are quiet: a failure must not stop the app. */
+function startBrowserGateway() {
+  return browserGateway.start().catch((err) => console.log('[gateway] start failed:', err && err.message));
+}
+
 /* --------------------------- desktop control ---------------------------
  *
  * The agent can read the user's open windows and press buttons in them — the
@@ -1629,38 +1811,13 @@ async function systemCall(cmd, args = {}) {
 }
 
 /**
- * The tab the user handed over, and the mode that lets the agent work in it
- * without a dialog per step. Neither survives a restart: a blank cheque that
- * outlives the session is how people end up surprised at what the agent did.
- */
-const browserClaims = createClaims({});
-const browserAutopilot = createAutopilot({});
-browserBridge.setClaims(browserClaims);
-
-function pushClaimState() {
-  // `claims` is the whole list; `claim` stays for every caller written when only
-  // one tab could be handed over (the newest grant is what it means).
-  send('browser:claimState', { claim: browserClaims.get(), claims: browserClaims.list() });
-}
-
-function pushAutopilotState() {
-  send('browser:autopilotState', { state: browserAutopilot.state() });
-}
-
-/**
- * Every browser command's outcome passes through here, which is what keeps the
- * idle clock and the failure streak honest — including the failures that never
- * reached an approval dialog.
+ * Every browser command's outcome goes to the activity strip. Nothing is handed
+ * over any more: the agent works in the tabs the user has open.
  */
 browserBridge.onActivity((entry) => {
-  const wasOn = browserAutopilot.state().on;
-  if (entry.ok) browserAutopilot.noteAction();
-  else browserAutopilot.noteFailure();
   send('browser:activity', { entry });
-  if (wasOn && !browserAutopilot.state().on) pushAutopilotState();
 });
 
-/** The user pressed "use this tab" in the extension popup. */
 /** The chat whose agent used the browser most recently: a page Stop ends its turn. */
 let lastBrowserTabId = null;
 
@@ -1675,25 +1832,6 @@ browserBridge.onExtensionEvent((event) => {
       abortTabTurn(running).catch(() => {});
       sendTab(running, 'agent:notice', { key: 'notice.browserStopped' });
     }
-    if (browserAutopilot.state().on) {
-      browserAutopilot.stop('user');
-      pushAutopilotState();
-    }
-    return;
-  }
-  if (event.event === 'claim') {
-    claimBrowserTab({ tabId: event.tabId, url: event.url, title: event.title });
-    return;
-  }
-  // Trust ends the moment the page goes somewhere else, or the tab goes away.
-  if (event.event === 'navigate') {
-    if (browserAutopilot.shouldExpire({ type: 'navigate', tabId: event.tabId, url: event.url })) pushAutopilotState();
-    return;
-  }
-  if (event.event === 'tabClosed') {
-    if (browserAutopilot.shouldExpire({ type: 'tabClosed', tabId: event.tabId })) pushAutopilotState();
-    const claim = browserClaims.get();
-    if (claim && claim.tabId === event.tabId) releaseBrowserTab('tabClosed', event.tabId);
   }
 });
 
@@ -1706,51 +1844,6 @@ function appendBrowserStopAudit(browserTabId, chatTabId) {
   } catch {}
 }
 
-/** Hand one tab to the agent. Nothing restores a claim on its own. */
-function claimBrowserTab({ tabId, url, title } = {}) {
-  try {
-    const previous = browserClaims.get();
-    if (previous && previous.tabId !== tabId && browserAutopilot.state().on) {
-      browserAutopilot.stop('released');
-      pushAutopilotState();
-    }
-    const claim = browserClaims.claim({ tabId, url, title });
-    // Put the user in front of the page the agent is about to work on. A focus that
-    // fails leaves them on the wrong tab while the claim says it worked, so it is
-    // said out loud (2026-11-27).
-    browserBridge.call('tabs-real', { focus: true, tab: claim.tabId }, { timeoutMs: 8000 }).catch((err) => {
-      sendTab(null, 'app:log', {
-        text: `เปิดแท็บที่มอบให้ไม่สำเร็จ: ${err && err.message ? err.message : err}`,
-      });
-    });
-    pushClaimState();
-    return { ok: true, claim, claims: browserClaims.list() };
-  } catch (err) {
-    // This catch used to be silent, so a failed hand-over looked exactly like
-    // one that never happened: no dialog, no message, no clue.
-    console.log('[browser] claim failed:', err && err.message ? err.message : err, `(tab ${tabId}, url ${url})`);
-    sendTab(null, 'app:log', {
-      text: `มอบแท็บไม่สำเร็จ: ${err && err.message ? err.message : err}`,
-    });
-    return { ok: false, error: err.message };
-  }
-}
-
-function releaseBrowserTab(reason, tabId) {
-  if (!browserClaims.get() && !Number.isInteger(tabId)) return { ok: true };
-  browserClaims.release(Number.isInteger(tabId) ? tabId : undefined);
-  if (browserAutopilot.state().on) {
-    browserAutopilot.stop(reason || 'released');
-    pushAutopilotState();
-  }
-  pushClaimState();
-  return { ok: true, claims: browserClaims.list() };
-}
-
-/** Nothing may run quiet forever: this is what ends an idle hand-over run. */
-setInterval(() => {
-  if (browserAutopilot.shouldExpire({ type: 'tick' })) pushAutopilotState();
-}, 60000);
 
 /** Path of the app's own MCP config, next to the rest of the data. */
 function mcpConfigPath() {
@@ -2022,27 +2115,6 @@ function askUserDialog(tabId, { question, options, questions: batch }) {
   });
 }
 
-/** The tab the agent's own `browser_claim` request is about, once it is named. */
-let pendingClaimTarget = null;
-
-function hostOfUrl(url) {
-  try {
-    return new URL(String(url)).hostname;
-  } catch {
-    return '';
-  }
-}
-
-/** The tab the agent would get if it asked for one right now. */
-async function resolveClaimTarget() {
-  try {
-    const listed = await browserBridge.call('tabs-real', {}, { timeoutMs: 8000 });
-    return pickClaimTarget(listed.tabs);
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The gate for a chat that has its own folder: skills and paths the person named
  * pass quietly, anything else asks. Asked whatever the approval switch says,
@@ -2094,38 +2166,15 @@ ipcMain.handle('outside:respond', async (_e, { id, choice } = {}) => {
 });
 
 async function askApproval(tabId, { toolName, args, label, kind }) {
-  // When the agent asks for a tab, name the tab it would get. Being asked to
-  // hand over "something" is not a question anyone can answer.
-  if (toolName === 'browser_claim') {
-    const target = await resolveClaimTarget();
-    if (!target) {
-      // Returning false here without a word is what made a missing tab look like
-      // the user refusing: no dialog appeared, yet the agent reported a refusal.
-      // Say so, and leave the agent no way to mistake it for consent.
-      // Nothing to hand over. Refusing here produced "the user did not approve"
-      // for a user who was never asked, so let the tool answer instead — with the
-      // real reason (extension off, or no tab open) the agent can act on.
-      console.log('[browser] claim has no target; the tool will explain why');
-      sendTab(tabId, 'app:log', {
-        text: 'ยังไม่มีแท็บให้มอบให้ agent — เปิดหน้าที่ต้องการใน Chrome หรือเชื่อมต่อส่วนขยายก่อน',
-      });
-      return true;
-    }
-    pendingClaimTarget = target;
-    label = `${target.title || target.url} — ${hostOfUrl(target.url)}`;
-  }
-
-  const claim = browserClaims.get();
   // The one switch decides. Nothing here looks at the model, the provider, the
-  // tool, the tab or the autopilot state: all of that used to change the answer
+  // tool or the tab: all of that used to change the answer
   // silently, which is exactly the "sometimes it asks" bug this replaces.
   if (!needsDialog(getApprovalPolicy())) {
     const allowed = getApprovalPolicy() === 'allow';
-    if (!allowed) pendingClaimTarget = null;
     console.log(`[approval] ${toolName} settled by policy "${getApprovalPolicy()}": ${allowed ? 'allowed' : 'denied'}`);
     return allowed;
   }
-  console.log(`[approval] asking for ${toolName} on tab ${tabId} (claim ${claim ? claim.tabId : 'none'})`);
+  console.log(`[approval] asking for ${toolName} on tab ${tabId}`);
 
   approvalSeq += 1;
   const id = `approval-${approvalSeq}`;
@@ -2141,10 +2190,7 @@ async function askApproval(tabId, { toolName, args, label, kind }) {
       args,
     });
   });
-  return answer.then((allowed) => {
-    if (!allowed) pendingClaimTarget = null;
-    return allowed;
-  });
+  return answer;
 }
 
 function sessionDirFor(cwd) {
@@ -3919,28 +3965,6 @@ async function attachTab(tabId, manager, cwd) {
     sdk,
     log: (line) => sendTab(tabId, 'app:log', { text: line }),
     requestApproval: (req) => askApproval(tabId, req),
-    claimTab: async () => {
-      const target = pendingClaimTarget || (await resolveClaimTarget());
-      pendingClaimTarget = null;
-      if (!target) {
-        const status = browserBridge.status();
-        if (!status.enabled || !status.connected) {
-          return {
-            ok: false,
-            code: 'EXTENSION_OFF',
-            error:
-              'The browser extension is not connected, so no tab could be handed over. Ask the user to open the Browser card in the sidebar and connect Chrome, then try again.',
-          };
-        }
-        return {
-          ok: false,
-          code: 'NO_TAB',
-          error:
-            'Chrome is connected, but there is no tab to hand over right now. This does NOT mean Chrome is unusable: call browser_open with the URL to get a tab of your own, or ask the user to open the page and press the hand-over button. Never tell the user Chrome cannot be opened.',
-        };
-      }
-      return claimBrowserTab({ tabId: target.id, url: target.url, title: target.title });
-    },
     browserBridge,
     systemBridge,
     /**
@@ -4586,7 +4610,7 @@ function createWindow() {
     width: saved.width,
     height: saved.height,
     ...(Number.isSafeInteger(saved.x) ? { x: saved.x, y: saved.y } : {}),
-    // Small enough to tile beside another program (CachyOS/Wayland split screen):
+    // Small enough to tile beside another program (Ubuntu/Wayland split screen):
     // half of a 1366 screen is 683 wide, half of 1080p is 960 wide, and a
     // quarter tile can be 540 tall. CSS drops secondary topbar controls below
     // 700/680 so the model picker keeps its full name at the minimum.
@@ -4727,9 +4751,67 @@ function createWindow() {
   win.on('leave-full-screen', pushWinState);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openInSystemBrowser(url).catch(() => {});
     return { action: 'deny' };
   });
+}
+
+/**
+ * Open a link in this machine's own browser, and never pretend it worked.
+ *
+ * Every "open this page" in the app comes through here — an ad click, a
+ * provider's key page, a sign-in link, a link inside a reply. The system is
+ * asked first (see `open-url.js`), because the answer on this computer is not
+ * always a browser that can start; when nothing opens, the person sees why and
+ * gets the link on the clipboard instead of a click that does nothing.
+ */
+async function openInSystemBrowser(url) {
+  const res = await openUrl(url, { shellOpen: (u) => shell.openExternal(u) });
+  if (!res.ok) await tellOpenFailed(url, res);
+  return res;
+}
+
+/** One failure dialog at a time: a person clicking twice should not stack them. */
+let openFailureOpen = false;
+
+/** Say that the link could not be opened, and offer to copy it. */
+async function tellOpenFailed(url, res) {
+  if (openFailureOpen) return;
+  openFailureOpen = true;
+  let th = false;
+  try {
+    th = initialLang(readPrefs()) === 'th';
+  } catch {}
+  const link = String(url || '');
+  const reason = String((res && res.error) || 'no browser answered');
+  const buttons = th ? ['คัดลอกลิงก์', 'ปิด'] : ['Copy link', 'Close'];
+  const box = {
+    type: 'warning',
+    title: 'NTAPI',
+    message: th ? 'เปิดเบราว์เซอร์ไม่ได้' : 'This computer did not open a browser',
+    detail: th
+      ? `เครื่องนี้ยังเปิดลิงก์ด้วยเบราว์เซอร์ไม่ได้ จึงพาไปหน้านั้นให้อัตโนมัติไม่ได้\n\nสาเหตุ: ${reason}\n\nกด "คัดลอกลิงก์" แล้วเอาไปวางในเบราว์เซอร์ที่เปิดอยู่ได้เลย\n${link}`
+      : `NTAPI could not start a browser for this link.\n\nReason: ${reason}\n\nChoose "Copy link" and paste it into the browser you already have open.\n${link}`,
+    buttons,
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  };
+  try {
+    const { response } = win ? await dialog.showMessageBox(win, box) : await dialog.showMessageBox(box);
+    if (response === 0) {
+      clipboard.writeText(link);
+      try {
+        if (Notification.isSupported()) {
+          new Notification({ title: 'NTAPI', body: th ? 'คัดลอกลิงก์แล้ว' : 'Link copied' }).show();
+        }
+      } catch {}
+    }
+  } catch (err) {
+    console.warn('could not report a link that failed to open:', err && err.message);
+  } finally {
+    openFailureOpen = false;
+  }
 }
 
 /* ------------------------------- IPC ------------------------------- */
@@ -5102,13 +5184,6 @@ ipcMain.handle('prefs:set', async (_e, patch = {}) => {
     // Remember which workspace these overrides belong to.
     const w = patch.workspace || readPrefs().lastCwd;
     if (w) allowed.foldersOwner = path.resolve(w);
-  }
-  // Browser control: the renderer may flip the switch, never set the code.
-  if (patch.browserBridge && typeof patch.browserBridge === 'object') {
-    const current = readPrefs().browserBridge || {};
-    if (typeof patch.browserBridge.enabled === 'boolean') {
-      allowed.browserBridge = { ...current, enabled: patch.browserBridge.enabled };
-    }
   }
   /*
    * Coarena's free-tier model names, learned from its own 402 refusal. Plain
@@ -6899,6 +6974,7 @@ function discardUnusedChatFolder(tab) {
 }
 
 app.on('will-quit', () => {
+  releaseBrowserControl();
   for (const tab of tabs.values()) discardUnusedChatFolder(tab);
 });
 
@@ -8471,13 +8547,6 @@ ipcMain.handle('question:respond', async (_e, { id, answer } = {}) => {
   if (!pending) return { ok: false };
   questions.delete(id);
   pending.resolve(answer === undefined || answer === null ? null : String(answer));
-  // The user may have done the step by hand, moved the page, or closed it. Any
-  // ref the agent holds is now a guess, so it must look again before acting.
-  const claim = browserClaims.get();
-  if (claim) {
-    bridge.clearSnapshotTable(claim.tabId);
-    send('browser:resume', { tabId: claim.tabId });
-  }
   return { ok: true };
 });
 
@@ -8485,12 +8554,8 @@ ipcMain.handle('question:respond', async (_e, { id, answer } = {}) => {
 ipcMain.handle('ads:open', async (_e, url) => {
   const u = String(url || '');
   if (!/^https:\/\//i.test(u)) return { ok: false, error: 'Only https links are opened.' };
-  try {
-    await shell.openExternal(u);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
+  const res = await openInSystemBrowser(u);
+  return res.ok ? { ok: true } : { ok: false, error: res.error };
 });
 
 /**
@@ -8851,10 +8916,8 @@ ipcMain.handle('auth:start', async () => {
   };
 
   let browserOpened = false;
-  try {
-    await shell.openExternal(loginFlow.connectUrl);
-    browserOpened = true;
-  } catch {}
+  const opened = await openInSystemBrowser(loginFlow.connectUrl);
+  browserOpened = opened.ok === true;
 
   pollLoginFlow(loginFlow).catch(() => {});
 
@@ -8868,12 +8931,8 @@ ipcMain.handle('auth:start', async () => {
 
 ipcMain.handle('auth:openBrowser', async () => {
   if (!loginFlow) return { ok: false, error: 'No sign-in is in progress.' };
-  try {
-    await shell.openExternal(loginFlow.connectUrl);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
+  const res = await openInSystemBrowser(loginFlow.connectUrl);
+  return res.ok ? { ok: true } : { ok: false, error: res.error };
 });
 
 ipcMain.handle('auth:copyCode', async () => {
@@ -8984,23 +9043,16 @@ ipcMain.handle('sponsor:click', async (_e, rawId) => {
     writePrefs({ sponsorClicks: { ...(all && typeof all === 'object' ? all : {}), [slot.id]: clicks } });
   } catch {}
 
-  try {
-    await shell.openExternal(slot.url);
-  } catch {
-    return { ok: false, clicks };
-  }
+  const opened = await openInSystemBrowser(slot.url);
+  if (!opened.ok) return { ok: false, clicks, error: opened.error };
   return { ok: true, clicks };
 });
 
 ipcMain.handle('app:openExternal', async (_e, url) => {
   const u = String(url || '');
-  if (!/^(https?:\/\/|mailto:)/i.test(u)) return { ok: false };
-  try {
-    await shell.openExternal(u);
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
+  if (!/^(https?:\/\/|mailto:)/i.test(u)) return { ok: false, error: 'Only http(s) and mailto links are opened.' };
+  const res = await openInSystemBrowser(u);
+  return res.ok ? { ok: true } : { ok: false, error: res.error };
 });
 
 /*
@@ -9734,31 +9786,10 @@ function browserStatus() {
     connected,
     port,
     installed: fs.existsSync(path.join(browserExtensionDir(), 'manifest.json')),
-    claim: browserClaims.get(),
-    claims: browserClaims.list(),
-    autopilot: browserAutopilot.state(),
   };
 }
 
 ipcMain.handle('browser:status', async () => browserStatus());
-
-ipcMain.handle('browser:toggle', async (_e, { enabled } = {}) => {
-  const on = Boolean(enabled);
-  writePrefs({ browserBridge: { ...(readPrefs().browserBridge || {}), enabled: on } });
-  if (on) {
-    try {
-      await browserBridge.start();
-    } catch (err) {
-      return { ...browserStatus(), error: `Could not start the bridge: ${err.message}` };
-    }
-  } else {
-    browserAutopilot.shouldExpire({ type: 'featureOff' });
-    releaseBrowserTab('featureOff');
-    await browserBridge.call('detachAll', {}, { timeoutMs: 5000 }).catch(() => {});
-    await browserBridge.stop();
-  }
-  return browserStatus();
-});
 
 ipcMain.handle('browser:installInfo', async () => ({
   folder: browserExtensionDir(),
@@ -9770,42 +9801,6 @@ ipcMain.handle('browser:openFolder', async () => {
   return openWithSystem(dir);
 });
 
-ipcMain.handle('browser:watch', async () => {
-  try {
-    const claim = browserClaims.get();
-    // "Show the tab" means the tab the agent is working in, whoever owns it.
-    if (claim) await browserBridge.call('tabs-real', { focus: true, tab: claim.tabId }, { timeoutMs: 8000 });
-    else await browserBridge.call('tabs', { focus: true });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err.message, code: err.code };
-  }
-});
-
-/** Every tab the browser has, so the user can pick one to hand over. */
-ipcMain.handle('browser:tabs', async () => {
-  try {
-    const result = await browserBridge.call('tabs-real', {}, { timeoutMs: 8000 });
-    return { ok: true, tabs: result.tabs || [], windowId: result.windowId };
-  } catch (err) {
-    return { ok: false, error: err.message, code: err.code };
-  }
-});
-
-ipcMain.handle('browser:claim', async (_e, { tabId } = {}) => {
-  let listed = null;
-  try {
-    listed = await browserBridge.call('tabs-real', {}, { timeoutMs: 8000 });
-  } catch (err) {
-    return { ok: false, error: err.message, code: err.code };
-  }
-  const tab = Array.isArray(listed.tabs) ? listed.tabs.find((t) => t.id === tabId) : null;
-  if (!tab) return { ok: false, error: 'That tab is not open any more.' };
-  return claimBrowserTab({ tabId: tab.id, url: tab.url, title: tab.title });
-});
-
-ipcMain.handle('browser:release', async (_e, { tabId } = {}) => releaseBrowserTab('user', tabId));
-
 ipcMain.handle('system:getState', () => systemState());
 ipcMain.handle('system:installStop', () => installGnomeStopShortcut());
 
@@ -9815,21 +9810,6 @@ ipcMain.handle('system:probe', async () => {
 });
 
 ipcMain.handle('system:setEnabled', async (_e, { enabled } = {}) => setSystemControl(Boolean(enabled)));
-
-ipcMain.handle('browser:autopilot', async (_e, { on } = {}) => {
-  if (!on) {
-    browserAutopilot.stop('user');
-    pushAutopilotState();
-    return { ok: true, state: browserAutopilot.state() };
-  }
-  const claim = browserClaims.get();
-  if (!claim) {
-    return { ok: false, error: 'Hand a tab over before turning hand-over mode on.', state: browserAutopilot.state() };
-  }
-  browserAutopilot.grant({ tabId: claim.tabId, domain: claim.domain });
-  pushAutopilotState();
-  return { ok: true, state: browserAutopilot.state() };
-});
 
 app.whenReady().then(async () => {
   // The second copy quits above; make sure it never builds a window or opens
@@ -9971,10 +9951,11 @@ app.whenReady().then(async () => {
   }
   writePrefs({ lastVersion: currentVersion });
 
-  // Browser control is opt-in; only listen when the user left the chip on.
-  if (readPrefs().browserBridge && readPrefs().browserBridge.enabled) {
-    browserBridge.start().catch((err) => console.log('[browser] start failed:', err.message));
-  }
+  // Browser control is always on while NTAPI runs. The app holds it, and a
+  // background daemon (if one was started) steps aside. Closing a browser window
+  // or the app is how a person stops it.
+  claimBrowserControl().catch((err) => console.log('[browser] start failed:', err.message));
+  startBrowserGateway().catch(() => {});
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

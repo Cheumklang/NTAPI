@@ -82,7 +82,7 @@ for (const name of ['browser_hover', 'browser_drag', 'browser_navigate', 'browse
 }
 check('hover, console and network never ask for approval', !BROWSER_TOOLS.browser_hover.write && !BROWSER_TOOLS.browser_console.write && !BROWSER_TOOLS.browser_network.write);
 check('a dropdown is chosen, not typed into', /chooseOption\(tabId, selector, text, frameId\)/.test(ext));
-check('a hidden tab is clicked through the page at once', /if \(await pageHidden\(tabId\)\) \{\s*const hit = await domClickAt/.test(ext));
+check('a hidden tab is clicked through the page at once', /if \(await pageHidden\(tabId\)\) \{\s*const found = await untilDialog\(tabId, \(\) => domClickAt/.test(ext));
 check('a hidden tab is shown just for its screenshot', /withTabShown\(tabId, capture\)/.test(ext));
 check('the page shows the agent is working', /ACTING\.has\(cmd\)[\s\S]{0,80}showWorking/.test(ext) && /__ntapiStop/.test(ext));
 check('the agent has a pointer of its own in the page', /host\.__point = /.test(ext) && /async function showPointer\(/.test(ext));

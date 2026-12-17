@@ -19,26 +19,6 @@
         margin: 0 0 10px;
         color: #9aa1ad;
       }
-      button {
-        width: 100%;
-        margin-top: 8px;
-        padding: 9px;
-        font: inherit;
-        color: #0b0d11;
-        background: #5aa9ff;
-        border: 0;
-        border-radius: 8px;
-        cursor: pointer;
-      }
-      button:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-      button.secondary {
-        color: #e7e9ee;
-        background: #232732;
-        border: 1px solid #333947;
-      }
       #status {
         margin-top: 10px;
         color: #9aa1ad;
@@ -52,10 +32,8 @@
     </style>
   </head>
   <body>
-    <h1>NTAPI Browser Bridge</h1>
-    <p>Turn browser control on in NTAPI. There is no code to paste.</p>
-    <p>Hand the tab you are looking at over to the agent. It will only ever touch that one.</p>
-    <button id="claim" class="secondary">ใช้แท็บที่เปิดอยู่</button>
+    <h1>NTAPI Browser Control</h1>
+    <p>NTAPI can use the tabs you have open.</p>
     <div id="status">Checking...</div>
     <script src="popup.js"></script>
   </body>

@@ -1,3 +1,293 @@
+
+> ## 2026-12-17 (Ubuntu 26.04) — ปล่อย v0.9.33: ควบคุมเบราว์เซอร์เต็มรูปแบบ + งานค้างสะสม (กำลังปล่อย)
+> **ผู้ใช้สั่ง:** "commit push build ปล่อย update ได้เลยคับ"
+> **รวมงานค้างทั้งหมด:** ควบคุมเบราว์เซอร์ผ่าน daemon ได้โดยไม่ต้องเปิดแอป (เขียนได้เต็มสิทธิ์ ลง audit) · CLI/ส่วนขยาย/ดาวน์โหลดผ่าน chrome.downloads และย้ายไฟล์ด้วยแอป · อัปโหลดยืนยันไฟล์ใน input จริง (NOT_ATTACHED) · ซ่อน alert ในแท็บ agent + กล่องอนุมัติ 3 ตัวเลือก · ตัดระบบมอบแท็บและปุ่มเปิดปิด · ข้อความป็อปอัปอังกฤษสั้น · หน้าล็อกหลายโปรไฟล์ (ภาษาตามที่ตั้ง รูปโปรไฟล์ ไอคอนเดียวกับหน้าหลัก ความสูง dynamic) · ตัวเรียกใช้ `app/bin/ntapi-browser` และเดสก์ท็อปเอนทรี Linux
+> **ทำแล้ว:** bump `0.9.32` → `0.9.33` · คืนค่า `.pyc` runtime · `npm test` = all 153 offline test scripts passed (exit 0) · `check:sara` ok · `provenance verify` OK 704 entries / 392 files
+> **ยังไม่ได้ทำ:** ยังไม่ได้ commit/tag/push · ยังไม่ได้ตรวจ CI/Release/Prune และยังไม่บันทึก PROVENANCE ของรุ่น · ยังไม่ได้ลองบน Windows/หน้าจอจริง
+> **ขั้นถัดไป:** commit + tag `v0.9.33` + push → รอ CI/Release/Prune → ตรวจ `NTAPI-Setup-0.9.33.exe` + `latest.yml` + เหลือรีลีสรุ่นเดียว → record-release + anchor + verify
+
+> ## 2026-12-17 (Ubuntu 26.04) — อัปโหลดจะรายงานสำเร็จได้ต่อเมื่อไฟล์อยู่ใน input จริง (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** แก้ข้อ 1 ก่อน คือการอัปโหลดที่รายงานสำเร็จทั้งที่ไฟล์ไม่ได้แนบ
+> **สาเหตุ (ตรวจจากโค้ด):** `uploadFiles` ใน `browser-extension/background.js` ส่ง `DOM.setFileInputFiles` แล้วตอบ `uploaded` ทันที ไม่อ่านค่ากลับจาก input · ตอนทดสอบ Facebook ครั้งแรกก็เป็นแบบนี้ (สาเหตุตอนนั้นคือ selector ถูกละเลย แก้แล้วด้วย `namedFileInput`) แต่ไม่มีการตรวจอีกชั้น ทำให้หน้าที่ทิ้งไฟล์ทีหลังยังถูกนับว่าสำเร็จ
+> **แก้แล้ว:**
+> - `browser-extension/background.js`: เพิ่ม `confirmAttached()` อ่านชื่อไฟล์ที่ input ถืออยู่ (`DOM.resolveNode` + `Runtime.callFunctionOn`) · ใช้ครบ 4 เส้นทาง (named-input, input, late input, file-chooser) · ถ้าไม่มีไฟล์เหลือ → error `NOT_ATTACHED` · ผลสำเร็จมีฟิลด์ `attached` (ชื่อไฟล์ที่ input ถืออยู่)
+> - `scripts/selftest-browser-extension.js`: เพิ่มเทสต์ 3 เช็ก เขียนก่อนแก้ แล้วรันดู ล้มจริงทั้ง 3 (ยืนยันว่าบั๊กมีอยู่) หลังแก้ผ่านหมด
+> **เทสต์:** `selftest-browser-extension` 83 PASS · `selftest-browser-daemon` 20 · `selftest-browser-snapshot` 59 · `selftest-browser-bridge` 37 · `selftest-browser-popup` 8 · `check:sara` ผ่าน · `npm test` = `all 153 offline test scripts passed`, exit 0
+> **ข้อควรรู้:** อาจเกิด false negative ถ้าหน้าเว็บล้าง input ทันทีใน handler ของ change (กรณีปกติอ่านค่าหลัง hand-over ทันทีจึงยังเห็นไฟล์) · `nodes[0]` ยังเลือก input ตัวแรกเหมือนเดิม (รายการข้อ 2 ยังไม่แก้)
+> **ทดสอบใน Vivaldi แล้ว (ผู้ใช้รีโหลดส่วนขยายแล้ว):** เปิด daemon เอง · หน้าทดสอบ localhost 2 หน้า (ไม่ใช่บัญชีโซเชียล) · อัปโหลด `sample.txt` ผ่าน CLI
+> - หน้าที่เก็บไฟล์ + `--selector '#f'` → `via: named-input`, `attached: ["sample.txt"]`, exit 0
+> - หน้าที่เก็บไฟล์ + ไม่ระบุ selector → `via: input`, `attached: ["sample.txt"]`, exit 0
+> - หน้าที่ล้าง input ตอน change + `--selector '#f'` → exit 1, `NOT_ATTACHED` (เดิมจะรายงานว่าสำเร็จ)
+> ปิดแท็บทดสอบแล้ว · หยุด daemon และ test server ที่เริ่มเองแล้ว
+> **ยังไม่ได้ทำ:** ยังไม่ได้ทดสอบกับ Facebook/TikTok จริงหลังแก้ · ยังไม่ได้ลองบน Windows · ยังไม่ commit ไม่ bump
+> **ขั้นถัดไป:** ถ้าต้องการ ทดสอบอัปโหลดซ้ำที่ Facebook/TikTok (ไม่กดโพสต์) · จากนั้นทำข้อ 2 ของรายการ (ref ใช้ไม่ได้ตอนแอปปิด) ตามคิว
+
+> ## 2026-12-17 (Ubuntu 26.04) — ตัดปุ่มเปิดปิดควบคุมเบราว์เซอร์ + กล่องสั้นสมมาตร (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** ไม่ต้องมีปุ่มเปิดปิด เพราะให้สิทธิ์เต็มอยู่แล้ว การหยุดทำได้โดยปิดหน้าต่างหรือแอป (Alt+F4, Ctrl+W) · กล่องให้สั้น สมมาตร ข้อความเรียบง่าย และตัดของที่ไม่ใช้แล้วออก
+> **เหตุผลที่ปุ่มเดิมไม่ได้หยุดอะไรจริง (ตรวจจากโค้ด):** ปิดปุ่มแค่ปลด bridge ของแอป · CLI เปิด daemon เองเมื่อหาประตูไม่เจอ · daemon ไม่ดูค่าปุ่มเลย
+> **แก้แล้ว:**
+> - `src/main.js`: ลบ `browser:toggle` และ `stopBrowserGateway` · เริ่ม NTAPI แล้วเปิดควบคุมเสมอ (`claimBrowserControl` + gateway) · ลบการอ่าน/ตั้ง `browserBridge.enabled` ออก
+> - `src/preload.js`: ลบ `browserToggle`
+> - `src/renderer/index.html`: เหลือแถวเดียว (ส่วนขยาย: เปิดโฟลเดอร์ / คัดลอก) + หมายเหตุ + ปุ่มปิด
+> - `src/renderer/app.js`: ตัดสวิตช์และ handler · สถานะเหลือ "รอส่วนขยาย" / "พร้อมใช้งาน" (ไทยและอังกฤษ) · ปุ่มชิปไม่มีสถานะปิด · ลบคีย์ i18n ที่ไม่ใช้
+> - `src/renderer/styles.css`: กล่องกว้างสูงสุด 420px · ลบ CSS ของสวิตช์
+> - `scripts/selftest-error-ux.js`: ตรวจโครงกล่องตามแบบใหม่
+> **เทสต์:** `npm test` = `all 153 offline test scripts passed`, exit 0 · `check:sara` ผ่าน · ดูภาพตัวอย่างกล่อง (ไทยและอังกฤษ) แล้วสมมาตร
+> **ข้อควรรู้:** ปิดหน้าต่างหรือแอปไม่ได้หยุด daemon ที่รันเบื้องหลัง (ตอนตรวจมี pid 294114 ยังรันอยู่) · ต้องเปิด NTAPI ใหม่ให้ผลมีผล
+> **ยังไม่ได้ทำ:** ยังไม่ได้เปิดแอป Electron จริง · ยังไม่ได้ลองบน Windows · ยังไม่ commit ไม่ bump
+> **ขั้นถัดไป:** รอผู้ใช้ตัดสินใจว่าจะให้หยุด daemon ได้จากในแอปด้วยไหม
+
+> ## 2026-12-17 (Ubuntu 26.04) — ข้อความป็อปอัปส่วนขยาย: เปลี่ยนเป็นภาษาอังกฤษสั้น ๆ ไม่พูดถึงการเชื่อมต่อ (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** เปลี่ยนข้อความในป็อปอัปของส่วนขยาย (ข้อความเดิมเป็นเรื่องการวางโค้ดและการเชื่อมต่อ) ให้เป็นอย่างอื่นที่เข้าใจง่าย ภาษาอังกฤษ สั้น ๆ
+> **แก้แล้ว:**
+> - `app/browser-extension/popup.html`: หัวข้อ "NTAPI Browser Control" · ย่อหน้าเดียว "NTAPI can use the tabs you have open." (ตัดย่อหน้าที่สองทิ้ง)
+> - `app/browser-extension/popup.js`: สถานะ "Browser control is on." / "Browser control is off." (เดิม connected / waiting) · แก้คอมเมนต์หัวไฟล์
+> **เทสต์:** `node --check popup.js` ผ่าน · `selftest-browser-popup.js` ผ่าน · `selftest-browser-extension.js` ผ่าน · ไม่พบข้อความเก่าเหลือใน app/
+> **ยังไม่ได้ทำ:** ชื่อส่วนขยายใน `manifest.json` และ tooltip / ข้อความ background ยังเป็น "NTAPI Browser Bridge" · ต้องรีโหลดส่วนขยายใน Vivaldi จึงจะเห็นข้อความใหม่
+> **ขั้นถัดไป:** ผู้ใช้ตัดสินใจว่าจะเปลี่ยนชื่อส่วนขยายด้วยไหม · ยังไม่ commit ไม่ bump · ค้าง uncommitted 72 รายการ
+
+> ## 2026-12-17 (Ubuntu 26.04) — TikTok: อัปโหลด ใส่แคปชั่น เปลี่ยนภาพปก กดตามขั้นตอนจนถึงก่อนโพสต์ (ไม่กดโพสต์) (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** ทำกับ TikTok กดปุ่มทุกอย่างเหมือนจะโพสต์จริง แต่ไม่ต้องกดโพสต์
+> **ทำแล้ว (ผ่าน daemon · แท็บ 208162367 ที่ `tiktokstudio/upload`):**
+> - ล็อกอินอยู่แล้ว (ไม่มีฟอร์มรหัสผ่าน) · อัปโหลด `shot_2026-12-17_07-42-10.mp4` (540P, 739.77KB) ผ่าน input เดียวของหน้า
+> - คำอธิบาย: พิมพ์ "ทดสอบ NTAPI (ยังไม่โพสต์)" ยืนยันแล้ว 25/4000
+> - ภาพปก: กด Edit cover → อัปโหลด `shot_2026-12-17_07-42-05.png` ผ่าน input `image/jpeg, image/png, image/jpg` → กด Save ในกล่อง (ภาพปกในหน้าเปลี่ยนแล้ว)
+> - การตั้งค่า: เปิดเมนู "Who can see this post" อ่านตัวเลือกแล้วปิดด้วย Escape (ยังเป็น Everyone) · กด Schedule แล้วกลับเป็น Now
+> **ไม่ได้กด:** Post · Save draft · Discard · Hashtags · Mention · Location · Replace · Edit/Sounds/Text ในตัวอย่างวิดีโอ · สวิตช์ High-quality uploads
+> **ข้อควรรู้:** ฉบับร่าง TikTok ยังไม่ได้บันทึกเป็นร่าง ถ้าปิดแท็บอาจหาย · ฉบับ Facebook Reels ยังค้างอยู่ในแท็บ Facebook
+> **ยังไม่ได้ทำ:** ยังไม่ได้ทดสอบกับแอป NTAPI · ยังไม่ commit ไม่ bump · ค้าง uncommitted 72 รายการ
+
+> ## 2026-12-17 (Ubuntu 26.04) — Reels บน Facebook: อัปโหลดวิดีโอ ใส่แคปชั่น เปลี่ยนภาพปก (ไม่โพสต์) (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** อัปโหลดวิดีโอ ใส่แคปชั่น เปลี่ยนภาพปก โดยไม่โพสต์ ใช้ไฟล์จาก `/home/bodycat/Pictures/NTPS`
+> **ผลที่ยืนยันแล้ว:** ผู้ใช้รีโหลด NTAPI ใน Vivaldi แล้ว · `background.js` ใหม่ทำงาน (`via: named-input`) · วิดีโอ `shot_2026-12-17_07-42-10.mp4` (0:09) อยู่ในฟอร์ม Reels แล้ว (Facebook พาไปหน้า `reels/create`)
+> **ภาพปก:** อัปโหลด `shot_2026-12-17_07-42-05.png` ผ่านช่องไฟล์ `.png,.jpg,.jpeg` ในกล่องเลือกภาพขนาดย่อ · ภาพตัวอย่างในฟอร์มเป็นภาพโฟลเดอร์ NTPS ว่าง (ตรงกับ PNG) · กล่องนั้นปิดเองหลังอัปโหลด ไม่ได้กดปุ่มใด
+> **แคปชั่น:** พิมพ์ "ทดสอบ NTAPI (ยังไม่โพสต์)" ในช่อง `อธิบายคลิป Reels ของคุณ...` ยืนยันด้วย eval แล้ว (ข้อความนี้เป็นค่าที่ฉันเลือกเอง ยังไม่ได้ให้ผู้ใช้ยืนยัน)
+> **ยังไม่ได้ทำ:** ไม่ได้กด "ถัดไป" ไม่ได้กด "โพสต์" · ฟอร์มยังค้างเป็นฉบับร่างในแท็บ Facebook
+> **ข้อควรรู้:** วิดีโอปรากฏเป็น Reels เพราะ Facebook เปลี่ยนหน้าเอง ไม่ใช่เพราะเลือกเมนูเอง
+> **ขั้นถัดไป:** ผู้ใช้ดูฟอร์มในแท็บ Facebook แล้วสั่งต่อ (เช่น ปิดฉบับร่าง หรือเปลี่ยนแคปชั่น) · ยังไม่ commit ไม่ bump · ค้าง uncommitted 72 รายการ
+
+> ## 2026-12-17 (Ubuntu 26.04) — ทดสอบ Facebook ผ่าน daemon: ค้นหา Google → facebook → อัปโหลดวิดีโอ (ไม่โพสต์) (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** เข้า facebook จากการค้นหาใน Google ที่เปิดไว้ · ลองอัปโหลดวิดีโอใส่แคปชั่นและเปลี่ยนภาพปก โดยไม่โพสต์ ใช้ไฟล์ `/home/bodycat/Pictures/NTPS/shot_2026-12-17_07-42-10.mp4`
+> **ทำแล้ว (ทั้งหมดผ่าน daemon ไม่มีกล่องถาม):**
+> - Google: พิมพ์ facebook ในช่องค้นหา (`selector: textarea[name="q"]`) แล้วคลิกลิงก์ facebook.com · แท็บ id 208162358 อยู่ที่ facebook.com
+> - Facebook: คลิกช่อง "คุณคิดอะไรอยู่" เพื่อเปิดฟอร์มสร้างโพสต์ · ยังไม่กดปุ่มโพสต์
+> - `app/browser-extension/background.js`: `uploadFiles` เดิมใช้ input แรกของหน้าเสมอ และละเลย `selector` ที่ผู้เรียกระบุ · เพิ่ม `namedFileInput()` ให้ลอง input ที่ระบุก่อน (`via: 'named-input'`) แล้วค่อย fallback ตามเดิม
+> **ผลที่เห็น:** อัปโหลดสองรอบ (รอบแรกไม่มี selector รอบสองมี selector ที่ตอนนั้นถูกละเลย) ทั้งคู่ตอบ `uploaded` แต่ทุก `input[type=file]` มี `files` = 0 และไม่มีวิดีโอในฟอร์ม จึง **ยังไม่ยืนยันว่าแนบไฟล์ได้**
+> **เทสต์:** `node --check` background.js ผ่าน · `selftest-browser-extension.js` ผ่าน · `selftest-browser-daemon.js` ผ่าน (all checks passed) · `check:sara` ok · `browser-cli health` = ok, readOnly false, version 0.9.32
+> **ยังไม่ได้ทำ:** ส่วนขยายใน Vivaldi ยังรันโค้ดเดิมจนกว่าผู้ใช้จะรีโหลด (vivaldi://extensions → การ์ด NTAPI → รีโหลด) · ยังไม่ได้ทดสอบว่าแนบวิดีโอสำเร็จ · ยังไม่ใส่แคปชั่น · ยังไม่เปลี่ยนภาพปก · ฟอร์มร่างเปิดค้างอยู่ในแท็บ Facebook (ยังไม่มีการโพสต์)
+> **ข้อควรรู้:** บัญชี Facebook ใน Vivaldi ล็อกอินอยู่ และ daemon อนุญาตเต็ม จึงทำอะไรในบัญชีนั้นได้โดยไม่ถาม
+> **ขั้นถัดไป:** ผู้ใช้รีโหลดส่วนขยาย แล้วให้ลองอัปโหลดวิดีโอใหม่ (ตั้ง selector เป็น input วิดีโอ) · ยังไม่ commit ไม่ bump · ค้าง uncommitted 72 รายการ (แก้ไข 36 ไฟล์ที่ติดตามแล้ว และไฟล์ใหม่ที่ยังไม่ติดตาม)
+
+> ## 2026-12-17 (Ubuntu 26.04) — ควบคุมเบราว์เซอร์ได้โดยไม่เปิดแอป: daemon + อนุญาตเต็มเมื่อไม่มีแอป (ยังไม่ commit · ไม่ bump)
+> **สิ่งที่ผู้ใช้สั่ง:** อนุญาตเต็ม (ทำได้เท่าที่ผู้ใช้สั่ง เช่น ตอบแชทลูกค้า อัปโหลดวิดีโอ) และให้ใช้ได้โดยไม่เปิดแอป NTAPI
+> **แก้แล้ว:**
+> - `app/src/browser-owner.js` (ใหม่): ผู้ถือการควบคุมเก็บใน `browser-owner.json` · `defaultDataRoot()` ใช้ร่วมกันทั้งแอป daemon และ CLI · `stopDaemon()` ส่ง SIGTERM แล้วรอให้หาย
+> - `app/src/browser-daemon.js` (ใหม่): บริดจ์ + ประตูแบบไม่มีหน้าต่าง · การเขียนทำทันทีแบบเต็มสิทธิ์ และลง `browser-audit.log` · เช็กเท่าที่แอปเช็ก (ต้องระบุ tab, อัปโหลดต้องเป็นไฟล์จริง)
+> - `app/scripts/browser-daemon.js` (ใหม่): จุดเริ่มรัน `node scripts/browser-daemon.js` (Ctrl+C หยุด)
+> - `app/src/main.js`: เปิดแอปแล้วขอควบคุมจาก daemon (หยุดให้) · ปิดแอปคืนการควบคุม · เมื่อแอปเป็นผู้ถือ กล่องอนุมัติของแอปยังเหมือนเดิม
+> - `app/scripts/browser-cli.js`: ถ้าไม่มีประตูตอบ จะเริ่ม daemon เอง (log ที่ `browser-daemon.log`) · `health` ไม่เริ่ม daemon
+> - เทสต์ใหม่ `scripts/selftest-browser-daemon.js` (21 ข้อ) ลงใน run-unit-tests
+> **ตรวจแล้ว:** `npm test` = 153 ไฟล์ผ่าน FAIL 0 · `check:sara` ok · ลองจริงกับ CLI: `tabs` เริ่ม daemon เอง → `health` readOnly false → SIGTERM แล้วไฟล์ประตูและ owner หายหมด (ไม่มี extension ต่อ จึงได้ NOT_CONNECTED ตามที่คาด)
+> **ยังไม่ได้ตรวจ:** เปิดแอป Electron จริงแล้วสลับการควบคุม (เครื่องนี้ไม่มีจอ) · extension บน Chrome จริงกับ daemon · Windows (spawn / SIGTERM / เส้นทางข้อมูล) · ชิป Browser ในแอปยังไม่แสดงว่า daemon ทำงานอยู่
+> **ข้อควรรู้:** เมื่อ daemon ทำงาน โปรแกรมใดก็ตามที่ถือ token (รวม CLI) เขียนได้โดยไม่ถาม ตามที่ผู้ใช้เลือก · ถ้าไม่มีประตูตอบ CLI จะเริ่ม daemon ให้เอง
+> **ขั้นถัดไป:** ให้ผู้ใช้เปิดแอปจริงทดสอบการสลับโหมด และต่อ Chrome จริง แล้วตัดสินใจ commit
+
+> ## 2026-12-17 (Ubuntu 26.04) — ติดตั้ง nodejs/npm ด้วย apt แล้ว · npm test ผ่าน (ยังไม่ commit · ไม่ bump)
+> **ทำแล้ว:** ผู้ใช้รัน `sudo apt install nodejs npm` เอง · `/usr/bin/node` v22.22.1 · `/usr/bin/npm` 9.2.0
+> **ผลตรวจ:** `npm test` (ใน `app/`) = exit 0, `PASS: all 152 offline test scripts passed`, FAIL 0 · `npm run check:sara` = ok
+> **สถานะเก่าที่ไม่เป็นจริงแล้ว:** บล็อกก่อนหน้าบอกว่ายังไม่มี node และให้รันด้วย electron-as-node · ตอนนี้ใช้ `npm test` / `npm run check:sara` ได้ตรง ๆ
+> **ยังไม่ทำ:** ยังไม่ commit · ไม่แก้เวอร์ชัน · ยังไม่ได้ลองบน Windows
+> **ขั้นถัดไป:** รอคำสั่งผู้ใช้ (งานค้างเดิมตามบล็อกด้านล่าง)
+
+> ## 2026-12-17 (Ubuntu 26.04) — หน้าเลือกโปรไฟล์ รอบ 3: ไอคอนตรงกับหน้าหลัก + ตัดข้อความออกจากหน้าเข้าใช้งาน (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** (1) ไอคอนโปรแกรมให้เป็นอันเดียวกับหน้าหลัก (2) ตัดข้อความ "โปรไฟล์นี้ไม่มีรหัสผ่าน..." และ "แต่ละคนมีแชท การตั้งค่า และคีย์ API แยกกัน" (3) ไม่ต้องมีกรอบรอบปุ่ม เหลือแค่ปุ่ม และจัดเรียงให้สวย
+> **แก้แล้ว:**
+> - `app/src/renderer/lock.html` + `lock.css`: ตราบนแถบบนใช้ `assets/icon.png` ขนาด 28px เหมือน `.brand-icon` ของหน้าหลัก · ตัวอักษร NTAPI 15px ระยะ 8px
+> - `app/src/renderer/lock.js`: หน้าเข้าใช้งานไม่มี subtitle · ไม่มีข้อความไม่มีรหัสผ่าน · ฟอร์มใช้ class `lock-login` (ไม่มีกรอบ) · มีช่องรหัสผ่านเฉพาะโปรไฟล์ที่มีรหัส · `renderHeading` รับ sub เป็นตัวเลือก · ลบคีย์ i18n `loginSub` และ `noPasswordLogin` ทั้งสองภาษา
+> - `app/src/renderer/lock.css`: ลบ `.lock-passwordless-note` · เพิ่ม `.lock-login { margin: 0 }`
+> **เทสต์:** `run-unit-tests.js` exit 0 (152 ไฟล์) · selftest i18n และ first-run-lang ผ่าน · `check:sara` ผ่าน
+> **ตรวจภาพ:** mock เท่านั้น ได้ผลทั้งโปรไฟล์ไม่มีรหัส (ปุ่มเดี่ยว) และมีรหัส (ช่องรหัส + ปุ่ม) · ไอคอนตรงกับหน้าหลัก (zoom)
+> **ยังไม่ได้ทำ:** ยังไม่เปิดหน้าต่าง Electron จริง · ยังไม่ลองบน Windows
+> **ขั้นถัดไป:** รอผู้ใช้ดูหน้าจอจริง · ยังไม่ commit ไม่ bump
+
+> ## 2026-12-17 (Ubuntu 26.04) — หน้าเลือกโปรไฟล์ รอบ 2: ระยะห่างและความสูงแบบ dynamic (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** ตัวหนังสือกับปุ่มชิดเกินไป และหน้าต่างสูงเกิน ให้ความสูงขยับตามจำนวนผู้ใช้
+> **แก้แล้ว:**
+> - `app/src/renderer/lock.css`: เพิ่มระยะใต้ข้อความโปรไฟล์ไม่มีรหัสเป็น 18px · `html, body` ไม่ตั้งสูง 100% แล้ว (สูงตามเนื้อหา) · ลด min-height ของหน้าโหลดเป็น 220px
+> - `app/src/renderer/lock.js`: `ResizeObserver` บน body แล้วส่งความสูงไป main ผ่าน `api.resize`
+> - `app/src/lock-preload.js`: เพิ่ม `resize(height)`
+> - `app/src/profile-launcher.js`: IPC `lock:resize` ปรับความสูงหน้าต่าง (กว้างคงเดิม 460) ให้ไม่ต่ำกว่า `LOCK_MIN_HEIGHT` = 300 และไม่เกินพื้นที่ทำงานของจอ · ถ้าล้นขอบล่างจะเลื่อนขึ้น · ความสูงเริ่มต้น 420 (เดิม 640) · `minHeight` เดิม 540 ลดเป็น 300
+> **เทสต์:** `run-unit-tests.js` exit 0 (152 ไฟล์) · selftest i18n และ first-run-lang ผ่าน · `check:sara` ผ่าน · `node --check` ผ่านสามไฟล์
+> **ตรวจภาพ:** mock เท่านั้น ค่าที่ lock.js ส่งไป resize = 428 ตรงกับความสูง body 427 ที่วัดจริง
+> **ยังไม่ได้ทำ:** ยังไม่เปิดหน้าต่าง Electron จริงให้เห็นการย่อ/ขยาย (ไม่มีจอ) · ผู้ใช้ต้องดูเอง · ยังไม่ลองบน Windows (setContentSize บน Windows ต้องยืนยัน)
+> **ขั้นถัดไป:** รอผู้ใช้ดูหน้าจอจริง · ยังไม่ commit ไม่ bump
+
+> ## 2026-12-17 (Ubuntu 26.04) — หน้าเลือกโปรไฟล์: ใช้ภาษาที่ตั้งไว้ + จัด layout ใหม่ (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** หน้าเลือกโปรไฟล์จัดเรียงไม่สวย ให้แก้ และให้ใช้ภาษาตามที่ตั้งค่าโปรแกรมไว้
+> **สาเหตุภาษา:** `profile-launcher.js` `launcherLang()` ใช้ locale ของ OS อย่างเดียว ทั้งที่ภาษาที่ผู้ใช้เลือกเก็บอยู่ใน `prefs.json` ของแต่ละโปรไฟล์
+> **แก้แล้ว:**
+> - `app/src/profile-launcher.js`: `launcherLang(users)` อ่าน `prefs.lang` จากโปรไฟล์ที่เข้าใช้ล่าสุด (เรียงตาม lastLogin) ไม่มีค่าจึง fallback เป็น locale ของ OS
+> - `app/src/renderer/lock.js`: ตัดการ์ดหัวที่ซ้ำกับแถวที่เลือกแล้ว (ชื่อ+รูปซ้ำ)
+> - `app/src/renderer/lock.css`: ระยะซ้ายขวาของแถบบนกับเนื้อหาให้ตรงกัน (20px) · ลดช่องว่างใต้ปุ่มโดยซ่อนข้อความ error เมื่อว่าง · ลบ CSS ที่ไม่ได้ใช้แล้ว
+> **เทสต์:** `run-unit-tests.js` exit 0 (152 ไฟล์) · `selftest-i18n-keys.js` และ `selftest-first-run-lang.js` ผ่าน · `check:sara` ผ่าน · `node --check` ผ่านสองไฟล์ JS
+> **ตรวจภาพ:** เปิด lock.html ผ่าน http server ชั่วคราว + mock `window.ntapiLock` (ไม่ได้เปิดแอปจริง) ภาษาไทย การ์ดไม่มีรหัส และการ์ดมีช่องรหัสผ่านจัดเรียงถูก
+> **ยังไม่ได้ทำ:** ยังไม่เปิดแอป Electron จริงเทียบกับโปรไฟล์จริง · ยังไม่ลองบน Windows
+> **หมายเหตุเครื่อง:** `node` ไม่อยู่ใน PATH · ใช้ node ที่ `~/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node` (v24) ตรวจแทน
+> **ขั้นถัดไป:** รอผู้ใช้ดูหน้าจอจริง · ยังไม่ commit ไม่ bump · ค้าง uncommitted 60 รายการในรีโป (รวมงานรอบก่อนหน้า)
+
+> ## 2026-12-17 (Ubuntu 26.04) — เปลี่ยนกฎเครื่องจาก CachyOS เป็น Ubuntu (เสร็จ · ไม่ commit · ไม่ bump)
+> **ผู้ใช้สั่ง:** ไม่ได้ใช้ CachyOS แล้ว ให้เปลี่ยนทุกจุดที่เกี่ยวกับ CachyOS เป็น Ubuntu
+> **เครื่องจริง (ตรวจแล้ว):** Ubuntu 26.04.1 LTS · user `bodycat` · repo `/home/bodycat/NT-ALL/NTAPI` (มีจริง) · ไม่มี `/home/bodycat/nt` · `git` มีแล้ว (`/usr/bin/git`) · ยังไม่มี `node` / `npm` / `pacman` / `jcode` / `graphify`
+> **แก้แล้ว:** `AGENTS.md` §2 (หัวข้อ, repo path, ตัวจัดการแพ็กเกจเป็น `apt`, บรรทัด Windows VM ระบุว่า `/home/nt` เป็น Ubuntu เดิม) และ §4 (หมายเหตุ jcode/graphify ตรวจใหม่บนเครื่องนี้ ยังไม่มี) · คอมเมนต์โค้ด `app/src/renderer/styles.css` และ `app/src/main.js` (แก้เฉพาะคอมเมนต์ ไม่เปลี่ยนพฤติกรรม)
+> **ไม่แก้ (เป็นประวัติ):** `LOG.md` และบล็อก HANDOFF เก่า ยังเขียน CachyOS เพราะบันทึกว่างานนั้นทำบนเครื่องไหน · `PROVENANCE/` ห้ามแก้มือ
+> **ข้อขัดแย้งเดิม:** บล็อก ⚠️ ขัดกับ AGENTS.md §2 ที่อยู่ด้านล่างถูกแก้ตามนี้แล้ว ไม่ต้องทำซ้ำ
+> **ขั้นถัดไป (รอผู้ใช้ตัดสิน):** ติดตั้ง `nodejs` ด้วย `apt` (ต้อง sudo) หรือใช้ electron-as-node ต่อ · งานค้างเดิมตามบล็อกด้านล่าง
+
+> ## 2026-12-17 — เหลือ 3 ปุ่มใน extension (เปิด/ปิด · เปิดโฟลเดอร์ · คัดลอก) · ยกเลิกการมอบแท็บ (ยังไม่ commit · ไม่ bump)
+> **สิ่งที่ผู้ใช้สั่ง:** ในโปรแกรมเหลือแค่ปุ่มเปิด/ปิด ปุ่มเปิดโฟลเดอร์ ปุ่มคัดลอก (ชี้แล้วขึ้น `chrome://extensions`) ที่เหลือไม่ต้องมี · เอเจนต์ทำงานได้ทุกแท็บโดยไม่ต้องมอบ
+> **แก้แล้ว:**
+> - UI: `index.html` ขั้น 2 เหลือ "เปิดโฟลเดอร์" + "คัดลอก" (`title="chrome://extensions"`) · ขั้น 3 (รายการแท็บ/มอบ/โหมดมอบงาน/ดูการทำงาน) ลบออก · ปุ่ม Stop ในแถบกิจกรรมลบออก · คีย์ i18n ที่ไม่ใช้แล้วลบออก
+> - ลบ `src/browser-claims.js`, `src/browser-autopilot.js` และเทสต์ 3 ไฟล์ของมัน · `browser-bridge.js` ไม่กรองแท็บแล้ว (ไม่มี NOT_CLAIMED / NO_TAB / LEAVES_SITE / AMBIGUOUS_TAB) · `ntapi-bridge.js` ลบ `browser_claim` และแก้ prompt
+> - `browser_open` ไม่ใช้ `tab` ที่ส่งมาแล้ว (เปิดแท็บใหม่เสมอ) · `browser_close` ยังปิดได้เฉพาะแท็บในกลุ่ม NTAPI
+> - extension: ลบ `claim-here` ใน `background.js` · `popup.html`/`popup.js` เหลือสถานะการเชื่อมต่ออย่างเดียว
+> - `main.js`: ลบ `browser:claim` / `release` / `autopilot` / `watch` / `tabs` · ลบการ filter แท็บของ gateway (`scope`) ⇒ **โปรแกรมภายนอก (CLI) เห็นทุกแท็บ (ชื่อ/URL) ด้วย** ดูข้อค้างด้านล่าง
+> **เทสต์:** `run-unit-tests.js` 152 ไฟล์ผ่านหมด (PASS 541 · FAIL 0) · `selftest-browser-popup.js` ผ่าน · `check:sara` ผ่าน · `node --check` ผ่านทุกไฟล์ที่แก้
+> **ยังไม่ได้ทำ:** ยังไม่เปิดแอปดูหน้า UI จริง · ยังไม่ทดสอบ extension บน Chrome จริง (เทสต์ใช้ WebSocket จำลอง) · ยังไม่ commit · ไม่แก้เวอร์ชัน
+> **ค้าง/ต้องให้ผู้ใช้ตัดสิน:** (1) ผู้ใช้ตัดสินแล้ว: โปรแกรมภายนอกเห็นทุกแท็บ (ไม่จำกัด) ไม่ต้องแก้โค้ดเพิ่ม (2) ไฟล์ที่ค้าง uncommitted จากรอบก่อนยังปนอยู่ใน git status (3) เอกสารแผนเก่า `docs/superpowers/plans/2026-11-14-*` ยังอ้างไฟล์ที่ลบ (เป็นประวัติ ยังไม่แก้)
+> **หมายเหตุเครื่อง:** `node` ไม่อยู่ใน PATH บนเครื่องนี้ · รันสคริปต์ด้วย `ELECTRON_RUN_AS_NODE=1 app/node_modules/electron/dist/electron <script>` แทน
+
+> ## 2026-12-17 (Ubuntu 26.04) — BUG: คลิกผ่านโดยไม่มีกล่องอนุมัติ (ยังไม่แก้ · ยังไม่ commit)
+> **อาการ:** `browser_click` (CLI → gateway, `via: external`) สำเร็จ `ok: true` ที่ 23:35:35Z (06:35:35 เวลาไทย) ใน `browser-audit.log` แต่ผู้ใช้ยืนยันว่ากล่องอนุมัติ "ไม่ขึ้น" · แอป pid 247603 เริ่ม 06:34:57 (หลังแก้ main.js 06:29:44) จึงรันโค้ด 3 ปุ่มแล้ว
+> **ที่ตรวจแล้ว:** `confirmExternalWrite` (main.js ~1285–1345) ผ่านได้เฉพาะเมื่อ `response` เป็น 1 หรือ 2 หรือ `approvedAll` เป็นจริง (เริ่มเป็น false) · ไม่มีโค้ดไหนแทนที่ `dialog.showMessageBox` หรือตอบกล่องเอง · Electron 38.8.6 · โหมด `external` = `ask`
+> **ยังไม่รู้สาเหตุ:** คาดว่า `showMessageBox` คืนค่า 1/2 โดยไม่ได้แสดงกล่อง (เช่น หน้าต่าง `win` ซ่อนหรือย่อ, หรือ `signal` ทำให้ปิดกล่องทันที) — ยังไม่ยืนยัน
+> **ตอนนี้:** ยังมี write ผ่านได้โดยไม่เห็นกล่อง ⇒ ควรปิดการเขียนจากภายนอก (`external`) ไว้ก่อนจนกว่าจะแก้ (รอให้ผู้ใช้ตัดสิน)
+> **แผนแก้:** (1) บันทึกค่า `response`, `signal.aborted`, `win.isVisible()` ทุกการอนุมัติลง audit (2) ไม่ให้ `signal` ปิดกล่องเอง (3) ทดสอบโดยผู้ใช้เห็นกล่องจริงก่อนปล่อย
+> **หลักฐาน:** `~/.local/share/ntapi/profiles/u-8c6d28412141/browser-audit.log` บรรทัด `browser_click` ok 23:35:35Z
+>
+> ## 2026-12-17 (Ubuntu 26.04) — กล่อง alert ค้างบนจอ · ซ่อน alert ในแท็บ agent · กล่องอนุมัติ 3 ตัวเลือก (ยังไม่ commit · ไม่ bump)
+> **ปัญหาที่ผู้ใช้เจอ:** `browser_dialog` รับ alert แล้ว (`handled: true`) และ Chrome ไม่มี dialog ค้างในแท็บ lab แต่กล่อง "JavaScript from http://127.0.0.1:8766" ยังค้างบนจอ ต้องกด OK เองทุกครั้ง
+> **สาเหตุ (ยังไม่ยืนยันทั้งหมด):** การตอบ dialog ผ่าน CDP ปิดสถานะของหน้าใน Chrome แต่ไม่ได้ลบกล่องที่ Vivaldi วาดบนจอ ไม่มีคำสั่งใน extension ที่ลบกล่องนั้นได้ · โฟกัสแท็บแล้วก็ยังไม่หาย
+> **แก้:**
+> - `app/browser-extension/background.js`: `ALERT_SILENCER` (ระหว่าง `ALERT-SILENCE-START/END`) ฉีดผ่าน `Page.addScriptToEvaluateOnNewDocument` ใน `primeTab` — `alert()` ในแท็บที่เอเจนต์แนบอยู่จะลง console แทนการเปิดกล่อง · `confirm` / `prompt` ไม่แตะ
+> - `app/src/external-approval.js`: `createApproval()` ตอบ ยกเลิก (0) / อนุมัติครั้งนี้ (1) / อนุมัติทั้งหมด (2) · อนุมัติทั้งหมดจำจนปิด NTAPI
+> - `app/src/main.js` `confirmExternalWrite`: กล่องมี 3 ปุ่ม · ถ้าเลือกอนุมัติทั้งหมดแล้วข้ามกล่องได้ (การตรวจแท็บ/โหมด ask ยังทำทุกครั้ง) · ล้างค่าเมื่อพยายามเขียนตอนโหมดปิด (ข้อจำกัด: ปิดแล้วเปิดกลับโดยไม่มีคำสั่งเขียนคั่น ค่ายังอยู่)
+> - `app/scripts/selftest-control-fixes.js`: regex ของเช็ค hidden-tab click แก้ให้ตรงกับ `untilDialog` ที่เพิ่มไว้ก่อนหน้า (พฤติกรรมเดิม: คลิกผ่านหน้าทันที)
+> **เทสต์:** `check:sara` ผ่าน · `selftest-agent-prompts.js` (ใหม่, ลงทะเบียนแล้ว) 14/14 · `selftest-control-fixes` 40/40 · `run-unit-tests.js`: 3770 PASS, FAIL 1 (ข้อ regex ข้างบน) · ยังไม่ได้รันบนแอป/extension จริงหลังแก้
+> **ผลหลังผู้ใช้รีโหลด extension:** `browser_click` ที่ `#warn` บนหน้า lab คืนค่าใน 4 วินาที ไม่มี `dialogOpened` · `browser_console` เห็น `[NTAPI] alert (not shown): ทดสอบกล่องแจ้งเตือน` ⇒ ซ่อน alert ทำงานจริงบนหน้านี้ · ยังไม่รู้ว่า NTAPI ขึ้นกล่องอนุมัติของการคลิกนั้นหรือไม่ (CLI ผ่าน gateway ซึ่งต้องอนุมัติทุกการเขียน) · **ผู้ใช้ยืนยันแล้ว: กล่องอนุมัติไม่ขึ้น ⇒ BUG ดูบล็อกบนสุด**
+> **ต้องให้ผู้ใช้:** ปิด-เปิด NTAPI (ใส่รหัสโปรไฟล์เอง) เพื่อให้ main.js ใหม่ทำงาน · ตอบว่าตอนคลิก `#warn` NTAPI ขึ้นกล่องอนุมัติไหม · `confirm` ยังเป็นกล่องจริง
+> **ไม่ได้ทำ:** commit · เปลี่ยนเวอร์ชัน (เวอร์ชันยังเดิม)
+>
+> ## 2026-12-17 (Ubuntu 26.04) — แก้ click ค้างเมื่อเปิด alert (คำสั่งไม่ค้างแล้ว · กล่องบนจอยังค้าง ดูบล็อกบนสุด · ยังไม่ commit · ไม่ bump)
+> **ปัญหา:** Chrome เปิด `alert` ตอนปล่อยเมาส์ (click เกิดตอนปล่อย) หน้าจึงค้าง และคำสั่ง CDP `Input.dispatchMouseEvent` ไม่ตอบ → `browser_click` รอ 30 วินาทีแล้ว TIMEOUT
+> **แก้:** `app/browser-extension/background.js` เพิ่ม `untilDialog` (ระหว่าง `DIALOG-WATCH-START/END`) ให้คำสั่งกับ dialog แข่งกัน · dialog มาก่อนก็ตอบ `click` ทันทีด้วย `dialogOpened: true` + `dialog` · ปุ่มที่ค้างจะถูกปล่อยหลังตอบ dialog · ใช้ทั้งทางเมาส์จริงและทาง DOM (แท็บซ่อน)
+> **ทดสอบ:** `selftest-dialog-guard.js` 10/10 (อ่านโค้ดจาก background.js จริง) · รีโหลด extension แล้ว: คลิก `#warn` ตอบใน ~14 วินาทีรวมการอนุมัติ พร้อม `dialogOpened` และข้อความ alert · `browser_dialog` accept ผ่าน · คลิก `#go` หลังตอบ dialog ได้ผล (ไม่ค้าง) แต่ข้อความผลเดิมจึงไม่พิสูจน์ว่าการคลิกลง
+> **ยังไม่ได้ทดสอบ:** `key`, `scroll`, `hover`, `drag`, `goto`, `navigate`, `type`, `close` · `confirm`/`prompt` (ใช้ทางเดียวกันแต่ยังไม่ทดสอบจริง)
+> **แท็บ agent ค้าง:** 208162119 (file.kiwi) · 208162132 · 208162139 (lab, เซิร์ฟเวอร์ 8766 ปิดแล้ว)
+>
+> ## 2026-12-17 (Ubuntu 26.04) — ทดสอบเครื่องมือเบราว์เซอร์อื่นบนหน้าทดสอบ (ฟอร์ม/ปุ่ม/alert/คอนโซล/เครือข่าย)
+> **ทดสอบแล้ว (อ่าน ไม่ต้องอนุมัติ):** `browser_tabs` · `browser_find_tab` · `browser_read` · `browser_snapshot` (ได้ ref) · `browser_console` · `browser_network` (จับคำขอใหม่ได้ คำขอตอนโหลดหน้าไม่ถูกจับ) · `browser_screenshot` (PNG 18.5 KB) · `browser_wait`
+> **ทดสอบแล้ว (เขียน อนุมัติทุกครั้ง):** `browser_open` · `browser_fill` (ข้อความไทยและอีโมจิถูกต้อง) · `browser_click` (ปุ่มส่ง) · `browser_eval` (fetch คืนค่า 200) · `browser_dialog` (รับ alert ได้)
+> **ข้อค้าง:** `browser_click` ที่ปุ่มซึ่งเปิด `alert` รอจน TIMEOUT 30 วินาที เพราะหน้าถูกบล็อกระหว่างที่ alert ค้าง ต้องเรียก `browser_dialog` เอง · แก้ได้โดยให้ extension ฟัง `Page.javascriptDialogOpening` แล้วตอบ click ทันที (ต้องรีโหลด extension)
+> **ยังไม่ได้ทดสอบ:** `browser_key` · `browser_scroll` · `browser_hover` · `browser_drag` · `browser_goto` · `browser_navigate` · `browser_type` · `browser_close` · `browser_upload`/`download` หลังรีสตาร์ต (ก่อนรีสตาร์ตผ่านแล้ว)
+> **แท็บที่ agent เปิดค้าง (ยังไม่ปิด):** 208162119 (file.kiwi) · 208162132 (ไฟล์ทดสอบ 127.0.0.1:8765 ซึ่งปิดเซิร์ฟเวอร์แล้ว) · 208162139 (lab 127.0.0.1:8766 ซึ่งปิดเซิร์ฟเวอร์แล้ว)
+>
+> ## 2026-12-17 (Ubuntu 26.04) — ดาวน์โหลดผ่านแล้ว (chrome.downloads + แอปย้ายไฟล์) · ยังไม่ commit · ไม่ bump
+> **สถานะ:** แอปรีสตาร์ตแล้ว (pid 240032) · gateway `readOnly: false` · health 23 เครื่องมือ · extension รีโหลดแล้วพร้อมสิทธิ์ `downloads`
+> **เปลี่ยน:** CDP ตั้งโฟลเดอร์ดาวน์โหลดไม่ได้ (Chrome ตอบ "Cannot access browser-level commands" กับ `Page.setDownloadBehavior` และ `Browser.*` ไม่มีใน session ของแท็บ) จึงใช้ `chrome.downloads` ใน `background.js` · `manifest.json` เพิ่ม `downloads` · ใหม่ `app/src/browser-download.js` (`placeDownload` ย้ายไฟล์ที่ Chrome บันทึกไปโฟลเดอร์ที่ขอ, ชื่อซ้ำเติม ` (1)`) · `main.js` และ `ntapi-bridge.js` ใช้ `placeDownload` แทน `locateDownload`
+> **ทดสอบแล้ว:** ดาวน์โหลด `/files/ntapi-sample.bin` ผ่านปุ่ม `#dl` sha256 ตรง · ดาวน์โหลดชื่อแปลก `ntapi download test (1) [แปลก] ✨.mp4` ผ่าน `--url` sha256 ตรง 80466 B · ไม่เหลือไฟล์ใน `~/Downloads` · selftest ใหม่ `selftest-browser-download` 15/15 · bridge 55 · tools 37 · gateway 36 ผ่านหมด
+> **ยังไม่ได้ทดสอบ:** ปุ่มที่ไม่มี href (JS ล้วน) และกรณี `NO_DOWNLOAD` · ไฟล์ที่ Chrome ขอให้ยืนยันเพราะอันตราย (ตอนนี้จะหมดเวลา 5 นาที) · ไฟล์ใหญ่ · Windows · MCP
+> **file.kiwi/th:** อัปโหลดผ่านก่อนรีสตาร์ต แต่หน้าค้าง "กำลังเตรียมลิงก์" ไม่มีลิงก์ (401 ที่ `/api/room`) · ยังไม่ทดสอบซ้ำหลังรีสตาร์ต
+> **บทเรียน:** การมอบแท็บให้เอเจนต์ไม่รอดการรีสตาร์ต ต้องเปิดแท็บใหม่ด้วย `browser-cli open` หรือให้ผู้ใช้มอบ · CLI รับอัปโหลดไม่เกิน 5 ไฟล์ต่อครั้ง · snap Vivaldi อ่าน `/tmp` ไม่ได้ · โฟลเดอร์ดาวน์โหลดว่างจากการลองที่ล้มเหลวถูกลบแล้ว
+> **ขั้นถัดไป:** ผู้ใช้ตัดสินใจว่าจะ commit หรือไม่ (ยังไม่ commit) · ทดสอบ file.kiwi ซ้ำถ้าต้องการ
+>
+> ## 2026-12-17 (Ubuntu 26.04) — ผลทดสอบอัปโหลดบนเครื่องจริง · รอรีโหลด extension เพื่อทดสอบดาวน์โหลด (ยังไม่ commit · ไม่ bump)
+> **สถานะ:** เปิดแอปแล้วด้วยโปรไฟล์ `u-8c6d28412141` (pid 237388) · `browserBridge.external = "ask"` · gateway `readOnly: false` · CLI `health` ok มี 23 เครื่องมือ
+> **ทดสอบแล้ว:**
+> - หน้าในเครื่อง `http://127.0.0.1:8765/index.html` (python http.server ที่เปิดไว้) อัปโหลด 6 ไฟล์ ได้แก่ mp4 มีวงเล็บและอีโมจิ, CLIP.MOV, ไฟล์ไม่มีนามสกุล 1 MB, tar.gz, mp4 ที่เป็นข้อความ, mkv ชื่อยาวมีไทย ผ่านช่องอัปโหลดจริง (`via: input`) hash ที่หน้าคำนวณตรงกับต้นฉบับ **6/6**
+> - ไฟล์ว่าง `empty.mp4` ถูกปฏิเสธ `BAD_ARGS` ก่อนขึ้นกล่องอนุมัติ
+> - อัปโหลดแต่ละชุดขึ้นกล่องอนุมัติในแอปหนึ่งครั้ง ชุดละไม่เกิน 5 ไฟล์ (เพดานของ CLI)
+> - file.kiwi/th: เปิดหน้าและอัปโหลด mp4 ชุดทดสอบผ่านช่องอัปโหลดแล้ว แต่หน้าค้างที่ "กำลังเตรียมลิงก์ของคุณ" ไม่มีลิงก์ใน ~3 นาที คอนโซลขึ้น `401` ที่ `https://file.kiwi/api/room` · ไม่ได้เลี่ยงกลไกของไซต์ ไฟล์ทดสอบอาจค้างอยู่ฝั่งไซต์โดยไม่มีลิงก์ให้ลบ
+> **ยังไม่ได้ทดสอบ:** ดาวน์โหลด (extension ใน Vivaldi ยังเป็นรุ่นเดิมที่ไม่มีคำสั่ง `download`) · Windows · MCP
+> **ขั้นถัดไป (ต้องผู้ใช้):** รีโหลด NTAPI Browser Bridge ที่ chrome://extensions ใน Vivaldi แล้วให้ Claude ทดสอบ `download` กับ `/files/ntapi-sample.bin` ในหน้าในเครื่อง แล้วเทียบ sha256
+> **บทเรียน:** CLI รับได้ไม่เกิน 5 ไฟล์ต่อครั้ง · Vivaldi เป็น snap อ่าน `/tmp` ไม่ได้ (`NotFoundError`) ต้องคัดลอกไปโฟลเดอร์ที่ไม่ซ่อนใต้ HOME ก่อนอัปโหลด (ลบสำเนาทดสอบแล้ว)
+> **ไฟล์ที่แตะ (ยังไม่ commit):** ดูบล็อกก่อนหน้า · `.AGENT/HANDOFF.md`, `.AGENT/LOG.md`, `PROVENANCE/`
+>
+> ## 2026-12-17 (Ubuntu 26.04) — ให้โปรแกรมภายนอกใช้ Extension ได้ครบ รวมอัปโหลด/ดาวน์โหลด (เขียนโค้ดเสร็จ · เทสต์ระดับโค้ดผ่าน · **ยังไม่ทดสอบบน Vivaldi จริง** · ยังไม่ commit · ไม่ bump)
+> **ที่มา:** ผู้ใช้สั่งให้ Claude ใช้ Extension ของ NTAPI ได้ 100% รวมอัปโหลด/ดาวน์โหลด และทดสอบกับ https://file.kiwi/th ใน Vivaldi ด้วยไฟล์แปลก ๆ (เผื่อต้อง Upload Videos ภายหลัง) · ตัดหรือเพิ่มโค้ดได้ตามต้องการ แต่แอปเดิมต้องยังใช้ Extension ได้
+> **แชทที่ทักไป:** `/home/bodycat/NTAPI/chat-2026-12-17-0524-6d8803/CLAUDE-HANDOFF.md` · agent ในแชทยังไม่ได้ตอบ (ไม่มีช่องส่งข้อความเข้า GUI โดยตรง ต้องให้ผู้ใช้พิมพ์ให้มันอ่านไฟล์)
+> **ทำแล้ว:**
+> - `app/browser-extension/background.js` คำสั่ง `download` ผ่าน CDP `Page.setDownloadBehavior` (fallback `Browser.*`) ฟัง `downloadWillBegin/Progress` · กดลิงก์ในหน้า (ref/selector/text) หรือยิง `url` ด้วย session ของผู้ใช้
+> - `app/src/browser-bridge.js` `BROWSER_TOOLS.browser_download` (write, cmd `download`) → 23 เครื่องมือ
+> - `app/src/browser-gateway.js` `confirmedClick` → `confirmedWrite({tool,cmd,args,client,signal})` + `writesAllowed()` · ไม่มี confirmedWrite = read-only เหมือนเดิม
+> - `app/src/main.js` ลบ `confirmExternalClick` แทนด้วย `confirmExternalWrite`: ทุกการกระทำที่เปลี่ยนหน้า/แตะไฟล์ถามผู้ใช้ทีละครั้ง ไม่จำการอนุมัติ · upload ตรวจไฟล์ก่อนถาม (absolute, มีอยู่, ไม่ว่าง, ≤5) · download เก็บที่ `outputs/downloads/external/<เวลา>/` แล้วคืน `download.file` (path จริง) · ต้องตั้ง `browserBridge.external = "ask"` ค่าเริ่มต้นยัง read-only
+> - `app/src/ntapi-bridge.js` เอเจนต์ในแชทมี `browser_download` ด้วย (บังคับโฟลเดอร์ `downloadsDirAbs` · timeout 16 นาที · approval ผ่าน `browserGuardedTools()` อัตโนมัติ)
+> - `app/scripts/browser-cli.js` เพิ่ม `open <url>` · `upload --tab N --file P [--file P] [--text|--selector|--ref]` · `download --tab N (--url|--text|--selector|--ref) [--timeout-ms]` · รอคำตอบกล่องอนุมัติได้ 10 นาที (download 17 นาที)
+> **เทสต์:** `selftest-browser-gateway` 36/36 (เพิ่ม 10: read-only ปฏิเสธก่อนถามใคร · ask + ยืนยันถึง bridge · ไม่ยืนยันไม่ถึง) · `selftest-browser-bridge`/`-tools` นับ 23 · `run-unit-tests.js` **152 ไฟล์ผ่านทั้งหมด** · `check-sara-am` ok · CLI→gateway จำลอง 4 กรณีผ่าน (upload path เป็น absolute, download, open, ไม่มี --file ถูกปฏิเสธ) — ทั้งหมดรันด้วย `ELECTRON_RUN_AS_NODE=1 app/node_modules/electron/dist/electron` เพราะไม่มี `node` ใน PATH
+> **ยังไม่ได้ทำ / ยังไม่ได้ทดสอบจริง:** แอปที่เปิดอยู่ (pid 223152) ยังเป็นโค้ดเดิม · extension ใน Vivaldi ยังเป็นโค้ดเดิม (ต้องรีโหลด) · ยังไม่ทดสอบ upload/download บน file.kiwi/th · ยังไม่มี MCP server (ใช้ CLI หรือ HTTP loopback แทน) · ยังไม่ลอง Windows
+> **ไฟล์ทดสอบ (สร้างเองใน scratchpad ไม่มีข้อมูลส่วนตัว):** mp4 มีวงเล็บ/อีโมจิ/ไทย · `CLIP.MOV` ตัวพิมพ์ใหญ่ · ไม่มีนามสกุล 1 MB · tar.gz · `.mp4` ที่เป็นข้อความ · ไฟล์ว่าง (ควรถูกปฏิเสธก่อนถาม) · mkv ชื่อยาวมีไทย
+> **ขั้นถัดไป (ต้องผู้ใช้):** (1) อนุญาตให้ปิด-เปิด NTAPI ใหม่ (2) ปิดแอปก่อนแก้ prefs แล้วตั้ง `browserBridge.external = "ask"` ในโปรไฟล์ `u-8c6d28412141` (3) เปิดแอป แล้วกดรีโหลด extension ใน Vivaldi ที่ chrome://extensions (ไม่ bump manifest เอง) (4) ทดสอบ file.kiwi ทีละขั้น ผู้ใช้กดอนุมัติในกล่องของแอปทุกครั้ง
+> **ไฟล์ที่แตะ (ยังไม่ commit):** `app/browser-extension/background.js` · `app/src/browser-bridge.js` · `app/src/browser-gateway.js` · `app/src/main.js` · `app/src/ntapi-bridge.js` · `app/scripts/browser-cli.js` · `app/scripts/selftest-browser-gateway.js` · `app/scripts/selftest-browser-bridge.js` · `app/scripts/selftest-browser-tools.js`
+
+> ## 2026-12-17 (Ubuntu 26.04) — ช่องทางอ่านอย่างเดียวให้โปรแกรมอื่น (Codex/CLI) + ตอบ Codex ผ่าน `CODEX-REPLY.md` (เสร็จ · ยังไม่ commit · ไม่ bump)
+> **ที่มา:** `CODEX-HANDOFF.md` ในโฟลเดอร์แชต `chat-2026-12-17-0128-00e54d` ขอช่องทางให้ Codex อ่านแท็บเราเตอร์ `T626ProV2` ที่ผู้ใช้มอบให้ NTAPI (SSID / Current Channel / Hide SSID ของ 5GHz) แบบไม่เปลี่ยนค่าอะไร
+> **ไม่มีช่องทางนี้มาก่อน:** extension คุยกับแอปเท่านั้น origin ปัก `chrome-extension://fnbhakfiojndenlkelamkfljofdojlba` · พอร์ต 51789 ที่ Codex เห็นคือ WS ของ extension ไม่ใช่ API · โปรแกรมในเครื่องปลอม origin ได้ ⇒ ห้ามเปิดพอร์ตนั้นให้ใคร
+> **ทำใหม่ — `app/src/browser-gateway.js`:** ฟัง `127.0.0.1:<พอร์ตสุ่ม>` เขียน descriptor `{protocol,port,token,readOnly}` ลง `$DATA_ROOT/browser-gateway.json` โหมด **0600** · บังคับ `Authorization: Bearer <token>` · **ปฏิเสธทุก request ที่มี `Origin`/`Referer`/`Sec-Fetch-Site`** (หน้าเว็บยิงไม่ได้) · เสิร์ฟเฉพาะ tool ที่ `write:false` (10 ตัว) · `GET /health`, `POST /call` · ปิดเมื่อสวิตช์เบราว์เซอร์ปิด
+> **จำกัดแท็บ:** `main.js` map `tabs` → `tabs-real` (ตัวที่มี annotation) แล้วกรองแถวที่มี `claimed`/`owned` เท่านั้น + กรอง `handedOver`/`openedByAgent` ให้ตรงกัน ⇒ ชื่อ/URL แท็บอื่นของผู้ใช้ไม่หลุด · สิทธิ์หมดเองเมื่อผู้ใช้คืนแท็บ (claim อยู่หน่วยความจำ `browser-claims.js:153 release`)
+> **ทุก call ลง audit** `browser-audit.log` เพิ่ม `{via:'external', client, tool, ok, code}` (ไม่เก็บข้อความในหน้า/รายชื่อไฟล์)
+> **CLI:** `app/bin/ntapi-browser` (+ `.cmd` สำหรับ Windows, ยังไม่ทดสอบ) → `app/scripts/browser-cli.js` · ใช้ `node` ถ้ามี ไม่มีก็ `ELECTRON_RUN_AS_NODE=1` กับ electron ในตัวแอป · คำสั่ง `health/tabs/find/snapshot/read/console/network/call` · exit 0/1/2
+> **เทสต์:** `scripts/selftest-browser-gateway.js` ใหม่ 26 check (เพิ่มใน `run-unit-tests.js`) · `run-unit-tests` = **152/152** · `check:sara-am` ok · `node --check` ok · ทดสอบ CLI จริงกับ gateway ปลอม: `health`/`tabs` (กรองเหลือแท็บที่มอบ) /`read` ผ่าน · `call browser_click` = exit 1 `READ_ONLY` · ไม่มี gateway = exit 2
+> **ตอบกลับ:** เขียน `/home/bodycat/NTAPI/chat-2026-12-17-0128-00e54d/CODEX-REPLY.md` (พาธ + token path + curl + CLI + ขั้นตอนทดสอบ 5GHz + การปฏิเสธ + การตรวจว่าสิทธิ์หมด)
+> **ต้องให้ผู้ใช้ทำ:** ปิดแอป → เปิดใหม่ (โค้ดใหม่ต้องโหลด) → **มอบแท็บเราเตอร์ใหม่** (claim ไม่รอดรีสตาร์ต) → เปิดหน้า WLAN 5GHz ค้างไว้ → descriptor ถึงจะเกิด
+> **ยังไม่มี:** MCP server · สวิตช์ใน Settings (ตอนนี้ `browserBridge.external` default `read-only`, ปิดด้วย `"off"`) · YAML/HTTP-MCP · ยังไม่ commit (ไม่มี git)
+> **helper h2 (nvidia) ใช้ช่วยตรวจ:** ยืนยัน claim/release, `annotateTabs` แนบ `claimed`/`owned` ต่อแถว **และ** `handedOver`/`openedByAgent` เป็น array ที่ระดับผลลัพธ์ ⇒ เจอบักของผมเอง: `scope()` เคยกรองด้วย `tab.handedOver` (ฟิลด์ที่ไม่มี) = จะเห็นศูนย์แท็บ → แก้เป็น `claimed||owned` แล้ว + แก้เทสต์ให้ตรงความจริง
+
+> ## 2026-12-17 (Ubuntu 26.04) — ทดสอบ extension ใน Vivaldi: **ใช้ได้** (ไม่ได้แตะโค้ด)
+> **ผู้ใช้ถาม:** ติดตั้ง extension ใน Vivaldi แล้ว ใช้งานได้ไหม
+> **สถานะจริงที่วัดได้:** bridge listen `127.0.0.1:51789` (pid ของ NTAPI) · Vivaldi มี extension โหลดแบบ unpacked id `fnbhakfiojndenlkelamkfljofdojlba` path `/home/bodycat/NT-ALL/NTAPI/app/browser-extension` (location=4 = unpacked) ตรงกับ `EXTENSION_ID` ที่ปักไว้ใน `browser-bridge.js:20` ⇒ origin ผ่าน · `prefs.browserBridge.enabled = true`
+> **อาการแรก:** `browser_tabs` ตอบ NOT_CONNECTED (ตอนนั้น `ss` ยังไม่เห็น connection) → อีก ~1 นาที extension ต่อตัวเองเข้ามา (worker ตื่นแล้วต่อซ้ำทุก 2 วิ + alarm 30 วิ) แล้วใช้ได้ปกติ — ไม่ใช่บักโค้ด แต่เป็นช่วงที่ worker ยังไม่ตื่น/Restart Vivaldi+แอปพร้อมกัน (03:54)
+> **ทดสอบที่ผ่านทั้งหมด (แท็บจริงใน Vivaldi):** `browser_tabs` · `browser_open` · `browser_read` (ข้อความเต็มหน้า) · `browser_snapshot` (IANA 33 element / DDG 183 element) · `browser_click` (ลิงก์ Learn more → เปลี่ยนหน้าไป iana.org) · `browser_screenshot` (`images/screenshot-02a3d5.png` — ตรวจด้วยตาแล้วหน้าแสดงครบ) · `browser_type` + Enter (ค้นหา "NTAPI browser bridge test" บน DDG → หน้าผลลัพธ์จริง) · `browser_find_tab` · `browser_console` (ได้ warning จาก CDP Log domain)
+> **ยังไม่ได้ทดสอบ:** `browser_claim` (ขอยึดแท็บของผู้ใช้ — ต้องกดอนุมัติ) · `browser_upload` · `browser_drag` · `browser_keys` บนหน้าเว็บจริง · `browser_network` · โหมดที่แอปถามก่อนทำอะไรเสียหาย (approval ระหว่างทาง)
+> **หมายเหตุระบบ:** ระหว่างวันมี session อื่นลบ Firefox ออก (`pkexec snap remove firefox` + `apt-get purge firefox` 02:25-02:27, จาก journal) ⇒ เหลือ Vivaldi เป็นเบราว์เซอร์เดียว และเป็น snap ตัวเดียวที่เหลือ ⇒ เรื่องเปิดเบราว์เซอร์ (บล็อกก่อน) ตอนนี้เหลือทาง portal เป็นหลัก
+> **แท็บที่ค้าง (ปิดได้):** 208162103 (ianaa.org) · 208162106 (DDG) เปิดไว้เป็นแท็บของ agent
+
+> ## 2026-12-17 (Ubuntu 26.04 · GNOME/Wayland) — ไอคอนใน Dock ไม่ขึ้น (เสร็จ · ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้แจ้ง:** เปิดโปรแกรมแล้วใน Dock ไม่มีไอคอนของโปรแกรม
+> **ต้นเหตุ:** GNOME จับคู่หน้าต่างกับ `.desktop` โดยใช้ app id (Wayland) / `WM_CLASS` (X11) แล้วค้นใน `~/.local/share/applications` + `/usr/share/applications` — เครื่องนี้มีแค่ `~/Desktop/ntapi.desktop` (GNOME **ไม่ค้นที่นั่น**) และหน้าต่างไม่ได้ประกาศว่าตัวเองเป็น entry ไหน (`setDesktopName` ไม่ได้เรียก) ⇒ หน้าต่างกำพร้า ไม่มีไอคอนให้แสดง
+> **แก้ (2 ฝั่งให้ id ตรงกัน):** `ntapi-launch.sh` — เพิ่ม `install_desktop_entry()` เขียน `~/.local/share/applications/ntapi.desktop` **ทุกครั้งที่เนื้อหาไม่ตรง** (Exec/TryExec = path จริงของสคริปต์ผ่าน `SELF` · `Path=app` · `Icon=app/build/icon.png` · `StartupWMClass=ntapi`) + `update-desktop-database` · โหมด `normal` เพิ่ม `--class=ntapi --name=ntapi` · `app/src/main.js` เพิ่ม `app.setDesktopName('ntapi.desktop')` (guard `typeof` ไว้) · `~/Desktop/ntapi.desktop` เปลี่ยน `StartupWMClass` เป็น `ntapi` ให้ตรงกัน
+> **ทดสอบ:** `bash -n` + `node --check` ผ่าน · `NTAPI_MODE=__install_only__ ./ntapi-launch.sh` เขียน entry ครบ (exit 2 ตามที่ควร ไม่เปิดแอป) · รัน instance แยก (`NTAPI_DATA_DIR=/tmp/... --ozone-platform=x11`) แล้ว `xprop -id` = **`WM_CLASS = "ntapi", "NTAPI"`** ⇒ ตรงกับ `StartupWMClass=ntapi` (GNOME เทียบแบบ lower-case) และ basename `ntapi`
+> **ยังไม่ได้:** เปิดหน้าต่างจริงบน Wayland หลังรีสตาร์ตดูว่า Dock ขึ้นไอคอนแล้ว (แอปที่รันอยู่ pid 171333 ยังเป็นโค้ด/ธงเก่า ต้องปิดแล้วเปิดใหม่) · ไม่ได้ลอง Windows
+> **ไฟล์:** `ntapi-launch.sh`, `app/src/main.js` · `~/Desktop/ntapi.desktop` (นอกรีโป)
+> **ขั้นถัดไป:** ให้ผู้ใช้ปิดแอปแล้วเปิดจากไอคอน Desktop ใหม่ → ดู Dock · ถ้าอยากให้ไอคอนติดในเมนูแอปด้วย ให้ติดตั้ง `.desktop` + ไอคอนลง `~/.local/share/icons` (ตอนนี้ `Icon=` เป็น path เต็ม ใช้ได้กับ Dock)
+
+> ## 2026-12-17 (Ubuntu 26.04) — เปิดลิงก์ด้วย "เบราว์เซอร์หลักของเครื่อง" + บอกเหตุเมื่อเปิดไม่ได้ (เสร็จ · ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้แจ้ง:** เครื่องนี้ไม่มี Google Chrome · กด ตั้งค่า → ผู้ให้บริการ → ขอ API แล้วเบราว์เซอร์ไม่เปิดเลย · สั่งว่า "แก้ให้โปรแกรมหาว่าตัวไหนเป็นตัวหลักของเครื่องแล้วเปิดตัวนั้น"
+> **ต้นเหตุจริง (วัดแล้ว):** `shell.openExternal` บน Linux ส่งต่อ `xdg-open` ซึ่ง **exit 0 เสมอ** ⇒ Electron รายงานสำเร็จทั้งที่ไม่มีอะไรเปิด · บนเครื่องนี้ค่าเริ่มต้นคือ `vivaldi_vivaldi-stable.desktop` → `/snap/bin/vivaldi.vivaldi-stable` แต่ snap ทุกตัวเปิดไม่ได้ (`/usr/lib/snapd/snap-confine` = `-rwxr-xr-x` ไม่มี setuid แล้ว + โปรเซสมี `NoNewPrivs: 1` ⇒ `cap_dac_override` ไม่มี ⇒ "snap-confine is packaged without necessary permissions") · ฝั่ง renderer ทุกปุ่ม `.catch(() => {})` ⇒ เงียบสนิท ไม่มีข้อความอะไรเลย
+> **แก้ (ใหม่ `app/src/open-url.js`):** อ่านค่าเริ่มต้นด้วย `xdg-settings` → `xdg-mime` (https/http) → `gio mime` · อ่าน `Exec=` ของ `[Desktop Entry]` (ข้าม `env FOO=1` และ `[Desktop Action …]`) → spawn โปรแกรมนั้นกับ URL แล้ว **เฝ้าผล 1.2 วิ** (exit 0/ยังรัน = สำเร็จ · stderr/exit≠0 = ล้ม) → ถ้าล้มลอง **portal `org.freedesktop.portal.OpenURI` ผ่าน `gdbus`** (คือทางที่เดสก์ท็อปเองใช้ — พิสูจน์แล้วว่าเปิดได้จริงบนเครื่องนี้) → แล้วค่อยลองเบราว์เซอร์ที่ติดตั้งจริง (vivaldi → chrome → chromium → brave → edge → opera → firefox …) · Windows/macOS ยังใช้ `shell.openExternal` เหมือนเดิม · **ห้ามรายงาน ok บน Linux ถ้าไม่มีอะไรเปิดจริง**
+> **ต่อสายครบทุกจุด:** `main.js` เพิ่ม `openInSystemBrowser()` ใช้ที่ `ads:open`, `auth:start`, `auth:openBrowser`, `sponsor:click`, `app:openExternal` (ปุ่ม "ขอ API" ทุกเจ้าอยู่เส้นนี้) และ `setWindowOpenHandler` · เมื่อเปิดไม่ได้จริง → dialog ภาษาไทย/อังกฤษ: "เปิดเบราว์เซอร์ไม่ได้" + **สาเหตุจริง** + ปุ่ม "คัดลอกลิงก์" (คัดลอกให้ + Notification) ⇒ ไม่เงียบอีก
+> **เทสต์:** `scripts/selftest-open-url.js` ใหม่ 39 check (เพิ่มใน `run-unit-tests.js`) · `selftest-sponsor.js` แก้ 2 check ให้ตรง opener ใหม่ · `run-unit-tests.js` = **151/151 ผ่าน** · `check:sara-am` ok · `node --check` (main/open-url/selftest) ok · **ทดสอบจริงบนเครื่อง:** `openUrl()` → `{ok:true, via:'portal', handler:'vivaldi_vivaldi-stable.desktop'}` และ URL probe ไปโผล่ใน History ของ Vivaldi จริง (2 hit)
+> **ยังไม่ได้:** เปิดหน้าต่างแอปจริงกดดู dialog (เทสต์เป็น offline ทั้งหมด) · ไม่ได้ลอง Windows · ยังไม่มี `git` ในเครื่องนี้ ⇒ commit ไม่ได้
+> **ไฟล์:** ใหม่ `app/src/open-url.js`, `app/scripts/selftest-open-url.js` · แก้ `app/src/main.js`, `app/scripts/run-unit-tests.js`, `app/scripts/selftest-sponsor.js`
+> **ขั้นถัดไป:** (1) ให้ผู้ใช้กดปุ่ม "ขอ API" ในแอปจริงดูว่ามีแท็บ Vivaldi เปิดขึ้น (2) ตัดสินใจ commit + bump `0.9.33` ไหม (แต่เครื่องยังไม่มี `git`) (3) ถ้อยคำ dialog ภาษาไทยควรปรับไหม
+
+> ## 2026-12-17 (Ubuntu 26.04) — ตรวจกฎ + ตรวจงานค้าง (อ่านอย่างเดียว · ไม่แก้โค้ด · ไม่ bump)
+> **ผู้ใช้สั่ง:** `/home/bodycat/NT-ALL/NTAPI อ่านกฏและตรวจงานที่ค้าง`
+> **เครื่องจริง (ตรวจแล้ว):** `Ubuntu 26.04.1 LTS` (kernel 7.0.0-48-generic) · user `bodycat` · repo `/home/bodycat/NT-ALL/NTAPI` (มีจริง) · **ไม่มี `/home/bodycat/nt/...`** · data root `~/.local/share/ntapi/profiles/u-8c6d28412141` (2 แชท)
+> **⚠️ ขัดกับ `AGENTS.md` §2:** กฎบอก CachyOS (`pacman`) + repo `/home/bodycat/nt/NT-ALL/NTAPI` — เครื่องนี้เป็น **Ubuntu** และ **ไม่มี `nt/`** · และ **ไม่มี `node`/`npm`/`git`/`pacman` ใน PATH** (`apt-cache policy nodejs` = Installed: (none), Candidate 22.22.1) ⇒ `npm test`, `check:sara`, `provenance verify`, `git status` รันตรง ๆ ไม่ได้
+> **ทางออกที่ใช้ได้จริง:** `ELECTRON_RUN_AS_NODE=1 app/node_modules/electron/dist/electron <script>` (node 22.22.0 ในตัว Electron) — ใช้รัน `scripts/which-side.js` และ `provenance.js verify` ผ่าน
+> **ผลตรวจ:** `which-side.js` = ฝั่ง Linux, โฟลเดอร์ประวัติ `NT-ALL-NTAPI` · `provenance verify` = `OK 676 entries, 364 record file(s) verified` · version `0.9.32` · HEAD `ccfd75a` (internal PROVENANCE) · แท็ก/รีลีสล่าสุด `v0.9.32`
+> **ไฟล์ยังไม่ commit (ใหม่กว่า `.git/index` 16 ธ.ค. 22:19):** `ntapi-launch.sh` (ซ่อม path ไอคอน 17 ธ.ค. 01:20) · `.AGENT/HANDOFF.md` · `.AGENT/LOG.md` · (ledger ยัง seq 676 = รอบซ่อมไอคอนยังไม่ `record-session`)
+> **เจอบั๊กเล็ก:** `app/scripts/which-side.js:199` ขึ้นข้อความ "git อ่านไม่ได้ (dubious ownership)" ทุกครั้งที่ **ไม่มี git ในเครื่อง** — ข้อความชี้ผิดสาเหตุ (คนอ่านจะไปแก้ safe.directory)
+> **ที่ล้าสมัย:** `## ⭐ สถานะปัจจุบัน` (บรรทัด 859) ยังบอก `0.9.12` · Ubuntu `/home/nt/...` · 2026-11-27 ⇒ ต้องเขียนทับใหม่ (กฎบอกให้เขียนทับทุกเทิร์น แต่ค้างมา 3 สัปดาห์)
+> **ขั้นถัดไป (รอผู้ใช้สั่ง):** (1) ติดตั้ง `nodejs` + `git` ด้วย `apt` (ต้อง sudo) เพื่อให้ `npm test`/commit ใช้ได้ หรือยอมใช้ electron-as-node ต่อ (2) แก้ `AGENTS.md` §2 ให้ตรงเครื่องจริง (Ubuntu · path ไม่มี `nt/`) (3) ตัดสินใจ commit รอบซ่อมไอคอน + `record-session` (4) งานค้างเก่าจาก HANDOFF: เฟส 2 Windows (drag/แคปทั้งจอ/DPI) · edge 426 อีก 3 จุด · shortcut 2 จุด
+
+> ## 2026-12-17 (CachyOS) — ซ่อมไอคอน Desktop `ntapi.desktop` (เสร็จ)
+> **ผู้ใช้แจ้ง:** ดับเบิลคลิกไอคอนบน Desktop แล้วรันโปรแกรมไม่ได้
+> **สาเหตุ:** `ntapi-launch.sh` ชี้ `APP="/home/nt/NT-ALL/NTAPI/app"` (path ของเครื่อง Ubuntu เดิม) → Electron ไม่เจอ → `zenity` ขึ้น "ไม่พบ Electron"
+> **แก้:** `ntapi-launch.sh` เปลี่ยนเป็น `/home/bodycat/NT-ALL/NTAPI/app` · ผู้ใช้สั่ง "ลบอันเก่าสร้างอันใหม่" → ลบ `~/Desktop/ntapi.desktop` เดิมแล้วสร้างใหม่ (แก้ `Path=` ชี้ `app/` ที่มีจริง — ของเดิมชี้ `/home/bodycat/NT-ALL/NTAPI/NTAPI` ที่ไม่มีอยู่) · `chmod +x` + `gio set metadata::trusted true` แล้ว
+> **เทสต์:** `timeout 8 ntapi-launch.sh` → exit 124 (รันต่อเนื่อง) · รัน background แล้วเจอ process `electron --no-sandbox .../NTAPI/app` 8 บรรทัด
+> **ไฟล์:** `/home/bodycat/NT-ALL/NTAPI/ntapi-launch.sh` (แก้) · `/home/bodycat/Desktop/ntapi.desktop` (ลบ+สร้างใหม่)
+> **ขั้นถัดไป:** ให้ผู้ใช้ดับเบิลคลิกไอคอนทดสอบเอง · ยังไม่ได้แตะโค้ดแอป/ไม่ bump เวอร์ชัน
+
 > ## 2026-12-16 (CachyOS) — ปล่อย v0.9.32: โปรไฟล์ผู้ใช้หลายคน หน้าล็อก รูปโปรไฟล์ และเลือกใช้/ไม่ใช้รหัสผ่าน
 > **ผู้ใช้สั่ง:** "งั้น commit push build ปล่อยอัปเดตได้เลยคับ"
 > **ทำแล้ว:** bump `0.9.31` → `0.9.32` · commit `a652416` (hook สร้าง `85eb11d PROVENANCE: บันทึกคอมมิต a652416`) · แท็ก `v0.9.32` ชี้ `85eb11d` · push `origin HEAD v0.9.32` แล้ว

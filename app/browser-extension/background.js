@@ -251,6 +251,8 @@ async function dispatch(cmd, args) {
       return openUrl(args);
     case 'upload':
       return uploadFiles(args);
+    case 'download':
+      return downloadFile(args);
     case 'goto':
       return gotoUrl(args);
     case 'read':
@@ -306,7 +308,7 @@ async function dispatch(cmd, args) {
  * result carries whatever dialog is still waiting on it.
  */
 /** Commands that act on the page: the page shows the agent is working. */
-const ACTING = new Set(['open', 'goto', 'click', 'type', 'fill', 'key', 'hover', 'drag', 'scroll', 'upload', 'history', 'eval']);
+const ACTING = new Set(['open', 'goto', 'click', 'type', 'fill', 'key', 'hover', 'drag', 'scroll', 'upload', 'download', 'history', 'eval']);
 
 async function handle(cmd, args) {
   const result = await dispatch(cmd, args);
@@ -405,10 +407,32 @@ function isAgentTab(tab) {
   return Number.isInteger(gid) && gid >= 0 && gid === agentGroupId;
 }
 
+/* ALERT-SILENCE-START */
+/**
+ * Page script for a tab the agent drives: a plain alert() is only news, so it is logged
+ * to the console instead of opening a box that stays on screen after it is answered.
+ * confirm() and prompt() are left alone: they need an answer, so they still ask.
+ */
+const ALERT_SILENCER = `(() => {
+  if (window.__ntapiAlertSilenced) return;
+  window.__ntapiAlertSilenced = true;
+  window.alert = function alert(message) {
+    try { console.info('[NTAPI] alert (not shown): ' + String(message)); } catch (err) {}
+  };
+})();`;
+/* ALERT-SILENCE-END */
+
 /** Page events (dialogs) only arrive once the domain is enabled. */
 async function primeTab(tabId) {
   try {
     await chrome.debugger.sendCommand({ tabId }, 'Page.enable');
+  } catch {}
+  // Install the silencer for every page this session loads, and for the page already open.
+  try {
+    await chrome.debugger.sendCommand({ tabId }, 'Page.addScriptToEvaluateOnNewDocument', {
+      source: ALERT_SILENCER,
+      runImmediately: true,
+    });
   } catch {}
   // Console and errors are collected from here on, and the page's Stop button
   // reaches us through a binding.
@@ -496,6 +520,44 @@ const inflight = new Map();
 /** Tabs whose Network domain is already enabled. */
 const networkOn = new Set();
 
+/* DIALOG-WATCH-START */
+/** Click-time watchers: tabId -> Set of callbacks that wake when a dialog opens on that tab. */
+const dialogWaiters = new Map();
+
+/** A dialog opened on `tabId`: wake every command still waiting on that page. */
+function noteDialogOpened(tabId, info) {
+  for (const wake of dialogWaiters.get(tabId) || []) wake(info);
+}
+
+/**
+ * A page dialog freezes the renderer, so a command to the tab (a click's mouse event,
+ * a script run in the page) does not return until someone answers the dialog. Run it;
+ * if a dialog opens first, stop waiting and return the dialog. `settled` resolves when
+ * the command really finishes, which is after the dialog is answered.
+ */
+async function untilDialog(tabId, work) {
+  let wake = null;
+  const opened = new Promise((resolve) => {
+    wake = resolve;
+  });
+  const waiters = dialogWaiters.get(tabId) || new Set();
+  waiters.add(wake);
+  dialogWaiters.set(tabId, waiters);
+  const settled = Promise.resolve().then(work);
+  settled.catch(() => {});
+  try {
+    const winner = await Promise.race([
+      settled.then((value) => ({ value })),
+      opened.then((dialog) => ({ dialog })),
+    ]);
+    return Object.assign(winner, { settled });
+  } finally {
+    waiters.delete(wake);
+    if (!waiters.size) dialogWaiters.delete(tabId);
+  }
+}
+/* DIALOG-WATCH-END */
+
 chrome.debugger.onEvent.addListener((source, method, params) => {
   const tabId = source && source.tabId;
   if (!Number.isInteger(tabId)) return;
@@ -522,6 +584,7 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
       return;
     }
     openDialogs.set(tabId, info);
+    noteDialogOpened(tabId, info);
     return;
   }
 
@@ -979,18 +1042,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
     respond({ ok: true });
     return;
   }
-  if (msg.type === 'claim-here') {
-    const tabId = Number.isInteger(msg.tabId) ? msg.tabId : null;
-    chrome.tabs
-      .get(tabId)
-      .then((tab) => {
-        if (!tab) throw new Error('no such tab');
-        send({ event: 'claim', tabId: tab.id, url: tab.url || '', title: tab.title || '' });
-        respond({ ok: true });
-      })
-      .catch(() => respond({ ok: false }));
-    return true;
-  }
   if (msg.type === 'status') {
     respond({ connected: Boolean(socket) });
   }
@@ -1253,24 +1304,38 @@ async function click(args) {
    * never did. There the click is made in the page itself, at once. A tab on
    * screen gets the real mouse, verified, with the same fallback.
    */
+  // A click that opens an alert, confirm or prompt stops here: the page is frozen until the
+  // dialog is answered, so report the click as done and leave the dialog to browser_dialog.
+  const stoppedAtDialog = async () =>
+    Object.assign({ clicked: label, via, clickCount, button, dialogOpened: true }, await tabSummary(tabId));
   if (await pageHidden(tabId)) {
-    const hit = await domClickAt(tabId, args.frameId, x, y, { clickCount, button });
-    if (hit === null) throw Object.assign(new Error('Nothing on the page at that point could be clicked.'), { code: 'NO_ELEMENT' });
-    if (!label) label = hit;
+    const found = await untilDialog(tabId, () => domClickAt(tabId, args.frameId, x, y, { clickCount, button }));
+    if (found.dialog) return stoppedAtDialog();
+    if (found.value === null) throw Object.assign(new Error('Nothing on the page at that point could be clicked.'), { code: 'NO_ELEMENT' });
+    if (!label) label = found.value;
     via = 'dom';
   } else {
     const probed = await armInputProbe(tabId, args.frameId, button === 'right' ? 'contextmenu' : 'mousedown');
     const btn = button;
     const buttons = btn === 'right' ? 2 : btn === 'middle' ? 4 : 1;
-    await cdp(tabId, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    const mouse = (params) => untilDialog(tabId, () => cdp(tabId, 'Input.dispatchMouseEvent', params));
+    if ((await mouse({ type: 'mouseMoved', x, y })).dialog) return stoppedAtDialog();
     for (let i = 1; i <= clickCount; i++) {
-      await cdp(tabId, 'Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: btn, buttons, clickCount: i });
-      await cdp(tabId, 'Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: btn, buttons: 0, clickCount: i });
+      const pressed = await mouse({ type: 'mousePressed', x, y, button: btn, buttons, clickCount: i });
+      if (pressed.dialog) {
+        // The button is still down: let it go once the dialog is answered.
+        pressed.settled
+          .then(() => cdp(tabId, 'Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: btn, buttons: 0, clickCount: i }))
+          .catch(() => {});
+        return stoppedAtDialog();
+      }
+      if ((await mouse({ type: 'mouseReleased', x, y, button: btn, buttons: 0, clickCount: i })).dialog) return stoppedAtDialog();
     }
     if (probed && !(await inputLanded(tabId, args.frameId, beforeUrl))) {
-      const hit = await domClickAt(tabId, args.frameId, x, y, { clickCount, button });
-      if (hit === null) throw Object.assign(new Error('Nothing on the page at that point could be clicked.'), { code: 'NO_ELEMENT' });
-      if (!label) label = hit;
+      const found = await untilDialog(tabId, () => domClickAt(tabId, args.frameId, x, y, { clickCount, button }));
+      if (found.dialog) return stoppedAtDialog();
+      if (found.value === null) throw Object.assign(new Error('Nothing on the page at that point could be clicked.'), { code: 'NO_ELEMENT' });
+      if (!label) label = found.value;
       via = 'dom';
     }
   }
@@ -1670,18 +1735,87 @@ async function pressWithGesture(tabId, args) {
  *   3. the picker the upload button opens — click it, answer what it opens
  *      (TikTok builds the input for one click and throws it away).
  */
+/**
+ * The file input the caller named with `selector`, in the main page.
+ *
+ * A page can carry several file inputs (Facebook has three on its composer), and
+ * the first one in the document is not always the one the named control feeds.
+ * Returns null unless the selector matches an actual `input type=file`.
+ */
+async function namedFileInput(tabId, selector) {
+  try {
+    await cdp(tabId, 'DOM.enable');
+  } catch {}
+  const doc = await cdp(tabId, 'DOM.getDocument', { depth: 1 });
+  const hit = await cdp(tabId, 'DOM.querySelector', { nodeId: doc.root.nodeId, selector });
+  if (!hit || !hit.nodeId) return null;
+  const { node } = await cdp(tabId, 'DOM.describeNode', { nodeId: hit.nodeId });
+  if (!node || String(node.nodeName || '').toLowerCase() !== 'input') return null;
+  const flat = node.attributes || [];
+  let type = '';
+  for (let i = 0; i + 1 < flat.length; i += 2) if (flat[i] === 'type') type = String(flat[i + 1]).toLowerCase();
+  if (type !== 'file' || !Number.isInteger(node.backendNodeId)) return null;
+  return node.backendNodeId;
+}
+
+/**
+ * Reads back the file names the input holds, right after the hand-over.
+ *
+ * Chrome takes `DOM.setFileInputFiles` without complaint, and a page can drop the
+ * file straight after (its own handler, or an input it rebuilt). Reporting
+ * "uploaded" then tells the agent something that is not on the page, so the upload
+ * only counts when the input really holds the file.
+ */
+async function confirmAttached(tabId, backendNodeId, files) {
+  let names = [];
+  try {
+    const resolved = await cdp(tabId, 'DOM.resolveNode', { backendNodeId });
+    const objectId = resolved && resolved.object && resolved.object.objectId;
+    if (objectId) {
+      const read = await cdp(tabId, 'Runtime.callFunctionOn', {
+        objectId,
+        functionDeclaration: 'function () { return this.files ? Array.from(this.files, (f) => f.name) : []; }',
+        returnByValue: true,
+      });
+      const value = read && read.result && read.result.value;
+      if (Array.isArray(value)) names = value;
+    }
+  } catch {}
+  if (!names.length) {
+    throw Object.assign(
+      new Error(
+        `None of the ${files.length} file(s) is on the file input: the page dropped them, or the input could not be read back. Pass the \`selector\` of the file input the page really uses.`,
+      ),
+      { code: 'NOT_ATTACHED' },
+    );
+  }
+  return names;
+}
+
 async function uploadFiles(args) {
   const files = Array.isArray(args.files) ? args.files.filter((f) => typeof f === 'string' && f) : [];
   if (!files.length) throw Object.assign(new Error('`files` is required.'), { code: 'BAD_ARGS' });
   const tabId = await resolveTab(args.tab);
   const named = typeof args.selector === 'string' && args.selector ? args.selector : null;
 
+  // 0 — the input the caller named. Only when the selector really is a file input;
+  // otherwise the steps below apply as before.
+  if (named) {
+    const target = await namedFileInput(tabId, named).catch(() => null);
+    if (target) {
+      await cdp(tabId, 'DOM.setFileInputFiles', { files, backendNodeId: target });
+      const attached = await confirmAttached(tabId, target, files);
+      await settleAfterAction(tabId);
+      return Object.assign({ uploaded: files, attached, count: files.length, via: 'named-input' }, await tabSummary(tabId));
+    }
+  }
   // 1 — an input that is already there.
   const nodes = await fileInputNodes(tabId).catch(() => []);
   if (nodes.length) {
     await cdp(tabId, 'DOM.setFileInputFiles', { files, backendNodeId: nodes[0] });
+    const attached = await confirmAttached(tabId, nodes[0], files);
     await settleAfterAction(tabId);
-    return Object.assign({ uploaded: files, count: files.length, via: 'input' }, await tabSummary(tabId));
+    return Object.assign({ uploaded: files, attached, count: files.length, via: 'input' }, await tabSummary(tabId));
   }
 
   // 2 — nothing to write into yet: press the control the caller named.
@@ -1732,18 +1866,122 @@ async function uploadFiles(args) {
         );
       }
       await cdp(tabId, 'DOM.setFileInputFiles', { files, backendNodeId: late[0] });
+      const attached = await confirmAttached(tabId, late[0], files);
       await settleAfterAction(tabId);
-      return Object.assign({ uploaded: files, count: files.length, via: 'input' }, await tabSummary(tabId));
+      return Object.assign({ uploaded: files, attached, count: files.length, via: 'input' }, await tabSummary(tabId));
     }
 
     await answer(chooser);
+    const attached = await confirmAttached(tabId, chooser.backendNodeId, files);
     await settleAfterAction(tabId);
-    return Object.assign({ uploaded: files, count: files.length, via: 'file-chooser' }, await tabSummary(tabId));
+    return Object.assign({ uploaded: files, attached, count: files.length, via: 'file-chooser' }, await tabSummary(tabId));
   } finally {
     try {
       await cdp(tabId, 'Page.setInterceptFileChooserDialog', { enabled: false });
     } catch {}
   }
+}
+
+/* ------------------------------------------------------------- download --- */
+
+/** How long one `download` may wait for the browser to finish the file. */
+const DOWNLOAD_WAIT_MS = 5 * 60 * 1000;
+const DOWNLOAD_WAIT_MAX_MS = 15 * 60 * 1000;
+/** How long a clicked link may take to start its download. */
+const DOWNLOAD_START_MS = 20 * 1000;
+
+const downloadPause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Chrome's own download manager saves the file, so the browser's cookies and sign-in apply.
+ * The file lands where Chrome keeps downloads; the app moves it to the folder it asked for.
+ * The download folder cannot be set over chrome.debugger: Chrome refuses browser-level
+ * commands from a tab session (Page.setDownloadBehavior / Browser.setDownloadBehavior).
+ */
+async function startDownload(tabId, args) {
+  const url = typeof args.url === 'string' ? args.url.trim() : '';
+  if (url) {
+    const tab = await chrome.tabs.get(tabId);
+    let absolute = '';
+    try {
+      absolute = new URL(url, tab.url).href;
+    } catch {
+      absolute = '';
+    }
+    if (!/^https?:\/\//i.test(absolute)) {
+      throw Object.assign(new Error('`url` must be a web address (http or https).'), { code: 'BAD_ARGS' });
+    }
+    return chrome.downloads.download({ url: absolute, saveAs: false, conflictAction: 'uniquify' });
+  }
+  // A clicked link: take the first download the browser starts after the click.
+  let started = null;
+  const onCreated = (item) => {
+    if (!started) started = item;
+  };
+  chrome.downloads.onCreated.addListener(onCreated);
+  try {
+    await click({ tab: tabId, ref: args.ref, selector: args.selector, text: args.text, frameId: args.frameId });
+    const deadline = Date.now() + DOWNLOAD_START_MS;
+    while (!started && Date.now() < deadline) await downloadPause(200);
+  } finally {
+    chrome.downloads.onCreated.removeListener(onCreated);
+  }
+  if (!started) {
+    throw Object.assign(new Error('No download started: the page offers no file at that link.'), { code: 'NO_DOWNLOAD' });
+  }
+  return started.id;
+}
+
+/** Wait until the browser has the whole file, or say why it did not. */
+async function finishDownload(id, waitMs) {
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    const [item] = await chrome.downloads.search({ id });
+    if (!item) throw Object.assign(new Error('The browser lost track of the download.'), { code: 'NO_DOWNLOAD' });
+    if (item.state === 'complete') return item;
+    if (item.state === 'interrupted') {
+      throw Object.assign(
+        new Error(`The browser stopped the download${item.error ? ` (${item.error})` : ''}.`),
+        { code: 'DOWNLOAD_CANCELED' }
+      );
+    }
+    if (Date.now() >= deadline) {
+      throw Object.assign(
+        new Error(`The download is still running after ${Math.round(waitMs / 1000)}s.`),
+        { code: 'DOWNLOAD_TIMEOUT' }
+      );
+    }
+    await downloadPause(500);
+  }
+}
+
+/** Save one file the page offers. Give `url`, or the `ref` / `selector` / `text` of the link. */
+async function downloadFile(args = {}) {
+  const url = typeof args.url === 'string' ? args.url.trim() : '';
+  const linked = Boolean(args.ref || args.selector || args.text);
+  if (!url && !linked) {
+    throw Object.assign(
+      new Error('Give `url` of the file, or the `ref`, `selector` or `text` of the link that downloads it.'),
+      { code: 'BAD_ARGS' }
+    );
+  }
+  const waitMs = Math.min(Math.max(Number(args.timeoutMs) || DOWNLOAD_WAIT_MS, 5000), DOWNLOAD_WAIT_MAX_MS);
+  const tabId = await resolveTab(args.tab);
+  const id = await startDownload(tabId, args);
+  const item = await finishDownload(id, waitMs);
+  const saved = item.filename || '';
+  return {
+    tabId,
+    download: {
+      name: saved.split(/[\\/]/).pop() || '',
+      url: item.finalUrl || item.url || '',
+      state: item.state,
+      bytes: item.fileSize || item.bytesReceived || 0,
+      total: item.totalBytes || 0,
+      path: saved,
+      via: 'downloads',
+    },
+  };
 }
 
 /* ---------------------------------------------------------------- keys --- */

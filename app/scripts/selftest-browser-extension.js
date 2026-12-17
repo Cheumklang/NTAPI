@@ -35,6 +35,8 @@ function makeChrome() {
     snapshotNodes: {},
     fileInputProbe: null,
     callFunctionAnswer: { tag: 'input', type: 'file' },
+    // The file names the input holds after a hand-over (what Chrome reads back).
+    attachedNames: ['a.mp4'],
     domDocument: { root: { nodeId: 1, nodeName: '#document', children: [] } },
     chooserOnGesture: false,
     nodeId: 42,
@@ -190,8 +192,13 @@ function makeChrome() {
           return { result: { value: true } };
         }
         if (method === 'Page.captureScreenshot') return { data: 'AAAA' };
-        if (method === 'Runtime.callFunctionOn') return { result: { value: state.callFunctionAnswer } };
+        if (method === 'Runtime.callFunctionOn') {
+          // The upload read-back asks the input for its file names; anything else is a click probe.
+          if (String(params.functionDeclaration || '').includes('this.files')) return { result: { value: state.attachedNames } };
+          return { result: { value: state.callFunctionAnswer } };
+        }
         if (method === 'DOM.requestNode') return { nodeId: state.nodeId };
+        if (method === 'DOM.resolveNode') return { object: { objectId: `obj-${params.backendNodeId}` } };
         if (method === 'DOM.setFileInputFiles') return {};
         if (method === 'DOM.getDocument') return state.domDocument;
         if (method === 'Page.setInterceptFileChooserDialog') return {};
@@ -468,7 +475,7 @@ async function main() {
   const framedPress = cdpCalls('Input.dispatchMouseEvent').filter((c) => c.payload.params.type === 'mousePressed');
   check('a framed click presses at the located point', framedPress[framedPress.length - 1].payload.params.x === 12);
 
-  // --- the app is shown every real tab, and may claim one ---
+  // --- the app is shown every real tab; nothing is handed over ---
   state.allTabs = [
     { id: 3, windowId: 1, active: true, pinned: false, audible: false, url: 'https://ads.google.com/aw', title: 'Google Ads' },
     // groupId 5: the agent's own group from the open calls above.
@@ -481,7 +488,7 @@ async function main() {
   check('the user window tabs are not flagged', real.tabs.find((t) => t.id === 3).agent === false);
 
   await handle('tabs-real', { focus: true, tab: 3 });
-  check('handing a tab over brings it to the front', calls.some((c) => c.name === 'tabs.update' && c.payload.id === 3 && c.payload.active === true));
+  check('focusing a tab brings it to the front', calls.some((c) => c.name === 'tabs.update' && c.payload.id === 3 && c.payload.active === true));
   check('and focuses the window it lives in', calls.some((c) => c.name === 'windows.update' && c.payload.id === 1 && c.payload.focused === true));
 
   const ws = sockets[sockets.length - 1];
@@ -489,17 +496,6 @@ async function main() {
   if (ws.onopen) ws.onopen();
   ws.onmessage({ data: JSON.stringify({ type: 'hello', ok: true }) });
   ws.sent.length = 0;
-  dispatchMessage({ type: 'claim-here', tabId: 3 });
-  await new Promise((r) => setTimeout(r, 0));
-  const claimFrame = ws.sent.map((s) => JSON.parse(s)).find((f) => f.event === 'claim');
-  check('the popup hands a tab over to the app', Boolean(claimFrame) && claimFrame.tabId === 3, JSON.stringify(ws.sent));
-  check('the hand-over carries the tab url and title', claimFrame.url === 'https://ads.google.com/aw' && claimFrame.title === 'Google Ads');
-
-  ws.sent.length = 0;
-  dispatchMessage({ type: 'claim-here', tabId: 999 });
-  await new Promise((r) => setTimeout(r, 0));
-  check('handing over an unknown tab sends nothing', !ws.sent.some((s) => JSON.parse(s).event === 'claim'));
-
   const status = dispatchMessage({ type: 'status' });
   check('the popup can ask whether it is connected', status && status.connected === true);
 
@@ -597,6 +593,39 @@ async function main() {
   const stuck = loadWorker();
   stuck.state.callFunctionAnswer = { tag: 'div', type: '' };
   check('no input and no button is NO_FILE_INPUT', (await expectError(() => stuck.handle('upload', { files: ['C:\\a.mp4'] }))) === 'NO_FILE_INPUT');
+
+  // --- upload: only what the input really holds is reported as uploaded ---
+  // Chrome takes the hand-over without complaint, and a page can drop the file right
+  // after. The bridge reads the input back and refuses to say "uploaded" when it is empty.
+  const uploadDom = {
+    root: {
+      nodeId: 1,
+      nodeName: '#document',
+      children: [{ nodeId: 9, nodeName: 'INPUT', backendNodeId: 42, attributes: ['type', 'file'] }],
+    },
+  };
+  const dropped = loadWorker();
+  dropped.state.domDocument = uploadDom;
+  dropped.state.attachedNames = [];
+  check(
+    'an input that ends up holding no file is an error, not an upload',
+    (await expectError(() => dropped.handle('upload', { files: ['C:\\clips\\a.mp4'] }))) === 'NOT_ATTACHED',
+  );
+  check(
+    'the bridge reads the input back by the node it wrote to',
+    dropped.calls.some(
+      (c) => c.name === 'cdp' && c.payload.method === 'DOM.resolveNode' && c.payload.params.backendNodeId === 42,
+    ),
+  );
+  const readBack = loadWorker();
+  readBack.state.domDocument = uploadDom;
+  readBack.state.attachedNames = ['a.mp4'];
+  const confirmed = await readBack.handle('upload', { files: ['C:\\clips\\a.mp4'] });
+  check(
+    'a confirmed upload reports the file names the input holds',
+    JSON.stringify(confirmed.attached) === '["a.mp4"]',
+    JSON.stringify(confirmed),
+  );
 
   // --- snapshot: the hidden input is reported ---
   const prober = loadWorker();

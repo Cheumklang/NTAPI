@@ -11,7 +11,8 @@
     "scripting",
     "storage",
     "alarms",
-    "windows"
+    "windows",
+    "downloads"
   ],
   "host_permissions": [
     "<all_urls>"

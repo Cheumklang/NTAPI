@@ -152,7 +152,7 @@ console.log('\nAll approval UI checks passed');
 check('the activity strip exists', /id="activityStrip"/.test(html));
 check('it has no "show the tab" button', !/id="activityFocus"/.test(html));
 check('the renderer does not wire a removed button', !/activityFocus/.test(appJs));
-check('the strip still has its Stop control', /id="activityStop"/.test(html));
+check('the strip has no Stop control: hand-over mode is gone', !/id="activityStop"/.test(html));
 check('the strip sits inside the status row', /class="status-row"[\s\S]*id="activityStrip"/.test(html));
 check('the strip is hidden until there is activity', /id="activityStrip"[^>]*hidden/.test(html));
 

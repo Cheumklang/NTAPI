@@ -73,6 +73,7 @@ const BROWSER_TOOLS = {
   browser_scroll: { write: false, cmd: 'scroll' },
   browser_open: { write: true, cmd: 'open' },
   browser_upload: { write: true, cmd: 'upload' },
+  browser_download: { write: true, cmd: 'download' },
   browser_goto: { write: true, cmd: 'goto' },
   browser_click: { write: true, cmd: 'click' },
   browser_type: { write: true, cmd: 'type' },
@@ -168,7 +169,6 @@ function createBrowserBridge(options = {}) {
   const pending = new Map();
   const listeners = new Set();
 
-  let claims = null;
   const activityListeners = new Set();
   const extensionEventListeners = new Set();
 
@@ -195,11 +195,6 @@ function createBrowserBridge(options = {}) {
   function onStatus(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
-  }
-
-  /** The claim store decides which tabs the agent may touch at all. */
-  function setClaims(next) {
-    claims = next || null;
   }
 
   function onActivity(fn) {
@@ -238,81 +233,11 @@ function createBrowserBridge(options = {}) {
   }
 
   /**
-   * Which tab a call may act on.
-   *
-   * There are exactly two kinds of tab the agent may touch: one the user handed
-   * over, and one it opened itself. An explicit tab id is honoured only for
-   * those; every other id is refused, which is the whole difference between
-   * "the agent may act" and "the agent may act anywhere".
-   *
-   * The tab the agent opened only became usable after it found out that opening
-   * a site the user had not handed over left it with a tab it could not read
-   * back (`NOT_CLAIMED` on the very snapshot that followed the `open`).
+   * Which tab a call acts on. Any tab the user has open may be named. A call that
+   * names none goes to the tab the extension picks: the one the user is looking at.
    */
-  /**
-   * With more than one tab in hand, "the current tab" is a guess, and a guess
-   * lands on the wrong page. Those calls must name the tab: the error lists
-   * what is available so the next call can name one straight away.
-   */
-  function ambiguityFor(argsTab, input) {
-    if (Number.isInteger(argsTab) || Array.isArray(input.tabs)) return null;
-    const held = claims && typeof claims.list === 'function' ? claims.list() : [];
-    const owned = claims && typeof claims.ownedList === 'function' ? claims.ownedList() : [];
-    const known = new Set(held.map((entry) => entry.tabId));
-    const candidates = [
-      ...held.map((entry) => ({ id: entry.tabId, title: entry.title || entry.url || '' })),
-      ...owned
-        .filter((entry) => !known.has(entry.tabId))
-        .map((entry) => ({ id: entry.tabId, title: entry.title || entry.url || '' })),
-    ];
-    if (candidates.length < 2) return null;
-    const names = candidates.map((entry) => `${entry.id}${entry.title ? ` (${entry.title})` : ''}`).join(', ');
-    return `The agent is holding ${candidates.length} tabs, so it must say which one: pass \`tab\`. Available: ${names}.`;
-  }
-
   function targetFor(argsTab) {
-    const held = claims && typeof claims.list === 'function' ? claims.list() : [];
-    const isOwned = (id) => Boolean(claims && typeof claims.isOwned === 'function' && claims.isOwned(id));
-    if (Number.isInteger(argsTab)) {
-      if (!held.some((entry) => entry.tabId === argsTab) && !isOwned(argsTab)) {
-        return {
-          ok: false,
-          code: 'NOT_CLAIMED',
-          message: held.length
-            ? `That tab was not handed to the agent. It is holding ${held.length} tab(s), and only those can be used.`
-            : 'No tab is handed over yet, so there is nothing to read. This does not mean Chrome is unavailable: call browser_open with the URL to get a tab of your own, or ask the user to hand one over. Never report this as "Chrome cannot be opened".',
-        };
-      }
-      return { ok: true, tabId: argsTab };
-    }
-    const newest = claims && typeof claims.get === 'function' ? claims.get() : null;
-    if (newest) return { ok: true, tabId: newest.tabId };
-    const own = claims && typeof claims.lastOwned === 'function' ? claims.lastOwned() : null;
-    return { ok: true, tabId: own ? own.tabId : null };
-  }
-
-  /**
-   * A tab the agent opened is its own to work in, and a tab it closed is gone.
-   * Recorded here rather than in the extension: the app is the side that has to
-   * decide whether a later `read` or `click` may touch that tab.
-   */
-  function rememberOwnership(cmd, args, result) {
-    if (!claims) return;
-    try {
-      if (cmd === 'open' && result && Number.isInteger(result.tabId) && typeof claims.own === 'function') {
-        claims.own({ tabId: result.tabId, url: result.url, title: result.title });
-        return;
-      }
-      if (cmd === 'close' && typeof claims.disown === 'function') {
-        const batch = result && Array.isArray(result.closed) ? result.closed : null;
-        if (batch) {
-          for (const entry of batch) if (Number.isInteger(entry && entry.tabId)) claims.disown(entry.tabId);
-          return;
-        }
-        const id = result && Number.isInteger(result.tabId) ? result.tabId : args && args.tab;
-        if (Number.isInteger(id)) claims.disown(id);
-      }
-    } catch {}
+    return { ok: true, tabId: Number.isInteger(argsTab) ? argsTab : null };
   }
 
   function prepareAudit() {
@@ -467,23 +392,6 @@ function createBrowserBridge(options = {}) {
     });
   }
 
-  /**
-   * Tab listings come back from Chrome knowing nothing about hand-over; the app
-   * is what knows. Marking them here means `browser_find_tab` answers the whole
-   * question "which tab is it, and may I use it" in one call.
-   */
-  function annotateTabs(result) {
-    if (!result || !Array.isArray(result.tabs)) return result;
-    const held = claimedTabs().map((entry) => entry.tabId);
-    const mine = claims && typeof claims.ownedList === 'function' ? claims.ownedList().map((t) => t.tabId) : [];
-    return {
-      ...result,
-      handedOver: held,
-      openedByAgent: mine,
-      tabs: result.tabs.map((tab) => ({ ...tab, claimed: held.includes(tab.id), owned: mine.includes(tab.id) })),
-    };
-  }
-
   function call(cmd, args, { timeoutMs = 15000 } = {}) {
     if (!server) return Promise.reject(bridgeError('DISABLED', 'Browser control is turned off.'));
     if (!connected || !socket) {
@@ -491,52 +399,11 @@ function createBrowserBridge(options = {}) {
     }
 
     const input = args && typeof args === 'object' ? { ...args } : {};
-    const isOwned = (id) => Boolean(claims && typeof claims.isOwned === 'function' && claims.isOwned(id));
-    /*
-     * `open` is how the agent gets a tab of its own, in the collapsed NTAPI
-     * group. It used to be given the handed-over tab as its default, so every
-     * "open a new page" turned the user's own tab into the agent's workspace:
-     * one tab of theirs went Facebook -> YouTube -> TikTok (2026-11-28). Now it
-     * only ever reuses a tab the agent itself opened; anything else opens fresh.
-     */
-    if (cmd === 'open' && Number.isInteger(input.tab) && !isOwned(input.tab)) delete input.tab;
-    // Listing tabs is how the agent finds out what it may name, so it must never
-    // be the command that is refused for not naming one.
-    if (!TABLESS_COMMANDS.has(cmd)) {
-      const ambiguous = ambiguityFor(input.tab, input);
-      if (ambiguous) return Promise.reject(bridgeError('AMBIGUOUS_TAB', ambiguous));
-    }
+    // Opening a page always makes a tab of its own: a tab named here is never reused for `open`.
+    if (cmd === 'open') delete input.tab;
     const target =
       cmd === 'open' ? { ok: true, tabId: Number.isInteger(input.tab) ? input.tab : null } : targetFor(input.tab);
     if (!target.ok) return Promise.reject(bridgeError(target.code, target.message));
-    /*
-     * With no tab in hand the extension falls back to whatever tab the user is
-     * looking at. That is exactly the tab the agent must never touch unasked.
-     */
-    if (claims && target.tabId === null && !TABLESS_COMMANDS.has(cmd) && !Array.isArray(input.tabs)) {
-      return Promise.reject(
-        bridgeError(
-          'NO_TAB',
-          'The agent has no tab yet. Call browser_open with the URL: it opens a tab of its own in the NTAPI group. The tab the user is looking at is never used unless they hand it over.'
-        )
-      );
-    }
-    // A handed-over tab is lent for its own site. Anywhere else belongs in the
-    // agent's own tab, so the user's tab is not walked off to other sites.
-    if (
-      cmd === 'goto' &&
-      !isOwned(target.tabId) &&
-      claims &&
-      typeof claims.leavesSite === 'function' &&
-      claims.leavesSite(input.url, target.tabId)
-    ) {
-      return Promise.reject(
-        bridgeError(
-          'LEAVES_SITE',
-          "That tab belongs to the user and was handed over for its own site only. Open the other site with browser_open: it gets a tab of the agent's own in the NTAPI group."
-        )
-      );
-    }
     if (cmd === 'upload') {
       const checked = checkUploadFiles(input.files);
       if (!checked.ok) return Promise.reject(bridgeError(checked.code, checked.message));
@@ -547,7 +414,6 @@ function createBrowserBridge(options = {}) {
     seq += 1;
     const id = seq;
     const ws = socket;
-    const claimed = claims && typeof claims.get === 'function' ? claims.get() : null;
 
     // Every command is recorded, not just the ones that change a page: the log
     // and the activity strip are the only witnesses to what the agent read as
@@ -568,7 +434,7 @@ function createBrowserBridge(options = {}) {
         ts: new Date().toISOString(),
         cmd,
         tabId,
-        host: hostOf(callArgs.url || (claimed ? claimed.url : '')),
+        host: hostOf(callArgs.url || ''),
         ref: callArgs.ref ?? null,
         selector: callArgs.selector ?? null,
         ok,
@@ -584,9 +450,8 @@ function createBrowserBridge(options = {}) {
       }, timeoutMs);
       pending.set(id, {
         resolve: (result) => {
-          rememberOwnership(cmd, callArgs, result);
           record(true);
-          resolve(cmd === 'tabs-real' ? annotateTabs(result) : result);
+          resolve(result);
         },
         reject: (err) => {
           record(false, err);
@@ -605,24 +470,12 @@ function createBrowserBridge(options = {}) {
     });
   }
 
-  /** The tab the user handed over most recently, or null. Read live: a claim can change mid-turn. */
-  function claimedTab() {
-    return claims && typeof claims.get === 'function' ? claims.get() : null;
-  }
-
-  /** Every tab handed over, newest last. */
-  function claimedTabs() {
-    return claims && typeof claims.list === 'function' ? claims.list() : [];
-  }
 
   return {
     start,
     stop,
     status,
     call,
-    setClaims,
-    claimedTab,
-    claimedTabs,
     targetFor,
     onActivity,
     onExtensionEvent,
