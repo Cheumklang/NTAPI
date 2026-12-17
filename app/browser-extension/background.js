@@ -1298,6 +1298,7 @@ async function click(args) {
   const beforeUrl = await currentUrl(tabId);
   await showPointer(tabId, args.frameId, x, y, button === 'right' ? 'right' : clickCount > 1 ? 'double' : 'click');
   let via = 'mouse';
+  let domTarget;
   /*
    * A background tab is where the agent normally works, and Chrome holds
    * trusted input for a hidden page — a click took six seconds to land, or
@@ -1312,7 +1313,8 @@ async function click(args) {
     const found = await untilDialog(tabId, () => domClickAt(tabId, args.frameId, x, y, { clickCount, button }));
     if (found.dialog) return stoppedAtDialog();
     if (found.value === null) throw Object.assign(new Error('Nothing on the page at that point could be clicked.'), { code: 'NO_ELEMENT' });
-    if (!label) label = found.value;
+    domTarget = found.value;
+    if (!label) label = domTarget;
     via = 'dom';
   } else {
     const probed = await armInputProbe(tabId, args.frameId, button === 'right' ? 'contextmenu' : 'mousedown');
@@ -1335,7 +1337,8 @@ async function click(args) {
       const found = await untilDialog(tabId, () => domClickAt(tabId, args.frameId, x, y, { clickCount, button }));
       if (found.dialog) return stoppedAtDialog();
       if (found.value === null) throw Object.assign(new Error('Nothing on the page at that point could be clicked.'), { code: 'NO_ELEMENT' });
-      if (!label) label = found.value;
+      domTarget = found.value;
+      if (!label) label = domTarget;
       via = 'dom';
     }
   }
@@ -1357,7 +1360,12 @@ async function click(args) {
     }
   }
   await settleAfterAction(tabId, beforeUrl, mayNavigate);
-  return Object.assign({ clicked: label, via, clickCount, button }, await tabSummary(tabId));
+  const result = { clicked: label, via, clickCount, button };
+  if (via === 'dom') {
+    result.actualTarget = domTarget;
+    result.outcome = 'event_dispatched_effect_unverified';
+  }
+  return Object.assign(result, await tabSummary(tabId));
 }
 
 /* --------------------------------------------------------------- hover --- */

@@ -12,8 +12,9 @@ function setStatus(text, kind) {
 
 async function refresh() {
   const reply = await chrome.runtime.sendMessage({ type: 'status' }).catch(() => null);
-  if (reply && reply.connected) setStatus('Browser control is on.', 'ok');
-  else setStatus('Browser control is off.', 'bad');
+  if (!reply) setStatus('The extension could not check its connection. Reopen this popup to retry.', 'bad');
+  else if (reply.connected) setStatus('Connected to the NTAPI browser bridge.', 'ok');
+  else setStatus('Disconnected. Open NTAPI and enable browser control, then check again.', 'bad');
 }
 
 refresh();
