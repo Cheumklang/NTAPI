@@ -114,7 +114,14 @@ function launcher(map) {
 
   const firefoxBin = executable('firefox', '#!/bin/sh\nexit 0\n');
   const fakePath = { PATH: `${bin}:/usr/bin:/bin` };
-  check('a browser is found in PATH', commandPath('firefox', [], fakePath) === firefoxBin);
+  if (process.platform === 'win32') {
+    // Windows paths carry a drive colon, so this POSIX PATH value cannot be
+    // split the way the Linux resolver does; the fallback tests below still
+    // use the explicit pathDirs entries.
+    console.log('SKIP a browser is found in PATH: Windows uses the shell, not PATH splitting');
+  } else {
+    check('a browser is found in PATH', commandPath('firefox', [], fakePath) === firefoxBin);
+  }
   check('a browser that is not installed is not invented', commandPath('no-such-browser-zz', [], fakePath) === '');
   check('an absolute path that is gone is not invented', commandPath('/nope/browser', [], fakePath) === '');
 
@@ -294,24 +301,30 @@ function launcher(map) {
 
   /* ------------------------- watching a real launcher ------------------------- */
 
-  const ok = await startProgram('/bin/true', url, { waitMs: 400 });
-  check('a launcher that exits 0 counts as started', ok.ok === true, JSON.stringify(ok));
+  if (process.platform === 'win32') {
+    // startProgram runs only on Linux (Windows opens links through the shell),
+    // and shell-script fixtures cannot be spawned directly on Windows.
+    console.log('SKIP real launcher checks: Windows opens links through the shell');
+  } else {
+    const ok = await startProgram('/bin/true', url, { waitMs: 400 });
+    check('a launcher that exits 0 counts as started', ok.ok === true, JSON.stringify(ok));
 
-  const broken = executable('broken-browser', "#!/bin/sh\necho 'snap-confine is packaged without necessary permissions' >&2\nexit 1\n");
-  const bad = await startProgram(broken, url, { waitMs: 400 });
-  check('a launcher that exits non-zero is a failure', bad.ok === false, JSON.stringify(bad));
-  check(
-    'its stderr is kept, because that is the only explanation the person can act on',
-    /snap-confine/.test(String(bad.error)),
-    String(bad.error)
-  );
+    const broken = executable('broken-browser', "#!/bin/sh\necho 'snap-confine is packaged without necessary permissions' >&2\nexit 1\n");
+    const bad = await startProgram(broken, url, { waitMs: 400 });
+    check('a launcher that exits non-zero is a failure', bad.ok === false, JSON.stringify(bad));
+    check(
+      'its stderr is kept, because that is the only explanation the person can act on',
+      /snap-confine/.test(String(bad.error)),
+      String(bad.error)
+    );
 
-  const gone = await startProgram(path.join(tmp, 'not-here-browser'), url, { waitMs: 400 });
-  check('a program that does not exist is a failure, not a crash', gone.ok === false && /ENOENT/.test(String(gone.error)));
+    const gone = await startProgram(path.join(tmp, 'not-here-browser'), url, { waitMs: 400 });
+    check('a program that does not exist is a failure, not a crash', gone.ok === false && /ENOENT/.test(String(gone.error)));
 
-  const slow = executable('slow-browser', '#!/bin/sh\nsleep 5\n');
-  const alive = await startProgram(slow, url, { waitMs: 300 });
-  check('a browser still running after the grace period counts as started', alive.ok === true, JSON.stringify(alive));
+    const slow = executable('slow-browser', '#!/bin/sh\nsleep 5\n');
+    const alive = await startProgram(slow, url, { waitMs: 300 });
+    check('a browser still running after the grace period counts as started', alive.ok === true, JSON.stringify(alive));
+  }
 
   fs.rmSync(tmp, { recursive: true, force: true });
 

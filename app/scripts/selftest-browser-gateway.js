@@ -158,7 +158,11 @@ function request(port, { method = 'GET', path: p = '/health', token, body, heade
       return -1;
     }
   })();
-  check('only the person\u2019s own account can read the descriptor', mode === 0o600, `mode ${mode.toString(8)}`);
+  if (process.platform === 'win32') {
+    console.log('SKIP the descriptor mode check: Windows protects the data folder with ACLs, not POSIX bits');
+  } else {
+    check('only the person\u2019s own account can read the descriptor', mode === 0o600, `mode ${mode.toString(8)}`);
+  }
 
   const noToken = await request(started.port);
   check('a request without the token is refused', noToken.status === 401 && noToken.body.code === 'UNAUTHORIZED', JSON.stringify(noToken.body));
