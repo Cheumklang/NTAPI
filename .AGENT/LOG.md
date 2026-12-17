@@ -5612,3 +5612,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - รวมงานค้าง: daemon/CLI/gateway ควบคุมเบราว์เซอร์เต็มสิทธิ์โดยไม่ต้องเปิดแอป · ดาวน์โหลด/อัปโหลดจริง · ซ่อน alert + อนุมัติ 3 ตัวเลือก · ตัดระบบมอบแท็บ/ปุ่มเปิดปิด · หน้าล็อกหลายโปรไฟล์ (ภาษา รูป ไอคอน ความสูง dynamic) · ตัวเรียกใช้ `app/bin/ntapi-browser` + เดสก์ท็อปเอนทรี Linux
 - ตรวจก่อน commit: `npm test` 153 ไฟล์ผ่าน (exit 0) · `check:sara` ok · `provenance verify` OK 704 entries / 392 files
 - ขั้นถัดไป: commit + tag v0.9.33 + push → CI/Release/Prune → ตรวจ artifact + record-release/anchor/verify
+
+## 2026-12-17 (Ubuntu 26.04) — ปล่อย v0.9.33 สำเร็จ
+- bump 0.9.32 → 0.9.33 · commit `d2089b6` (+ hook `0b7b686`) · tag `v0.9.33` · push `origin HEAD v0.9.33`
+- Release 49956221717 ✅ · Prune 49956574362 ✅ เหลือ release/tag `v0.9.33` รุ่นเดียว · `NTAPI-Setup-0.9.33.exe` 230,289,970 bytes · sha256 `9d50a6feccd8c90958e254a75c69c37c47b87c9e4e614144bae8e9e0716702d4` (โหลดมาตรวจเองแล้วตรง) · `latest.yml` ชี้ 0.9.33
+- CI 49956221886 ล้มเฉพาะ Windows (selftest-open-url PATH/launcher + selftest-browser-gateway descriptor mode) → แก้ `3ac0f76` (+ hook `3714ca2`) ให้ข้ามเช็กเฉพาะ POSIX บน Windows · CI 49957004137 ✅
+- PROVENANCE record-release 708 + anchor + verify OK 708 entries / 394 files
+- ยังไม่ได้ลอง Windows/หน้าจอจริง

@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-16T15:18:12.751Z
-entries 674
-head_hash 62b94fd02a084b3ef4571ccc46254cd724a16d3e9ed32960025290d9bbe284fd
-git 85eb11d1d19fcebb79dbb24b144fd6fee4537fc3
+updated 2026-12-17T02:14:55.303Z
+entries 708
+head_hash 3720af375f732ef2bff87a1884d141267d402a136ec675cabe79cc0da5391d4a
+git 3714ca2d95bae0025bfd85c69ccac071086eaf9c
 
 latest entries:
-  #667 2026-12-16T13:33:18.229Z session — ตัด Windows VM ออกจากกฎตามที่ผู้ใช้ยืนยันว่าเลิกใช้
-  #668 2026-12-16T14:04:10.770Z release — Released version 0.9.31
-  #669 2026-12-16T14:04:40.218Z commit — internal: บันทึก PROVENANCE ของรุ่น 0.9.31
-  #670 2026-12-16T14:30:36.398Z session — เพิ่มระบบแยกโปรไฟล์ผู้ใช้และล็อกด้วยรหัสผ่าน (ยังไม่ commit/ไม่ bump 0.9.31)
-  #671 2026-12-16T14:43:09.767Z session — เพิ่มรูปโปรไฟล์แยกตามบัญชีและแสดงบนหน้าล็อกอิน (ยังไม่ commit/ไม่ bump 0.9.31)
-  #672 2026-12-16T14:58:35.042Z session — Working session 01a27ed5-424c-751d-8004-1b95cff27951
-  #673 2026-12-16T15:07:27.167Z commit — เพิ่มโปรไฟล์ผู้ใช้หลายคนพร้อมหน้าล็อก รูปประจำโปรไฟล์ และใช้หรือไม่ใช้รหัสผ่านก็ได้
-  #674 2026-12-16T15:18:12.675Z release — Released version 0.9.32
+  #701 2026-12-17T01:00:00.033Z session — เปลี่ยนข้อความป็อปอัปส่วนขยายเป็นภาษาอังกฤษสั้น ๆ (หัวข้อ NTAPI Browser Control, สถานะ on/off) เทสต์ popup และ extension ผ่าน ชื่อ manifest ยังไม่เปลี่ยน
+  #702 2026-12-17T01:10:27.954Z session — ตัดปุ่มเปิดปิดควบคุมเบราว์เซอร์ เหลือแถวส่วนขยายแถวเดียว เริ่มแอปแล้วเปิดควบคุมเสมอ npm test ผ่าน 153 ไฟล์
+  #703 2026-12-17T01:50:06.122Z session — อัปโหลดต้องอ่านค่ากลับจาก input ก่อนรายงานสำเร็จ (NOT_ATTACHED) เพิ่ม 3 เทสต์ที่ล้มก่อนแก้ npm test ผ่าน 153 ไฟล์
+  #704 2026-12-17T01:53:30.929Z session — ทดสอบอัปโหลดใน Vivaldi: หน้าเก็บไฟล์ผ่าน หน้าล้างไฟล์ได้ NOT_ATTACHED ปิดแท็บทดสอบและหยุด daemon ที่เปิดเอง
+  #705 2026-12-17T02:00:38.481Z session — prepare release v0.9.33: commit pending browser control, upload/download, profile lock screen work; tests passed
+  #706 2026-12-17T02:00:39.556Z commit — ควบคุมเบราว์เซอร์เต็มรูปแบบได้โดยไม่ต้องเปิดแอป · อัปโหลดและดาวน์โหลดไฟล์จริง · หน้าล็อกหลายโปรไฟล์ใช้ภาษาที่ตั้งไว้ รูปและขนาดหน้าต่างพอดี
+  #707 2026-12-17T02:10:23.651Z commit — internal: แก้เทสต์ launcher กับ descriptor ให้ข้ามเช็กเฉพาะ POSIX บน Windows
+  #708 2026-12-17T02:14:55.161Z release — Released version 0.9.33

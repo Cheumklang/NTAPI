@@ -1,0 +1,6 @@
+date 2026-12-17T02:14:55.303Z
+entries 708
+head_seq 708
+head_hash 3720af375f732ef2bff87a1884d141267d402a136ec675cabe79cc0da5391d4a
+git_head 3714ca2d95bae0025bfd85c69ccac071086eaf9c
+verify must print this head_hash
