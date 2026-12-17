@@ -5619,3 +5619,20 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - CI 49956221886 ล้มเฉพาะ Windows (selftest-open-url PATH/launcher + selftest-browser-gateway descriptor mode) → แก้ `3ac0f76` (+ hook `3714ca2`) ให้ข้ามเช็กเฉพาะ POSIX บน Windows · CI 49957004137 ✅
 - PROVENANCE record-release 708 + anchor + verify OK 708 entries / 394 files
 - ยังไม่ได้ลอง Windows/หน้าจอจริง
+
+## 2026-12-17 — รีแอคชันของ Agent ใต้ข้อความผู้ใช้ + ตรวจข้อความเก่ากลับมา
+- ผู้ใช้สั่งทำรีแอคชัน (ตามที่เห็นใน ChatGPT) และถามเรื่องโทเคน (ประมาณการ: เครื่องมือ 1 รายการต่อคำขอ + 1 รอบเรียกเมื่อใช้ · ประกาศเฉพาะเมื่อมี callback)
+- เพิ่ม: src/chat-reactions.js (ใหม่), chat_react ใน ntapi-bridge, reactToTurn + ใส่ reaction กลับตอนวาดประวัติใน main, onReaction ใน preload, ชิปใน renderer, CSS, selftest-chat-reaction.js (ใหม่)
+- แก้เช็กเดิม: selftest-image-viewer.js ขยาย regex ให้รับ `reaction: m.reaction` (เช็กจับข้อความเรียกทั้งบรรทัด)
+- เทสต์: chat-reaction 33 PASS · image-viewer 71 PASS · npm test = all 154 offline test scripts passed (รอบแรกมี 1 ล้มจากเช็กข้างบน แก้แล้วรันใหม่)
+- ยังไม่ได้: เปิดแอปดูชิปจริง · ให้ Agent เรียก chat_react ในเซสชันจริง · Windows
+- ข้อความเก่ากลับมาแล้วหาย: ไล่โค้ดแล้วยังไม่พบสาเหตุ (ดูรายละเอียดใน HANDOFF) ต้องให้ผู้ใช้บอกขั้นตอนที่ทำให้เกิด
+- ผู้ใช้ทดสอบรีแอคชันในแอปจริงแล้ว ทำงานได้ (ชิปขึ้นใต้ข้อความผู้ใช้) · ยังไม่ commit ไม่ bump · ยังค้าง: ข้อความเก่ากลับมาแล้วหาย
+
+## 2026-12-17 (Ubuntu 26.04) — ปล่อย v0.9.34: รีแอคชัน + ปรับส่วนขยาย + กันคีย์หาย
+- push 4 คอมมิตเดิมขึ้น origin/master (`c359d10`) · CI 50006350367 ผ่าน
+- commit เอกสาร gateway/CLAUDE.md (`48346d5`) · ส่วนขยาย (`8be6d77`) · รีแอคชัน (`8cd4af9`) · bump 0.9.34 (`b107ae7`) · tag `v0.9.34`
+- extension: คลิก DOM คืน `actualTarget` + `outcome: event_dispatched_effect_unverified` · popup รายงาน Connected/Disconnected/ตรวจไม่ได้ + `ntapi-browser health` · helper h2 audit ผ่าน
+- เทสต์: npm test 154 ไฟล์ผ่าน · check:sara ok · selftest-browser-extension 83 PASS · selftest-browser-popup / selftest-chat-reaction ผ่าน
+- CI 50008642910 ✅ · Release 50008642726 ✅ · Prune 50009076788 ✅ เหลือ v0.9.34 รุ่นเดียว · exe 230,299,914 bytes · sha256 0fc08b55184f4052f6ead4c20a2e44c9e48f25b950526e33b58b37d3afb5899b (โหลดตรวจแล้วตรง) · latest.yml 0.9.34 · PROVENANCE 720 + anchor + verify OK 720 entries / 399 files
+- ยังไม่ได้ลอง Windows/หน้าจอจริง · บั๊กเก่าที่ยังเปิด: ข้อความเก่ากลับมาแล้วหาย, คลิก external ไม่มีกล่องอนุมัติ, ref/claim หลังปิดแอป

@@ -4,3 +4,9 @@ head_seq 708
 head_hash 3720af375f732ef2bff87a1884d141267d402a136ec675cabe79cc0da5391d4a
 git_head 3714ca2d95bae0025bfd85c69ccac071086eaf9c
 verify must print this head_hash
+date 2026-12-17T08:23:00.903Z
+entries 720
+head_seq 720
+head_hash fd0acb1c5a3ba5228ecbb8e4d01125c16117e5122d5f1e5b5acc75464af76798
+git_head e9be83cfda1988f12d1d17660fe102395ce5e0b3
+verify must print this head_hash

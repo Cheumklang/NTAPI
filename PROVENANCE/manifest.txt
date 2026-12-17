@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-17T02:14:55.303Z
-entries 708
-head_hash 3720af375f732ef2bff87a1884d141267d402a136ec675cabe79cc0da5391d4a
-git 3714ca2d95bae0025bfd85c69ccac071086eaf9c
+updated 2026-12-17T08:23:00.903Z
+entries 720
+head_hash fd0acb1c5a3ba5228ecbb8e4d01125c16117e5122d5f1e5b5acc75464af76798
+git e9be83cfda1988f12d1d17660fe102395ce5e0b3
 
 latest entries:
-  #701 2026-12-17T01:00:00.033Z session — เปลี่ยนข้อความป็อปอัปส่วนขยายเป็นภาษาอังกฤษสั้น ๆ (หัวข้อ NTAPI Browser Control, สถานะ on/off) เทสต์ popup และ extension ผ่าน ชื่อ manifest ยังไม่เปลี่ยน
-  #702 2026-12-17T01:10:27.954Z session — ตัดปุ่มเปิดปิดควบคุมเบราว์เซอร์ เหลือแถวส่วนขยายแถวเดียว เริ่มแอปแล้วเปิดควบคุมเสมอ npm test ผ่าน 153 ไฟล์
-  #703 2026-12-17T01:50:06.122Z session — อัปโหลดต้องอ่านค่ากลับจาก input ก่อนรายงานสำเร็จ (NOT_ATTACHED) เพิ่ม 3 เทสต์ที่ล้มก่อนแก้ npm test ผ่าน 153 ไฟล์
-  #704 2026-12-17T01:53:30.929Z session — ทดสอบอัปโหลดใน Vivaldi: หน้าเก็บไฟล์ผ่าน หน้าล้างไฟล์ได้ NOT_ATTACHED ปิดแท็บทดสอบและหยุด daemon ที่เปิดเอง
-  #705 2026-12-17T02:00:38.481Z session — prepare release v0.9.33: commit pending browser control, upload/download, profile lock screen work; tests passed
-  #706 2026-12-17T02:00:39.556Z commit — ควบคุมเบราว์เซอร์เต็มรูปแบบได้โดยไม่ต้องเปิดแอป · อัปโหลดและดาวน์โหลดไฟล์จริง · หน้าล็อกหลายโปรไฟล์ใช้ภาษาที่ตั้งไว้ รูปและขนาดหน้าต่างพอดี
-  #707 2026-12-17T02:10:23.651Z commit — internal: แก้เทสต์ launcher กับ descriptor ให้ข้ามเช็กเฉพาะ POSIX บน Windows
-  #708 2026-12-17T02:14:55.161Z release — Released version 0.9.33
+  #713 2026-12-17T06:55:37.206Z commit — internal: บันทึก PROVENANCE ของงานคืนคีย์ผู้ให้บริการ
+  #714 2026-12-17T07:17:32.852Z session — รีแอคชันของ Agent ใต้ข้อความผู้ใช้ (chat_react) เก็บตามเทิร์น แก้เช็กข้อความตรงตัวใน selftest-image-viewer npm test ผ่าน 154 ไฟล์
+  #715 2026-12-17T07:20:27.354Z session — ผู้ใช้ทดสอบรีแอคชัน chat_react ในแอปจริงแล้ว ทำงานได้
+  #716 2026-12-17T08:12:37.716Z commit — internal: เพิ่มวิธีตรวจ gateway และ CLAUDE.md
+  #717 2026-12-17T08:12:37.997Z commit — ข้อความส่วนขยายบอกการเชื่อมต่อ และผลคลิกบอกว่าไม่ยืนยันผล
+  #718 2026-12-17T08:12:38.355Z commit — เพิ่มรีแอคชันของ Agent ใต้ข้อความผู้ใช้
+  #719 2026-12-17T08:12:56.791Z commit — internal: ขยับเวอร์ชันเป็น 0.9.34
+  #720 2026-12-17T08:23:00.755Z release — Released version 0.9.34

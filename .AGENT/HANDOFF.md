@@ -1,4 +1,32 @@
 
+> ## 2026-12-17 (Ubuntu 26.04) — ปล่อย v0.9.34: รีแอคชันของ Agent + ปรับส่วนขยาย + กันคีย์ API หาย (เสร็จ)
+> **ผู้ใช้สั่ง:** "push 4 commits ก่อน → บันทึก/commit งานส่วนขยายกับรีแอคชัน → bump เป็น 0.9.34 แล้ว build/ปล่อย"
+> **push รอบแรก:** 4 คอมมิตเดิมขึ้น `origin/master` แล้ว (`c359d10`: กันโปรไฟล์ซ้อน/คีย์ API หาย + PROVENANCE) · CI 50006350367 ผ่าน
+> **บันทึก/commit งานส่วนขยาย (audit helper h2):** `background.js` คลิกผ่าน DOM คืน `actualTarget` + `outcome: event_dispatched_effect_unverified` (ยืนยันส่งเหตุการณ์ ไม่ยืนยันผล) · `popup.html/js` แสดง Connected/Disconnected/ตรวจไม่ได้ และชี้ `ntapi-browser health` · `AGENTS.md` เพิ่มวิธีตรวจ gateway · `CLAUDE.md` (`@AGENTS.md`) · commit `8be6d77` (internal docs `48346d5` + hook)
+> **บันทึก/commit รีแอคชัน:** commit `8cd4af9` (hook `22f889f`) · ผู้ใช้ทดสอบในแอปแล้วว่าชิปขึ้นใต้ข้อความ
+> **ปล่อย:** bump `0.9.33` → `0.9.34` (`b107ae7`, hook `e9be83c`) · tag `v0.9.34` · push `origin HEAD v0.9.34` · CI 50008642910 ผ่าน · Release 50008642726 ผ่าน · Prune 50009076788 ผ่าน เหลือ release/tag `v0.9.34` รุ่นเดียว · `NTAPI-Setup-0.9.34.exe` 230,299,914 bytes · sha256 `0fc08b55184f4052f6ead4c20a2e44c9e48f25b950526e33b58b37d3afb5899b` · `latest.yml` version 0.9.34 sha512 `OzAuPNnlbP2ofucsJehKkDMAvjyygvhBMCMghc+y1Bbv0/5bICmIPaV7NPctoOO2vMbEsh4UKJR3w+ZfnoymLA==` · โหลด installer มาตรวจ sha256 ตรง
+> **เทสต์/ตรวจ:** `npm test` 154 ไฟล์ผ่าน · `check:sara` ok · `selftest-browser-extension` 83 PASS · `selftest-browser-popup` ผ่าน · `selftest-chat-reaction` 33 PASS · PROVENANCE record-release 720 + anchor + verify OK 720 entries / 399 files
+> **ยังไม่ได้ทำ/ค้าง:** ยังไม่ได้ลองบน Windows/หน้าจอจริง · ยังไม่รีโหลดส่วนขยายใน Vivaldi ให้เห็นข้อความใหม่ · ชื่อ `manifest.json`/tooltip ยังเป็น "NTAPI Browser Bridge" · บั๊กเดิมยังเปิด: ข้อความเก่ากลับมาแล้วหาย (ไม่พบสาเหตุ), คลิกโปรแกรมภายนอกไม่มีกล่องอนุมัติ, ref/claim หลังปิดแอป
+> **ขั้นถัดไป:** รอคำสั่งผู้ใช้
+
+> ## 2026-12-17 (Ubuntu 26.04) — รีแอคชันของ Agent ใต้ข้อความผู้ใช้ (ผู้ใช้ทดสอบแล้ว ทำงานได้ · commit 8cd4af9 · ปล่อย v0.9.34)
+> **ผลทดสอบโดยผู้ใช้:** ทดสอบในแอปจริงแล้ว ทำงานได้ (ชิปขึ้นใต้ข้อความผู้ใช้) · ยังค้าง: สาเหตุ "ข้อความเก่ากลับมาแล้วหาย" ที่ยังไม่พบ
+> **ผู้ใช้สั่ง:** ให้ Agent กดรีแอคชันใส่ข้อความของผู้ใช้ได้ (ตามที่เห็นใน ChatGPT) · ถามเรื่องการกินโทเคน แล้วสั่งทำเลย
+> **ออกแบบ:** รีแอคชันผูกกับข้อความผู้ใช้ที่เริ่มเทิร์นนั้น ไม่ต้องมีรหัสข้อความ · เก็บใน `chat-reactions.json` ที่ data root แยกจากไฟล์เซสชัน · คีย์คือ path ของไฟล์เซสชัน + เวลาของข้อความในไฟล์ (`m.timestamp`) จึงกลับมาวาดหลังโหลดใหม่ได้
+> **แก้แล้ว:**
+> - `src/chat-reactions.js` (ใหม่): รายการ 8 อีโมจิ (`👍 ❤️ 😂 🎉 🤔 👀 ✅ 🙏`) · อ่าน/เขียนไฟล์เก็บแบบ atomic · ค่าที่ไม่อยู่ในรายการไม่ถูกเก็บและไม่ถูกแสดง
+> - `src/ntapi-bridge.js`: option `chatReaction` · เครื่องมือ `chat_react` (enum จากรายการเดียวกัน) ประกาศเฉพาะเมื่อมี callback จึงไม่กินโทเคนในเซสชันอื่น
+> - `src/main.js`: `reactToTurn()` หาข้อความผู้ใช้ล่าสุดในเซสชัน เก็บ แล้วส่ง `agent:reaction` ไปหน้าต่าง · `tabMessages()` ใส่ `reaction` กลับบนข้อความผู้ใช้ตอนวาดประวัติ
+> - `src/preload.js`: `onReaction`
+> - `src/renderer/app.js`: `paintReaction` / `applyReaction` · วาดชิปใต้บับเบิลผู้ใช้ · ตอนโหลดประวัติวาดคืนจาก `m.reaction` · ป้ายชื่อ `reactedWith` ทั้งไทยและอังกฤษ
+> - `src/renderer/styles.css`: `.msg.user > .msg-reaction`
+> - `scripts/selftest-chat-reaction.js` (ใหม่, 33 PASS) ลงทะเบียนใน `run-unit-tests.js`
+> - `scripts/selftest-image-viewer.js`: ขยาย regex ให้รับ `reaction: m.reaction` ในการเรียก `renderUserMessage` (เช็กเดิมจับข้อความเรียกทั้งบรรทัด ทำให้ล้มหลังเพิ่มฟิลด์ ความหมายเดิมยังอยู่)
+> **เทสต์:** `selftest-chat-reaction` 33 PASS · `selftest-image-viewer` 71 PASS · `selftest-i18n-keys`, `selftest-markup-structure`, `selftest-live-turn-start` ผ่าน · `check:sara` ผ่าน · `npm test` = `all 154 offline test scripts passed`, exit 0 (รอบแรกมี 1 ล้มจากเช็กข้อความตรงตัวตามที่อธิบายข้างบน)
+> **ยังไม่ได้ทำ/ยังไม่ได้ยืนยัน:** ยังไม่ได้ให้ Agent เรียก `chat_react` ในเซสชันจริง (ฟังก์ชันอยู่ในเซสชันที่ต้องใช้ SDK จึงทดสอบแบบ offline ไม่ได้) · ยังไม่ได้ลองบน Windows
+> **ข้อความเก่ากลับมาแล้วหาย (ยังไม่พบสาเหตุ):** ไล่โค้ดแล้ว — การล้างแชทอยู่ที่ `renderActiveTab` (ล้าง `innerHTML` แล้ววาดใหม่) และการโหลดประวัติย้อนหลังมี `renderGeneration` กัน · การจับคู่ `mergeLiveTurn` ไม่น่าจับคู่คำตอบเก่ากับเทิร์นใหม่ เพราะคำถามใหม่ถูกใส่เข้า `view.messages` ก่อนคำตอบจะมา · ยังทำซ้ำไม่ได้ ต้องรู้ว่าเกิดตอนไหน (สลับแท็บ / ระหว่าง Agent ตอบ / หลังรีสตาร์ต)
+> **ขั้นถัดไป:** ผู้ใช้เปิดแอปแล้วลองให้ Agent ตอบข้อความ (ดูชิปใต้ข้อความ) และบอกขั้นตอนที่ทำให้ข้อความเก่ากลับมา
+
 > ## 2026-12-17 (Ubuntu 26.04) — ปล่อย v0.9.33: ควบคุมเบราว์เซอร์เต็มรูปแบบ + งานค้างสะสม (เสร็จ)
 > **ผู้ใช้สั่ง:** "commit push build ปล่อย update ได้เลยคับ"
 > **รวมงานค้างทั้งหมด:** ควบคุมเบราว์เซอร์ผ่าน daemon ได้โดยไม่ต้องเปิดแอป (เขียนได้เต็มสิทธิ์ ลง audit) · CLI/ส่วนขยาย/ดาวน์โหลดผ่าน chrome.downloads และย้ายไฟล์ด้วยแอป · อัปโหลดยืนยันไฟล์ใน input จริง (NOT_ATTACHED) · ซ่อน alert ในแท็บ agent + กล่องอนุมัติ 3 ตัวเลือก · ตัดระบบมอบแท็บและปุ่มเปิดปิด · ข้อความป็อปอัปอังกฤษสั้น · หน้าล็อกหลายโปรไฟล์ (ภาษาตามที่ตั้ง รูปโปรไฟล์ ไอคอนเดียวกับหน้าหลัก ความสูง dynamic) · ตัวเรียกใช้ `app/bin/ntapi-browser` และเดสก์ท็อปเอนทรี Linux
