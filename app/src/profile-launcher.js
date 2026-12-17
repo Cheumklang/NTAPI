@@ -25,8 +25,18 @@ let baseRoot = null;
 const LOCK_MIN_HEIGHT = 300;
 const failedAttempts = new Map();
 
+function looksLikeProfileDir(dir) {
+  const resolved = path.resolve(dir);
+  return path.basename(path.dirname(resolved)) === 'profiles' && /^u-[0-9a-f]{12}$/i.test(path.basename(resolved));
+}
+
 function resolveBaseRoot() {
-  const explicit = process.env.NTAPI_ACCOUNTS_ROOT || process.env.NTAPI_DATA_DIR || process.env.FREEPI_DATA_DIR;
+  const accountRoot = process.env.NTAPI_ACCOUNTS_ROOT;
+  const dataRoot = process.env.NTAPI_DATA_DIR || process.env.FREEPI_DATA_DIR;
+  // A relaunch from inside a signed-in profile inherits NTAPI_DATA_DIR pointing
+  // at that profile's own folder. Treating it as the shared root would create a
+  // profile inside the profile and strand every saved API key.
+  const explicit = accountRoot || (dataRoot && !looksLikeProfileDir(dataRoot) ? dataRoot : '');
   if (explicit) {
     const dir = path.resolve(explicit);
     fs.mkdirSync(dir, { recursive: true });

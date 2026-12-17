@@ -4994,6 +4994,15 @@ ipcMain.handle('app:quit', async () => {
  * installed (or a fix pulled) while the window was open needs a fresh process.
  */
 ipcMain.handle('app:relaunch', async () => {
+  // Inside a signed-in profile NTAPI_DATA_DIR is the profile folder itself and
+  // the active-profile markers were stripped at startup. Relaunching with that
+  // inherited would make the lock screen use the profile as the shared root and
+  // create a profile nested inside it, hiding every saved API key. Reopen the
+  // real lock screen through the shared root instead.
+  if (ACCOUNTS_ROOT) {
+    setTimeout(() => relaunchToLauncher(), 200);
+    return { ok: true };
+  }
   app.relaunch();
   // Answered first, then quit: the renderer must not be left waiting on a window
   // that is already closing.
