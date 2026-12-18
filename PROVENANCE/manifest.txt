@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-17T08:23:00.903Z
-entries 720
-head_hash fd0acb1c5a3ba5228ecbb8e4d01125c16117e5122d5f1e5b5acc75464af76798
-git e9be83cfda1988f12d1d17660fe102395ce5e0b3
+updated 2026-12-18T08:05:19.615Z
+entries 727
+head_hash db138ba9b817ab8de126319e86af9ff693e927e1ce7dd577f159076f0639e39f
+git bc5a05a08e440b24b286daf6ce560ae078a4b577
 
 latest entries:
-  #713 2026-12-17T06:55:37.206Z commit — internal: บันทึก PROVENANCE ของงานคืนคีย์ผู้ให้บริการ
-  #714 2026-12-17T07:17:32.852Z session — รีแอคชันของ Agent ใต้ข้อความผู้ใช้ (chat_react) เก็บตามเทิร์น แก้เช็กข้อความตรงตัวใน selftest-image-viewer npm test ผ่าน 154 ไฟล์
-  #715 2026-12-17T07:20:27.354Z session — ผู้ใช้ทดสอบรีแอคชัน chat_react ในแอปจริงแล้ว ทำงานได้
-  #716 2026-12-17T08:12:37.716Z commit — internal: เพิ่มวิธีตรวจ gateway และ CLAUDE.md
-  #717 2026-12-17T08:12:37.997Z commit — ข้อความส่วนขยายบอกการเชื่อมต่อ และผลคลิกบอกว่าไม่ยืนยันผล
-  #718 2026-12-17T08:12:38.355Z commit — เพิ่มรีแอคชันของ Agent ใต้ข้อความผู้ใช้
-  #719 2026-12-17T08:12:56.791Z commit — internal: ขยับเวอร์ชันเป็น 0.9.34
   #720 2026-12-17T08:23:00.755Z release — Released version 0.9.34
+  #721 2026-12-17T08:23:26.527Z session — ปล่อย v0.9.34: รีแอคชันของ Agent + ปรับข้อความส่วนขยาย + กันคีย์ API หาย
+  #722 2026-12-17T08:23:32.976Z commit — internal: บันทึก PROVENANCE ของรุ่น 0.9.34
+  #723 2026-12-18T07:10:32.256Z session — แก้ path ใน ntapi-launch.sh และ ntapi.desktop ให้ใช้ได้ทุกเครื่อง
+  #724 2026-12-18T07:28:15.652Z session — Cloudflare: กรอกแค่ API token ได้ (ค้นหา Account ID อัตโนมัติ) · เทสต์ 154 ผ่าน
+  #725 2026-12-18T07:57:04.957Z commit — กรอกแค่โทเคน Cloudflare และแก้ตัวเรียกใช้ Linux
+  #726 2026-12-18T07:57:30.130Z commit — internal: ขยับเวอร์ชันเป็น 0.9.35
+  #727 2026-12-18T08:05:19.452Z release — Released version 0.9.35

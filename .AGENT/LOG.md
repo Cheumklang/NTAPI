@@ -5650,3 +5650,11 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - `app/scripts/selftest-new-providers.js`: เพิ่มเทสต์ discover 5 ข้อ
 - ตรวจ: `selftest-new-providers` ผ่าน · `check:sara-am` ok · `run-unit-tests.js` all 154 offline test scripts passed (รันด้วย `ELECTRON_RUN_AS_NODE=1 app/node_modules/electron/dist/electron` เพราะ shell ไม่มี `node` ใน PATH)
 - ยังไม่ได้ทดสอบกับ token Cloudflare จริง · ยังไม่ commit · ยังไม่ bump
+
+## 2026-12-18 (Ubuntu 26.04) — ปล่อยรุ่น v0.9.35 (Cloudflare token เดียว + แก้ตัวเรียกใช้ Linux) (เสร็จ)
+- commit งาน `fdb197b` · bump `0.9.34` → `0.9.35` (`b55e5db`) · tag `v0.9.35` · push `origin HEAD v0.9.35`
+- เครื่องใหม่ไม่มี node/curl/gh: ใช้ Electron เป็น node (`ELECTRON_RUN_AS_NODE=1`) และติดตั้ง gh CLI 2.108.0 local ที่ `~/.local/opt/gh_2.108.0_linux_amd64/bin/gh`; ผู้ใช้ล็อกอิน device flow ผ่าน keyring แล้ว `gh auth setup-git`
+- CI 50252744823 ผ่าน · Release 50252744916 ผ่าน · Prune 50253054608 ผ่าน
+- Release `v0.9.35` ใน `Cheumklang/NTAPI-releases`: `NTAPI-Setup-0.9.35.exe` 230,303,619 bytes sha256 `26960f98e7f546f983d1a5ee55a85596cc29183e8a3b8d3d21c84751ac927434`; `latest.yml` version 0.9.35, sha512 ตรงกับไฟล์ (`sha512_match=True`)
+- PROVENANCE record-release seq 727 + anchor 2026-12-18 + verify OK 727 entries / 403 files · record-session seq 728
+- ยังไม่ได้ลองรันแอปจาก desktop หลังรีสตาร์ต · ยังไม่ได้ลอง token Cloudflare จริง · ยังไม่ได้ลองบน Windows

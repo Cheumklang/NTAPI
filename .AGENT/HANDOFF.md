@@ -1,3 +1,14 @@
+> ## 2026-12-18 (Ubuntu 26.04) — ปล่อย v0.9.35: กรอกแค่ token Cloudflare + แก้ตัวเรียกใช้ Linux (เสร็จ)
+> **ผู้ใช้สั่ง:** commit push ปล่อย update (เครื่องลง Ubuntu 26.04 ใหม่ · ไม่มี node/curl/gh ในเครื่อง)
+> **ทำแล้ว:** commit `fdb197b` (งาน) · bump `0.9.34` → `0.9.35` (`b55e5db`) · tag `v0.9.35` · push `origin HEAD v0.9.35`
+> **ล็อกอิน GitHub:** ติดตั้ง gh CLI 2.108.0 แบบ local ที่ `/home/cheumklang/.local/opt/gh_2.108.0_linux_amd64/bin/gh` (ไม่มี sudo ใน shell) · ผู้ใช้ล็อกอินผ่าน device flow (keyring) · `gh auth setup-git` ตั้ง credential helper แล้ว
+> **CI/Release/Prune:** CI 50252744823 ผ่าน · Release 50252744916 ผ่าน · Prune 50253054608 ผ่าน · เหลือ release/tag `v0.9.35` รุ่นเดียวใน `NTAPI-releases` (แท็กใน NTAPI เหลือ v0.9.35)
+> **ไฟล์:** `NTAPI-Setup-0.9.35.exe` 230,303,619 bytes · sha256 `26960f98e7f546f983d1a5ee55a85596cc29183e8a3b8d3d21c84751ac927434` · `latest.yml` version 0.9.35 sha512 ตรงกับไฟล์ที่โหลดมาตรวจ (`sha512_match=True`) · sha256 latest.yml `cf887e582e67e1ac974768bcc523e01e7998ebfe8436c5a83278da150a5b4325`
+> **PROVENANCE:** record-release seq 727 + anchor 2026-12-18 + verify `OK 727 entries, 403 record file(s) verified` · record-session seq 728
+> **หมายเหตุเครื่องใหม่:** shell นี้ไม่มี `node` ใน PATH — ใช้ `ELECTRON_RUN_AS_NODE=1 app/node_modules/electron/dist/electron` เป็น node (ผ่าน shim `/tmp/ntapi-node/node`) · ยังไม่ได้ติดตั้ง node/npm จริง
+> **ยังไม่ได้ทำ:** ยังไม่ได้ทดลองรันแอปจาก desktop Linux หลังรีสตาร์ต · ยังไม่ได้ลอง token Cloudflare จริง · ยังไม่ได้ลองบน Windows
+> **ขั้นถัดไป:** รอคำสั่งผู้ใช้ · งานค้างไม่มี (working tree สะอาดหลัง commit PROVENANCE)
+
 > ## 2026-12-18 (Ubuntu 26.04) — Cloudflare ใส่แค่ API token ได้ (ค้นหา Account ID อัตโนมัติ) (ยังไม่ commit · ไม่ bump)
 > **ผู้ใช้ถาม:** token ของ Cloudflare มาแค่ `cfut_...` ไม่มี Account ID — ต้องมีไหม / ขอให้กรอกแค่ API token
 > **คำตอบ:** Workers AI endpoint ต้องมี Account ID ใน URL แต่หาเองได้จาก `GET /accounts` ด้วย token (ต้องมีสิทธิ์ Account Settings: Read) — ถ้า token ไม่มีสิทธิ์นั้นจะขึ้น 403 และบอกให้เพิ่มสิทธิ์หรือกรอก Account ID (ช่องนี้ยังมีเป็นตัวเลือกเสริม)
