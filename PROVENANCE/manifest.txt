@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-18T08:05:19.615Z
-entries 727
-head_hash db138ba9b817ab8de126319e86af9ff693e927e1ce7dd577f159076f0639e39f
-git bc5a05a08e440b24b286daf6ce560ae078a4b577
+updated 2026-12-18T12:56:50.979Z
+entries 739
+head_hash d382097e605c098111dcef88fb800e49b827d5dcd6fbbb18d695190e80ebfdc0
+git baacc74f22f939225a86a92428c74cd2fb33b1ec
 
 latest entries:
-  #720 2026-12-17T08:23:00.755Z release — Released version 0.9.34
-  #721 2026-12-17T08:23:26.527Z session — ปล่อย v0.9.34: รีแอคชันของ Agent + ปรับข้อความส่วนขยาย + กันคีย์ API หาย
-  #722 2026-12-17T08:23:32.976Z commit — internal: บันทึก PROVENANCE ของรุ่น 0.9.34
-  #723 2026-12-18T07:10:32.256Z session — แก้ path ใน ntapi-launch.sh และ ntapi.desktop ให้ใช้ได้ทุกเครื่อง
-  #724 2026-12-18T07:28:15.652Z session — Cloudflare: กรอกแค่ API token ได้ (ค้นหา Account ID อัตโนมัติ) · เทสต์ 154 ผ่าน
-  #725 2026-12-18T07:57:04.957Z commit — กรอกแค่โทเคน Cloudflare และแก้ตัวเรียกใช้ Linux
-  #726 2026-12-18T07:57:30.130Z commit — internal: ขยับเวอร์ชันเป็น 0.9.35
-  #727 2026-12-18T08:05:19.452Z release — Released version 0.9.35
+  #732 2026-12-18T09:44:13.185Z session — แก้ extension: intercept file chooser, snapshot Shadow DOM/ปุ่ม, post-action MutationObserver verify; unit tests 154/154 ผ่าน
+  #733 2026-12-18T10:53:03.166Z session — เพิ่ม browser ภายในของ NTAPI (Electron) + router เลือก engine internal/extension, UI สวิตช์ engine, smoke Electron จริง, unit tests 155/155
+  #734 2026-12-18T11:19:04.231Z session — เพิ่ม address bar (toolbar WebContentsView + preload/IPC) ใน NTAPI browser และปุ่มเปิดเบราว์เซอร์ในหน้าต่างควบคุม; unit 155/155 + smoke Electron จริงผ่าน
+  #735 2026-12-18T12:28:07.069Z session — ประวัติแชทติดไปกับโฟลเดอร์ + ดึงกลับตอนเลือกโฟลเดอร์ (ยังไม่ commit)
+  #736 2026-12-18T12:35:37.026Z session — ดึงแชทข้ามโปรไฟล์ตอนเลือกโฟลเดอร์ (ยังไม่ commit)
+  #737 2026-12-18T12:43:54.158Z session — ทดสอบซ้ำการดึงข้ามโปรไฟล์ เพิ่มดึงตอนเปิดรายการแชท (ยังไม่ commit)
+  #738 2026-12-18T12:50:07.348Z session — ปุ่มลบโปรไฟล์ในตั้งค่า + ตอบเรื่องแชทข้ามโปรไฟล์ (ยังไม่ commit)
+  #739 2026-12-18T12:56:50.854Z release — Released version 0.9.36

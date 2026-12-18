@@ -5732,3 +5732,9 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - เพิ่ม `deleteUser` / `purgePendingDeletes` ใน profile-accounts · IPC `account:delete` · purge ตอนเปิด lock screen · ปุ่ม "ลบโปรไฟล์" + ช่องรหัสผ่าน + กล่องยืนยัน ในตั้งค่า > ผู้ใช้งาน
 - เทสต์: `selftest-profile-delete` 16 PASS · `selftest-profile-accounts` 78 PASS · `run-unit-tests` 158 ผ่าน
 - ค้าง: ยังไม่ได้กดปุ่มในแอปจริง · รอคำตอบเรื่องการแชร์แชทข้ามโปรไฟล์ และการปล่อยรุ่น · ยังไม่ commit/bump
+
+## 2026-12-18 — ปล่อย v0.9.36
+- commit `62ebefb` (งานค้างทั้งหมด) + bump `baacc74` + tag `v0.9.36` · push `origin HEAD v0.9.36`
+- Release run 50299300085 ผ่าน · Prune run 50299692683 ผ่าน · latest.yml = 0.9.36 · เหลือรุ่นเดียว
+- sha256 `a54005c0…42f9` ตรวจจากไฟล์ที่ดาวน์โหลดมาแล้ว (sha512 ตรง latest.yml) · PROVENANCE record-release seq 739 + anchor + verify OK
+- ยังไม่ได้ทดสอบ: ปุ่มลบโปรไฟล์ / ดึงแชทข้ามโปรไฟล์ / เบราว์เซอร์ในแอปในแอปจริง / Windows
