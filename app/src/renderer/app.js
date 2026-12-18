@@ -774,7 +774,7 @@ const STRINGS = {
     profileSection: 'Your profile',
     accountSection: 'Users & lock',
     accountProfileHead: 'This profile',
-    accountProfileHint: 'Chats, settings, profile picture and API keys in this profile belong only to this person. Edit your picture and name in Your profile. Switching users returns to the lock screen.',
+    accountProfileHint: 'Chats, settings, profile picture and API keys in this profile belong only to this person. Rename the profile here. The name the app uses for you is set in Your profile. Switching users returns to the lock screen.',
     accountLockBtn: 'Lock / switch user',
     accountPasswordHead: 'Change password',
     accountSetPasswordHead: 'Set a password',
@@ -795,6 +795,13 @@ const STRINGS = {
     accountPwFailed: 'Could not change the password',
     accountPwRekeyFailed: 'Could not re-encrypt saved API keys; password was not changed',
     accountLockFailed: 'Could not lock the screen',
+    accountRenameBtn: 'Rename',
+    accountRenameSave: 'Save',
+    accountRenameCancel: 'Cancel',
+    accountRenamed: 'Profile name changed',
+    accountRenameInvalid: 'Enter a name of 1 to 32 characters',
+    accountRenameTaken: 'Another profile already uses this name',
+    accountRenameFailed: 'Could not rename the profile',
     profileDeleteBtn: 'Delete profile',
     profileDeletePwLabel: 'Password',
     profileDeleteTitle: 'Delete this profile?',
@@ -1665,7 +1672,7 @@ const STRINGS = {
     profileSection: 'โปรไฟล์ของคุณ',
     accountSection: 'ผู้ใช้และการล็อก',
     accountProfileHead: 'โปรไฟล์นี้',
-    accountProfileHint: 'แชท การตั้งค่า รูปโปรไฟล์ และคีย์ API ในโปรไฟล์นี้เป็นของคนนี้คนเดียว เปลี่ยนรูปและชื่อได้ที่ โปรไฟล์ของคุณ การสลับผู้ใช้จะกลับไปที่หน้าล็อกอิน',
+    accountProfileHint: 'แชท การตั้งค่า รูปโปรไฟล์ และคีย์ API ในโปรไฟล์นี้เป็นของคนนี้คนเดียว เปลี่ยนชื่อโปรไฟล์ได้ที่นี่ ส่วนชื่อที่ให้แอปเรียกคุณแก้ได้ที่ โปรไฟล์ของคุณ การสลับผู้ใช้จะกลับไปที่หน้าล็อกหน้าจอ',
     accountLockBtn: 'ล็อกหน้าจอ / เปลี่ยนผู้ใช้',
     accountPasswordHead: 'เปลี่ยนรหัสผ่าน',
     accountSetPasswordHead: 'ตั้งรหัสผ่าน',
@@ -1689,6 +1696,13 @@ const STRINGS = {
     profileDeleteBtn: 'ลบโปรไฟล์',
     profileDeletePwLabel: 'รหัสผ่าน',
     profileDeleteTitle: 'ลบโปรไฟล์นี้?',
+    accountRenameBtn: 'เปลี่ยนชื่อ',
+    accountRenameSave: 'บันทึก',
+    accountRenameCancel: 'ยกเลิก',
+    accountRenamed: 'เปลี่ยนชื่อโปรไฟล์แล้ว',
+    accountRenameInvalid: 'ใส่ชื่อที่มี 1 ถึง 32 ตัวอักษร',
+    accountRenameTaken: 'มีโปรไฟล์อื่นใช้ชื่อนี้แล้ว',
+    accountRenameFailed: 'เปลี่ยนชื่อโปรไฟล์ไม่สำเร็จ',
     profileDeleteSub: 'แชท ไฟล์ และคีย์ API ของโปรไฟล์นี้จะถูกลบออกจากเครื่องถาวร กู้คืนไม่ได้ · สำเนาประวัติที่อยู่ในโฟลเดอร์งานจะยังอยู่',
     profileDeleteMeta: 'หลังลบ แอปจะกลับไปหน้าล็อกหน้าจอ',
     profileDeleteAction: 'ลบโปรไฟล์',
@@ -3353,6 +3367,13 @@ function initLocalAccountPanel() {
       }
     });
     el('accountDeleteBtn')?.addEventListener('click', () => showConfirmDeleteProfile());
+    el('accountRenameBtn')?.addEventListener('click', () => openProfileRename());
+    el('accountRenameCancel')?.addEventListener('click', () => closeProfileRename());
+    el('accountRenameSave')?.addEventListener('click', () => saveProfileRename());
+    el('accountRenameInput')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveProfileRename();
+      else if (e.key === 'Escape') closeProfileRename();
+    });
     el('accountChangePwBtn')?.addEventListener('click', async () => {
       const current = el('accountCurrentPw');
       const next = el('accountNewPw');
@@ -8186,6 +8207,64 @@ async function showConfirmClear(tabId) {
     path: own?.folder || view.sessionFile || t('clearNoFile'),
     action: t('clearAction'),
   });
+}
+
+/** Rename the open profile: a name field under the buttons, then Save or Cancel. */
+function openProfileRename() {
+  const row = el('accountRenameRow');
+  const input = el('accountRenameInput');
+  if (!row || !input) return;
+  input.value = localAccount?.name || '';
+  setProfileRenameMsg('', false);
+  row.hidden = false;
+  input.focus();
+  input.select();
+}
+
+function closeProfileRename() {
+  const row = el('accountRenameRow');
+  if (row) row.hidden = true;
+  setProfileRenameMsg('', false);
+}
+
+function setProfileRenameMsg(text, isError) {
+  const msg = el('accountRenameMsg');
+  if (!msg) return;
+  msg.textContent = text;
+  msg.className = `settings-hint account-msg${isError ? ' error' : ''}`;
+}
+
+/** Only the registry name changes; the main process checks length and duplicates. */
+async function saveProfileRename() {
+  const input = el('accountRenameInput');
+  if (!input) return;
+  const name = input.value.trim();
+  if (!name) {
+    setProfileRenameMsg(t('accountRenameInvalid'), true);
+    input.focus();
+    return;
+  }
+  if (localAccount && name === localAccount.name) {
+    closeProfileRename();
+    return;
+  }
+  let res = null;
+  try {
+    res = await api.accountRename(name);
+  } catch {
+    res = null;
+  }
+  if (res?.ok) {
+    localAccount = { ...(localAccount || {}), ...res.user };
+    paintLocalAccount();
+    closeProfileRename();
+    showNotice(t('accountRenamed'));
+    return;
+  }
+  const key =
+    res?.error === 'invalid-name' ? 'accountRenameInvalid' : res?.error === 'name-taken' ? 'accountRenameTaken' : 'accountRenameFailed';
+  setProfileRenameMsg(t(key), true);
+  input.focus();
 }
 
 /** Deleting a profile: its password first (if it has one), then a themed confirmation. */

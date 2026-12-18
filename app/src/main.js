@@ -4925,6 +4925,7 @@ ipcMain.handle('fs:pickFolder', async () => {
   const res = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
   if (res.canceled || !res.filePaths[0]) return null;
   restoreChatsFrom(res.filePaths[0]);
+  pullWorkspaceChats(res.filePaths[0]);
   return res.filePaths[0];
 });
 
@@ -5241,6 +5242,18 @@ ipcMain.handle('account:delete', async (_e, payload = {}) => {
   // This profile's folder is removed by the lock screen once this process has gone.
   setTimeout(() => relaunchToLauncher(), 200);
   return { ok: true, restarting: true };
+});
+
+/**
+ * Rename the open profile. No password is asked: the person is already inside it,
+ * and the name is only a label on the lock screen. The folder is not touched.
+ */
+ipcMain.handle('account:rename', async (_e, payload = {}) => {
+  if (!ACCOUNTS_ROOT || !ACTIVE_PROFILE_ID) return { ok: false, error: 'no-account' };
+  const name = typeof payload.name === 'string' ? payload.name : '';
+  const result = profileAccounts.renameUser(ACCOUNTS_ROOT, ACTIVE_PROFILE_ID, name);
+  if (!result.ok) return { ok: false, error: result.error };
+  return { ok: true, user: result.user };
 });
 
 ipcMain.handle('prefs:set', async (_e, patch = {}) => {
@@ -7100,6 +7113,26 @@ function restoreChatsFrom(folder) {
       console.error(`[chat-history] pulled ${pulled}, restored ${restored.length} transcript(s) under ${folder}`);
     }
     return restored.length;
+  } catch (err) {
+    console.error('[chat-history]', err.message);
+    return 0;
+  }
+}
+
+/**
+ * A plain folder picked by hand, from before chat folders existed: its chats sit
+ * in the sessions folder named after it, in whichever profile wrote them. Pull
+ * them into this profile. Only on an explicit pick, so a chat deleted here is not
+ * copied back on every sidebar refresh.
+ */
+function pullWorkspaceChats(folder) {
+  try {
+    const pulled = chatHistory.pullWorkspaceTranscripts(sessionDirName(folder), sessionStoreRoots(), SESSIONS_ROOT);
+    if (pulled) {
+      sessionListCache.clear();
+      console.error(`[chat-history] pulled ${pulled} workspace transcript(s) for ${folder}`);
+    }
+    return pulled;
   } catch (err) {
     console.error('[chat-history]', err.message);
     return 0;

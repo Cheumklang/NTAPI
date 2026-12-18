@@ -1285,10 +1285,17 @@
                   Chats, settings and API keys in this profile belong only to this person. Switching users locks this profile until its password is entered again.
                 </p>
                 <div class="account-actions">
+                  <button type="button" class="ghost small" id="accountRenameBtn" data-i18n="accountRenameBtn">Rename</button>
                   <button type="button" class="ghost small" id="accountLockBtn" data-i18n="accountLockBtn">Lock / switch user</button>
                   <button type="button" class="ghost small danger" id="accountDeleteBtn" data-i18n="profileDeleteBtn">Delete profile</button>
                   <input id="accountDeletePw" class="profile-field" type="password" maxlength="128" autocomplete="current-password" hidden />
                 </div>
+                <div id="accountRenameRow" class="account-actions" hidden>
+                  <input id="accountRenameInput" class="profile-field" type="text" maxlength="32" autocomplete="off" aria-label="Profile name" />
+                  <button type="button" class="ghost small" id="accountRenameSave" data-i18n="accountRenameSave">Save</button>
+                  <button type="button" class="ghost small" id="accountRenameCancel" data-i18n="accountRenameCancel">Cancel</button>
+                </div>
+                <p id="accountRenameMsg" class="settings-hint account-msg" aria-live="polite"></p>
               </div>
 
               <div class="settings-group">

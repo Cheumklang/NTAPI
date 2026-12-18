@@ -278,6 +278,31 @@ function setUserPicture(baseRoot, id, picture) {
   return { ok: true, user: publicUser(next) };
 }
 
+/**
+ * Change the name shown for one profile on the lock screen and in Settings. Only
+ * the registry name changes: the folder, the password and the saved keys stay as
+ * they are. Names are compared without case, like createUser does, and a profile
+ * may keep its own name with different capitals.
+ */
+function renameUser(baseRoot, id, name) {
+  if (!baseRoot || typeof baseRoot !== 'string') return { ok: false, error: 'no-base' };
+  const reg = loadRegistry(baseRoot);
+  if (reg.corrupt) return { ok: false, error: 'corrupt-registry' };
+  const user = reg.users.find((u) => u.id === id);
+  if (!user) return { ok: false, error: 'not-found' };
+  const clean = normalizeName(name);
+  if (!clean) return { ok: false, error: 'invalid-name' };
+  const taken = reg.users.some((u) => u.id !== id && u.name.toLowerCase() === clean.toLowerCase());
+  if (taken) return { ok: false, error: 'name-taken' };
+  const next = { ...user, name: clean };
+  try {
+    saveRegistry(baseRoot, reg.users.map((u) => (u.id === id ? next : u)));
+  } catch (err) {
+    return { ok: false, error: 'write-failed', detail: err instanceof Error ? err.message : String(err) };
+  }
+  return { ok: true, user: publicUser(next) };
+}
+
 function verifyLogin(baseRoot, { id, password } = {}) {
   if (!baseRoot || typeof baseRoot !== 'string') return { ok: false, error: 'no-base' };
   const reg = loadRegistry(baseRoot);
@@ -670,6 +695,7 @@ module.exports = {
   publicUser,
   createUser,
   setUserPicture,
+  renameUser,
   verifyLogin,
   changePassword,
   rekeyEncryptedKeys,

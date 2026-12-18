@@ -85,6 +85,8 @@ const TESTS = [
   'selftest-chat-folder.js',
   'selftest-chat-history.js',
   'selftest-profile-delete.js',
+  'selftest-workspace-pull.js',
+  'selftest-profile-rename.js',
   'selftest-chat-guard.js',
   'selftest-model-usable.js',
   'selftest-user-profile.js',

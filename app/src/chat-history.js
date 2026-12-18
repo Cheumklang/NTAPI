@@ -265,4 +265,38 @@ function importTranscriptsFrom(base, storeRoots = []) {
   return imported;
 }
 
-module.exports = { HISTORY_DIR, mirrorTranscript, findChatFolders, restoreChatHistories, importTranscriptsFrom };
+/**
+ * Chats of a plain folder picked by hand (not a chat folder). Those chats were
+ * written under the sessions folder named after the workspace, once per profile
+ * that opened it. Copy into this profile's sessions folder the ones it does not
+ * have yet, with the same rules as a restore; a copy already there is left alone.
+ *
+ * `dirName` is the workspace's sessions folder name; `storeRoots` are the session
+ * folders of every profile. Returns how many transcripts were copied or extended.
+ */
+function pullWorkspaceTranscripts(dirName, storeRoots = [], sessionsRoot) {
+  if (!dirName || !sessionsRoot) return 0;
+  const target = path.join(sessionsRoot, dirName);
+  let imported = 0;
+  for (const root of storeRoots) {
+    const source = path.join(root, dirName);
+    if (path.resolve(source) === path.resolve(target)) continue;
+    for (const file of transcriptsIn(source)) {
+      try {
+        if (restoreTranscript(file, path.join(target, path.basename(file)))) imported += 1;
+      } catch (err) {
+        console.error('[chat-history]', path.basename(file), err.message);
+      }
+    }
+  }
+  return imported;
+}
+
+module.exports = {
+  HISTORY_DIR,
+  mirrorTranscript,
+  findChatFolders,
+  restoreChatHistories,
+  importTranscriptsFrom,
+  pullWorkspaceTranscripts,
+};

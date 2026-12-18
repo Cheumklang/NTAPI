@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld('ntapi', {
   profileSet: (patch) => ipcRenderer.invoke('profile:set', patch),
   accountLock: () => ipcRenderer.invoke('account:lock'),
   accountDelete: (password) => ipcRenderer.invoke('account:delete', { password }),
+  accountRename: (name) => ipcRenderer.invoke('account:rename', { name }),
   accountChangePassword: (currentPassword, newPassword) =>
     ipcRenderer.invoke('account:changePassword', { currentPassword, newPassword }),
   accountRemovePassword: (currentPassword) =>
