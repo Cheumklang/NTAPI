@@ -5777,3 +5777,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - selftest-sidebar-folder-only.js 9 PASS · npm test 161 ชุดผ่าน · check-sara ok
 - ทดสอบในสำเนา scratch: รายการ Current มีเฉพาะแชทของตัวเอง
 - check:search ตกที่เรื่องความกว้างกล่องค้นหา เป็นของเดิม (ตกเหมือนกันที่ HEAD) ไม่เกี่ยวกับงานนี้
+
+## 2026-12-18 — ปล่อย v0.9.38 (แถบแชทแสดงเฉพาะโฟลเดอร์ที่เลือก)
+- commit 36c9edc (ฟีเจอร์) · f63327f (ขยับเวอร์ชันเป็น 0.9.38) · tag v0.9.38 · push `HEAD v0.9.38`
+- CI run 50307791661 success · prune run 50308127223 success (ลบ v0.9.37 ทั้ง release และแท็ก)
+- latest.yml = 0.9.38 · ตัวติดตั้ง sha512 ตรงกับ latest.yml · sha256 0ddc2f91…69 · ดาวน์โหลดได้
+- provenance: record-release 0.9.38 + anchor seq 748 · verify OK 748
+- ไม่ได้ทดสอบบน Windows
