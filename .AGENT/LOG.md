@@ -5762,3 +5762,11 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - selftest-profile-rename.js 20 PASS · npm test 160 ชุดผ่าน · check-sara ok
 - ทดสอบในแอปจากซอร์ส (โปรไฟล์ทดสอบใน scratch พอร์ต 9444): เปลี่ยนชื่อ, เปลี่ยนตัวพิมพ์, ชื่อว่าง, ยกเลิก ผ่านหมด · ปิดแอปทดสอบแล้ว
 - ยังไม่ commit ยังไม่ขยับเวอร์ชัน ยังไม่ทดสอบบน Windows
+
+## 2026-12-18 — ปล่อย v0.9.37 (ดึงแชทโฟลเดอร์เก่า + เปลี่ยนชื่อโปรไฟล์)
+- commit f5c64ea (ฟีเจอร์) · 1addae2 (ขยับเวอร์ชันเป็น 0.9.37) · tag v0.9.37 · push `HEAD v0.9.37`
+- CI run 50305918740 success · prune run 50306388197 success (ลบ v0.9.36 ทั้ง release และแท็กบน remote)
+- latest.yml = 0.9.37 · installer sha512 ตรงกับ latest.yml · sha256 2f4342fb…10dd2
+- provenance: record-release 0.9.37 + anchor seq 745 · verify OK 745
+- เก็บกวาดแท็กเก่าในเครื่อง (v0.9.26–v0.9.36) ตามกติกา
+- ไม่ได้ทดสอบบน Windows

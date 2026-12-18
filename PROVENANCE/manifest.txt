@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-18T12:56:50.979Z
-entries 739
-head_hash d382097e605c098111dcef88fb800e49b827d5dcd6fbbb18d695190e80ebfdc0
-git baacc74f22f939225a86a92428c74cd2fb33b1ec
+updated 2026-12-18T13:37:34.197Z
+entries 745
+head_hash abd874360483ced34275b9eb9c944a1c05a2450b520e08d052cf789c52b676c1
+git 1addae224828d2f1495622afefc767138fd4fc05
 
 latest entries:
-  #732 2026-12-18T09:44:13.185Z session — แก้ extension: intercept file chooser, snapshot Shadow DOM/ปุ่ม, post-action MutationObserver verify; unit tests 154/154 ผ่าน
-  #733 2026-12-18T10:53:03.166Z session — เพิ่ม browser ภายในของ NTAPI (Electron) + router เลือก engine internal/extension, UI สวิตช์ engine, smoke Electron จริง, unit tests 155/155
-  #734 2026-12-18T11:19:04.231Z session — เพิ่ม address bar (toolbar WebContentsView + preload/IPC) ใน NTAPI browser และปุ่มเปิดเบราว์เซอร์ในหน้าต่างควบคุม; unit 155/155 + smoke Electron จริงผ่าน
-  #735 2026-12-18T12:28:07.069Z session — ประวัติแชทติดไปกับโฟลเดอร์ + ดึงกลับตอนเลือกโฟลเดอร์ (ยังไม่ commit)
-  #736 2026-12-18T12:35:37.026Z session — ดึงแชทข้ามโปรไฟล์ตอนเลือกโฟลเดอร์ (ยังไม่ commit)
-  #737 2026-12-18T12:43:54.158Z session — ทดสอบซ้ำการดึงข้ามโปรไฟล์ เพิ่มดึงตอนเปิดรายการแชท (ยังไม่ commit)
   #738 2026-12-18T12:50:07.348Z session — ปุ่มลบโปรไฟล์ในตั้งค่า + ตอบเรื่องแชทข้ามโปรไฟล์ (ยังไม่ commit)
   #739 2026-12-18T12:56:50.854Z release — Released version 0.9.36
+  #740 2026-12-18T12:57:06.580Z session — ปล่อย v0.9.36: commit 62ebefb + bump + release ผ่าน (CI, prune, sha512 ตรง)
+  #741 2026-12-18T13:03:14.540Z session — อัปเดต NTAPI-releases เป็นรุ่น 0.9.36 พร้อมภาพหน้าจอปัจจุบัน (commit 086a86c)
+  #742 2026-12-18T13:15:16.147Z session — วิเคราะห์รายงาน Windows เลือก D:\AI แล้วแชทไม่ขึ้น (ยังไม่แก้ รอข้อมูลเครื่อง)
+  #743 2026-12-18T13:25:04.082Z session — แก้การดึงแชทของโฟลเดอร์เก่า D:\AI (ไม่มี chat-) ตอนเลือกโฟลเดอร์ เพิ่ม pullWorkspaceTranscripts + selftest 12 PASS, npm test 159 ผ่าน, ยังไม่ commit
+  #744 2026-12-18T13:32:08.768Z session — เพิ่มเปลี่ยนชื่อโปรไฟล์ (renameUser + account:rename + ปุ่มในตั้งค่า) selftest 20 PASS, npm test 160 ผ่าน, ทดสอบในแอปจากซอร์สผ่าน, ยังไม่ commit
+  #745 2026-12-18T13:37:34.041Z release — Released version 0.9.37
