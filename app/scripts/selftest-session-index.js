@@ -177,10 +177,6 @@ check(
   Boolean(bootBody) && !/listSessions\(lastCwd\)/.test(bootBody) && !/await listSessions\(/.test(bootBody)
 );
 check('the sidebar list goes through the index', Boolean(bodyOf('listSessions')) && /readSessionInfos\(dir\)/.test(bodyOf('listSessions')));
-check(
-  'the other-workspace list does too',
-  Boolean(bodyOf('listOtherSessions')) && /readSessionInfos\(dir\)/.test(bodyOf('listOtherSessions'))
-);
 check('no full SDK scan is left on the sidebar path', !/SessionManager\.listAll/.test(mainSource));
 
 fs.rmSync(dir, { recursive: true, force: true });

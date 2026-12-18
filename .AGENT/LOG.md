@@ -5770,3 +5770,10 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - provenance: record-release 0.9.37 + anchor seq 745 · verify OK 745
 - เก็บกวาดแท็กเก่าในเครื่อง (v0.9.26–v0.9.36) ตามกติกา
 - ไม่ได้ทดสอบบน Windows
+
+## 2026-12-18 — เอาแชท "ที่บันทึกไว้ในโฟลเดอร์อื่น" ออกจากแถบแชท (ยังไม่ commit)
+- ตัดกลุ่ม otherSessions ในแถบแชท, IPC session:listOther, listOtherSessions (main), listOtherSessions (preload) และคำแปล otherWorkspaces/otherWorkspaceHint
+- แท็บที่เปิดค้างจากโฟลเดอร์เดิมไม่โผล่ในรายการโฟลเดอร์ใหม่ (sameWorkspaceFolder)
+- selftest-sidebar-folder-only.js 9 PASS · npm test 161 ชุดผ่าน · check-sara ok
+- ทดสอบในสำเนา scratch: รายการ Current มีเฉพาะแชทของตัวเอง
+- check:search ตกที่เรื่องความกว้างกล่องค้นหา เป็นของเดิม (ตกเหมือนกันที่ HEAD) ไม่เกี่ยวกับงานนี้

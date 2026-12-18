@@ -182,7 +182,6 @@ contextBridge.exposeInMainWorld('ntapi', {
   tabDraft: (tabId, text) => ipcRenderer.invoke('tab:draft', { tabId, text }),
 
   listSessions: (cwd) => ipcRenderer.invoke('session:list', cwd),
-  listOtherSessions: (cwd) => ipcRenderer.invoke('session:listOther', cwd),
   // Words inside saved chats, for the sidebar search box.
   searchSessions: (cwd, q) => ipcRenderer.invoke('session:search', { cwd, q }),
   exportSessionFile: (opts) => ipcRenderer.invoke('session:exportFile', opts),

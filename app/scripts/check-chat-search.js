@@ -45,7 +45,6 @@ app.whenReady().then(async () => {
   ipcMain.handle('tab:list', async () => []);
   ipcMain.handle('tab:state', async () => null);
   ipcMain.handle('session:list', async () => SESSIONS);
-  ipcMain.handle('session:listOther', async () => []);
   ipcMain.handle('session:colors', async () => ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink']);
   ipcMain.handle('session:search', async (_e, { q } = {}) =>
     String(q || '').toLowerCase().includes('parser') ? HITS : []

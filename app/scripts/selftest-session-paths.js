@@ -99,14 +99,12 @@ expect(/function recentSessionFile\(cwd\)/.test(mainSrc), 'the newest chat is fo
  * workspace path this machine can actually use (the other side of a VM spells
  * the same folder differently).
  */
-expect(/function listOtherSessions\(cwd/.test(mainSrc), 'chats in other history folders are listed');
-expect(/ipcMain\.handle\('session:listOther'/.test(mainSrc), 'the sidebar can ask for them');
 expect(/function localWorkspaceFor\(dir/.test(mainSrc), 'a foreign chat gets a workspace this machine can open');
 expect(/localWorkspaceFor\(fileDir, cwd\)/.test(mainSrc), 'opening a foreign chat remaps its folder');
 
 const appSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8');
-expect(/api\.listOtherSessions\(cwd\)/.test(appSrc), 'the sidebar renders the other folders');
-expect((appSrc.match(/otherWorkspaces:/g) || []).length === 2, 'the group is named in both languages');
+expect(!/listOtherSessions/.test(appSrc) && !/otherWorkspaces/.test(appSrc), 'the sidebar shows no other-folder group');
+expect(/sameWorkspaceFolder\(v\.cwd, cwd\)/.test(appSrc), 'an open chat from another folder stays out of this list');
 
 // The two spellings of one folder must be considered the same workspace, and
 // two different projects must not collapse into one history.

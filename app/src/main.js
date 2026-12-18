@@ -2513,73 +2513,6 @@ async function listSessions(cwd) {
 }
 
 /**
- * Chats kept under another workspace's history folder.
- *
- * The list above is "this workspace's chats" — its own folder only. A shared
- * data folder usually holds more than one, because the same repo is opened from
- * two machines (or from two spellings of one path). Without this the sidebar
- * hid every conversation written on the other side, and the only way back to
- * one was to switch the workspace folder first.
- *
- * Newest first and capped: this is a shortcut list, not a history browser, so
- * it must not cost the sidebar a full parse of every folder ever used.
- */
-async function listOtherSessions(cwd, limit = 30) {
-  const current = sessionDirName(path.resolve(cwd));
-  let entries = [];
-  try {
-    entries = fs.readdirSync(SESSIONS_ROOT, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  pruneSessionMarkStore();
-  const marks = sessionMarks();
-  const rows = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name === current) continue;
-    const dir = path.join(SESSIONS_ROOT, entry.name);
-    const stamp = sessionDirStamp(dir);
-    const cached = sessionListCache.get(dir);
-    let infos = cached && cached.stamp === stamp ? cached.infos : null;
-    if (!infos) {
-      try {
-        const all = readSessionInfos(dir);
-        infos = all.filter((i) => !i.cwd || sessionDirName(i.cwd) === entry.name);
-      } catch {
-        continue;
-      }
-      sessionListCache.set(dir, { stamp, infos });
-    }
-    const workspace = localWorkspaceFor(dir, null);
-    for (const i of infos) {
-      const mark = readSessionMark(marks, i.path);
-      rows.push({
-        id: i.id,
-        path: i.path,
-        created: i.created,
-        modified: i.modified,
-        name: i.name || null,
-        firstMessage: (i.firstMessage || '').slice(0, 120),
-        messageCount: i.messageCount ?? null,
-        pinned: mark.pinned,
-        color: mark.color,
-        // Which history folder (i.e. which workspace) the chat belongs to, so
-        // the sidebar can print it next to the date.
-        folder: entry.name,
-        // A path this machine can open, so the tab runs in the right project.
-        cwd: workspace || path.resolve(cwd),
-      });
-    }
-  }
-  rows.sort((a, b) => {
-    const ta = new Date(a.modified || a.created).getTime() || 0;
-    const tb = new Date(b.modified || b.created).getTime() || 0;
-    return tb - ta;
-  });
-  return rows.slice(0, limit);
-}
-
-/**
  * Ask the bridge to move to a client version the backend will accept, after it
  * answered 426 `upgrade_required`. Best effort: a failure here must never mask
  * the original error the user is about to read.
@@ -7423,10 +7356,6 @@ ipcMain.handle('tab:busy', async (_e, tabId) => {
 });
 
 ipcMain.handle('session:list', async (_e, cwd) => listSessions(cwd || savedWorkspace() || process.cwd()));
-
-ipcMain.handle('session:listOther', async (_e, cwd) =>
-  listOtherSessions(cwd || savedWorkspace() || process.cwd())
-);
 
 /**
  * Search inside saved chats.

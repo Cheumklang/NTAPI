@@ -52,7 +52,7 @@ function extract(startNeedle) {
 /* ------------------------- static: row carries its id -------------------- */
 
 check('renderSessions gives every chat row its session id', () => {
-  const block = src.slice(src.indexOf('for (const s of sessions) {'), src.indexOf('if (otherSessions.length)'));
+  const block = src.slice(src.indexOf('for (const s of sessions) {'), src.indexOf('/* ------------------------- search saved chats'));
   if (!/btn\.dataset\.sessionId\s*=\s*s\.id\s*;/.test(block)) {
     throw new Error('btn.dataset.sessionId = s.id is missing from the chat row');
   }

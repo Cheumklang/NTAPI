@@ -152,8 +152,6 @@ const STRINGS = {
     noSessionMatches: 'No chat matches that search.',
     exportChat: 'Export as Markdown…',
     exportSaved: 'Saved to {path}',
-    otherWorkspaces: 'Saved in another folder',
-    otherWorkspaceHint: 'Open this chat in “{folder}”',
     currentBadge: 'current',
     sessionMenuHint: 'Right-click to rename or delete',
     settings: 'Settings',
@@ -1060,8 +1058,6 @@ const STRINGS = {
     noSessionMatches: 'ไม่พบแชทที่ตรงกับคำค้น',
     exportChat: 'ส่งออกเป็น Markdown…',
     exportSaved: 'บันทึกไว้ที่ {path}',
-    otherWorkspaces: 'แชทที่บันทึกไว้ในโฟลเดอร์อื่น',
-    otherWorkspaceHint: 'เปิดแชทนี้ใน “{folder}”',
     currentBadge: 'ปัจจุบัน',
     sessionMenuHint: 'คลิกขวาเพื่อเปลี่ยนชื่อหรือลบ',
     settings: 'ตั้งค่า',
@@ -7733,6 +7729,18 @@ function renderSessions(cwd) {
   return sessionsRefresh;
 }
 
+/**
+ * Whether two folders are the same workspace for the sidebar. A chat folder
+ * (`<folder>/chat-…`) belongs to the folder it sits in.
+ */
+function sameWorkspaceFolder(a, b) {
+  const base = (p) =>
+    String(p || '')
+      .replace(/[\\/]+$/, '')
+      .replace(/[\\/]chat-\d{4}-\d{2}-\d{2}-\d{4}-[0-9a-f]{6}$/, '');
+  return Boolean(a) && Boolean(b) && base(a) === base(b);
+}
+
 async function renderSessionsNow(cwd) {
   const list = el('sessionList');
   let sessions = await api.listSessions(cwd);
@@ -7744,6 +7752,8 @@ async function renderSessionsNow(cwd) {
   const opened = [];
   for (const v of views.values()) {
     if (!v.sessionId || sessions.some((s) => s.id === v.sessionId)) continue;
+    // A chat open in another folder belongs to that folder, not to this list.
+    if (!sameWorkspaceFolder(v.cwd, cwd)) continue;
     const known = sessionMarkOf(v.sessionFile);
     opened.push({
       id: v.sessionId,
@@ -7784,25 +7794,6 @@ async function renderSessionsNow(cwd) {
   ];
   
   /*
-   * Chats kept under another workspace's history folder.
-   *
-   * The list above answers "what did I do in this folder". A shared data folder
-   * can hold history for more than one workspace — the same repo opened on two
-   * machines, or a project edited from two folders — and those chats were
-   * unreachable without switching the workspace first. Fetched before the empty
-   * state below, so a fresh workspace still offers them. With a single
-   * workspace the main process returns nothing and the sidebar is untouched.
-   */
-  let otherSessions = [];
-  try {
-    otherSessions = (await api.listOtherSessions(cwd)) || [];
-  } catch {
-    otherSessions = [];
-  }
-  const openSessionIds = new Set([...views.values()].map((v) => v.sessionId));
-  otherSessions = otherSessions.filter((s) => !openSessionIds.has(s.id));
-
-  /*
    * The search box above the list. The title is enough for most finds and costs
    * nothing; anything longer also looks inside the saved files, which the main
    * process does because the files are on its side. A chat whose body matched
@@ -7828,11 +7819,10 @@ async function renderSessionsNow(cwd) {
       sessionSnippets.has(s.id) ||
       String(s.name || s.firstMessage || '').toLowerCase().includes(query);
     sessions = sessions.filter(keep);
-    otherSessions = otherSessions.filter(keep);
   }
 
   list.innerHTML = '';
-  if (!sessions.length && !otherSessions.length) {
+  if (!sessions.length) {
     const p = document.createElement('div');
     p.style.cssText = 'font-size:11.5px;padding:6px 4px';
     // A literal grey here ignored the theme: in light mode this empty-state line
@@ -7895,35 +7885,6 @@ async function renderSessionsNow(cwd) {
     });
 
     list.appendChild(btn);
-  }
-
-  if (otherSessions.length) {
-    const group = document.createElement('div');
-    group.className = 'session-group';
-    group.textContent = t('otherWorkspaces');
-    list.appendChild(group);
-    for (const s of otherSessions) {
-      const row = document.createElement('button');
-      row.className = 'session-item is-other';
-      if (s.color) row.dataset.color = s.color;
-      if (s.pinned) row.classList.add('pinned');
-      const title = s.name || s.firstMessage || t('untitled');
-      const folder = s.folder || '';
-      row.innerHTML = `
-        <span class="s-row">
-          <span class="s-pin-slot" aria-hidden="true">${s.pinned ? '📌' : ''}</span>
-          <span class="s-title">${escapeHtml(title)}</span>
-        </span>
-        <span class="s-meta">${escapeHtml(formatSessionDate(new Date(s.created || s.modified)))} · ${escapeHtml(folder)}</span>
-      `;
-      row.title = folder ? t('otherWorkspaceHint', { folder }) : title;
-      row.addEventListener('click', async () => {
-        const already = [...views.entries()].find(([, v]) => v.sessionId === s.id);
-        if (already) await activate(already[0]);
-        else await openNewTab(s.cwd || cwd, s.path);
-      });
-      list.appendChild(row);
-    }
   }
 }
 
