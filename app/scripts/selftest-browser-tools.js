@@ -65,20 +65,20 @@ check('snapshot is documented as the thing to do first', /before acting/i.test(s
 check('snapshot is documented as read-only', /read-only/i.test(specOf('browser_snapshot').description));
 check('find is documented as app-side search', /search/i.test(specOf('browser_find').description));
 
-// The model only knows what the tool text tells it. Before this was pinned, no
-// description mentioned Chrome or the companion extension, so the model kept
-// looking for a browser window this app does not have and could not explain to
-// the user why nothing worked.
+// The model only knows what the tool text tells it: there are two engines now
+// (NTAPI's own browser and the user's Chrome through the extension), so the docs
+// must name both instead of denying the built-in browser.
 const descriptionOf = (name) => {
   const spec = [...specs, ...local].find((s) => s.name === name);
   return spec ? `${spec.description} ${spec.promptSnippet || ''}` : '';
 };
-check('browser_tabs says whose browser it is', /chrome/i.test(descriptionOf('browser_tabs')));
-check('browser_tabs says it is not this app\'s window', /does not have its own browser window/i.test(descriptionOf('browser_tabs')));
+check('browser_tabs names the Chrome engine', /chrome/i.test(descriptionOf('browser_tabs')));
+check('browser_tabs names the NTAPI browser engine', /NTAPI/i.test(descriptionOf('browser_tabs')));
 check('browser_open names Chrome', /chrome/i.test(descriptionOf('browser_open')));
+check('browser_open names the NTAPI browser engine', /NTAPI/i.test(descriptionOf('browser_open')));
 check(
-  'no tool still promises an NTAPI browser window',
-  ![...specs, ...local].some((s) => /NTAPI browser window/i.test(`${s.description} ${s.promptSnippet || ''}`))
+  'no tool claims this app has no browser window',
+  ![...specs, ...local].some((s) => /does not have its own browser window|no browser window/i.test(`${s.description} ${s.promptSnippet || ''}`))
 );
 
 // Every registered browser tool must also be on the session's allow-list. The

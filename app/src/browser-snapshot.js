@@ -103,7 +103,7 @@ function collapse(value) {
 /** What the element is called, best source first, already trimmed and cut. */
 function nameOf(node, maxChars = DEFAULT_MAX_NAME_CHARS) {
   if (!node || typeof node !== 'object') return '';
-  const candidates = [node.ariaLabel, node.labelText, node.placeholder, node.value, node.text];
+  const candidates = [node.ariaLabel, node.labelText, node.title, node.alt, node.placeholder, node.value, node.text];
   for (const candidate of candidates) {
     const text = collapse(candidate);
     if (text) return cutChars(text, maxChars);
@@ -191,8 +191,14 @@ function formatSnapshot(raw, options = {}) {
   }
 
   const shown = Math.max(0, Math.min(nodes.length, maxNodes));
+  // Keep what is on screen at the top of the budget. A 300-element page still
+  // has to show the button the user is looking at before footer links.
+  const ordered = nodes.slice();
+  if (ordered.some((node) => node && node.inViewport === true) && ordered.some((node) => node && node.inViewport !== true)) {
+    ordered.sort((a, b) => Number(Boolean(b && b.inViewport)) - Number(Boolean(a && a.inViewport)));
+  }
   const byFrame = new Map();
-  for (const node of nodes.slice(0, shown)) {
+  for (const node of ordered.slice(0, shown)) {
     if (!node || typeof node !== 'object') continue;
     const frameId = node.frameId || '';
     if (!byFrame.has(frameId)) byFrame.set(frameId, []);

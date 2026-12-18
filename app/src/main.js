@@ -1,7 +1,7 @@
 'use strict';
 
 
-const { app, BrowserWindow, ipcMain, dialog, nativeTheme, shell, clipboard, safeStorage: electronSafeStorage, Notification, globalShortcut, Menu, screen } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, dialog, nativeTheme, shell, clipboard, safeStorage: electronSafeStorage, Notification, globalShortcut, Menu, screen, session } = require('electron');
 
 /*
  * A window the agent cannot read is a window it cannot press buttons in, and
@@ -58,6 +58,7 @@ if (process.argv.includes('--ntapi-splash')) {
 }
 
 const { migrateUserDataDir } = require('./user-data-migration');
+const freepiPaths = require('./freepi-paths');
 
 app.setName('NTAPI');
 // The profile folder is named after the app, and it holds the key that
@@ -142,6 +143,8 @@ const {
   checkUploadFiles,
 } = require('./browser-bridge');
 const { createBrowserGateway } = require('./browser-gateway');
+const { createInternalBrowser } = require('./browser-internal');
+const { createBrowserRouter } = require('./browser-router');
 const { createSystem, SYSTEM_STOP_HOTKEY } = require('./system');
 const {
   isPolicy,
@@ -246,6 +249,7 @@ const sortSessionsByMark = (marks, sessions) => sortByMark(marks, sessions);
 const { friendlyProviderError, isDeadEndReply } = require('./provider-errors');
 const userProfile = require('./user-profile');
 const chatFolder = require('./chat-folder');
+const chatHistory = require('./chat-history');
 const { createChatGuard } = require('./chat-guard');
 const { isUpgradeRequired: isUpgradeRequiredText, resolveClientVersionFloor, shouldAttemptUpgradeRetry } = require('./client-version');
 let clientVersionReady = Promise.resolve();
@@ -622,6 +626,19 @@ function resolveDataRoot() {
 }
 
 const DATA_ROOT = resolveDataRoot();
+
+// FreePi login belongs to the profile, not the machine: every profile keeps
+// its own token and guest session under its data root instead of reading the
+// CLI's shared ~/.free-pi/agent/credentials.json.
+bridge.setAgentDir(freepiPaths.appAgentDir(DATA_ROOT));
+// Installs that already had profiles before this change must not be signed out
+// by the upgrade: copy the old machine-wide token into every existing profile
+// once, then delete the shared copy. Each profile is independent from then on.
+if (ACTIVE_PROFILE_ID && ACCOUNTS_ROOT) {
+  try {
+    profileAccounts.migrateLegacyFreePiLoginToProfiles(ACCOUNTS_ROOT, os.homedir());
+  } catch {}
+}
 
 
 /**
@@ -1213,7 +1230,17 @@ function pruneSessionMarkStore() {
  * pinned origin is what lets it in, so there is no code to exchange.
  */
 
-const browserBridge = createBrowserBridge({
+function browserEngineMode() {
+  const prefs = readPrefs().browserBridge || {};
+  return prefs.engine === 'extension' ? 'extension' : 'internal';
+}
+
+/*
+ * The extension bridge is always started, so the extension stays paired and
+ * switching back is instant. `browserBridge` is the router: all existing
+ * callers keep using the same 23 tools, whichever engine answers them.
+ */
+const extensionBrowserBridge = createBrowserBridge({
   extensionId: EXTENSION_ID,
   auditPath: path.join(DATA_ROOT, 'browser-audit.log'),
   log: (line) => console.log('[browser]', line),
@@ -1224,6 +1251,27 @@ const browserBridge = createBrowserBridge({
       return '';
     }
   })(),
+});
+
+const internalBrowser = createInternalBrowser({
+  BrowserWindow,
+  WebContentsView,
+  ipcMain,
+  session,
+  partition: 'persist:ntapi-agent',
+  downloadDir: path.join(app.getPath('temp'), 'ntapi-internal-downloads'),
+  thai: () => readPrefs().lang === 'th',
+  theme: () => readTheme(),
+  log: (line) => console.log('[internal-browser]', line),
+});
+
+const browserBridge = createBrowserRouter({
+  extension: extensionBrowserBridge,
+  internal: internalBrowser,
+  mode: browserEngineMode,
+  auditPath: path.join(DATA_ROOT, 'browser-audit.log'),
+  log: (line) => console.log('[browser]', line),
+  checkUpload: checkUploadFiles,
 });
 
 browserBridge.onStatus((status) => send('browser:status', status));
@@ -2378,7 +2426,21 @@ function sessionDirStamp(dir) {
   }
 }
 
+/**
+ * Workspaces whose chats were already looked for in this run. The sidebar lists a
+ * workspace when it opens, so chats come back even without picking the folder.
+ */
+const chatsRestoredFor = new Set();
+function restoreChatsOnce(cwd) {
+  if (!cwd) return;
+  const base = chatFolder.chatBaseOf(cwd);
+  if (chatsRestoredFor.has(base)) return;
+  chatsRestoredFor.add(base);
+  restoreChatsFrom(base);
+}
+
 async function listSessions(cwd) {
+  restoreChatsOnce(cwd);
   const dir = sessionDirFor(cwd);
   // Marks whose file disappeared are dropped here, so prefs does not grow with
   // rows for conversations deleted in an earlier run.
@@ -3624,6 +3686,7 @@ function subscribeTab(tabId) {
         break;
 
       case 'agent_settled': {
+        mirrorChatHistory(tab);
         tab.busy = false;
         sendTab(tabId, 'agent:busy', { busy: false });
         /*
@@ -3854,6 +3917,10 @@ function subscribeTab(tabId) {
 
       case 'message_end': {
         const m = event.message;
+        // The SDK writes the entry after this event: copy the transcript once it is on disk.
+        setImmediate(() => {
+          if (tabs.get(tabId) === tab) mirrorChatHistory(tab);
+        });
         if (m?.role === 'user' && tab.pendingContinuation && !tab.continuationTabPersisted) {
           // The SDK writes the user message after this event, creating the session file.
           queueMicrotask(() => {
@@ -4738,6 +4805,7 @@ function createWindow() {
   });
   win.on('closed', () => {
     win = null;
+    try { internalBrowser.closeAll(); } catch {}
   });
 
   /*
@@ -4856,6 +4924,7 @@ async function tellOpenFailed(url, res) {
 ipcMain.handle('fs:pickFolder', async () => {
   const res = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
   if (res.canceled || !res.filePaths[0]) return null;
+  restoreChatsFrom(res.filePaths[0]);
   return res.filePaths[0];
 });
 
@@ -5162,6 +5231,16 @@ ipcMain.handle('account:changePassword', async (_e, payload = {}) => {
   const restarting = wasPasswordless || removePassword;
   if (restarting) setTimeout(() => relaunchToLauncher(), 200);
   return { ok: true, user: result.user, restarting };
+});
+
+ipcMain.handle('account:delete', async (_e, payload = {}) => {
+  if (!ACCOUNTS_ROOT || !ACTIVE_PROFILE_ID) return { ok: false, error: 'no-account' };
+  const password = typeof payload.password === 'string' ? payload.password : '';
+  const result = profileAccounts.deleteUser(ACCOUNTS_ROOT, { id: ACTIVE_PROFILE_ID, password });
+  if (!result.ok) return { ok: false, error: result.error };
+  // This profile's folder is removed by the lock screen once this process has gone.
+  setTimeout(() => relaunchToLauncher(), 200);
+  return { ok: true, restarting: true };
 });
 
 ipcMain.handle('prefs:set', async (_e, patch = {}) => {
@@ -6980,6 +7059,53 @@ ipcMain.on('win:toggleMaximize', () => {
 ipcMain.on('win:close', () => win?.close());
 ipcMain.handle('win:state', () => winState());
 
+/** Keep the chat folder's copy of this chat's transcript current. */
+function mirrorChatHistory(tab) {
+  try {
+    chatHistory.mirrorTranscript(tab.cwd, tab.handle?.session?.sessionFile);
+  } catch (err) {
+    console.error('[chat-history]', err.message);
+  }
+}
+
+/**
+ * Picking a folder: write back the chats kept in chat folders anywhere under it,
+ * so a chat that is not in this person's data folder comes back to the sidebar.
+ */
+/** Session folders of every profile on this machine, plus the old shared one. */
+function sessionStoreRoots() {
+  // Profiles sit in <base>/profiles/<id>. The base comes from the environment the
+  // profile was opened with or, if that is missing, from the folder the open
+  // profile itself lives in.
+  let base = ACCOUNTS_ROOT;
+  if (!base && ACTIVE_PROFILE_ID && path.basename(path.dirname(DATA_ROOT)) === 'profiles') {
+    base = path.dirname(path.dirname(DATA_ROOT));
+  }
+  if (!base) return [];
+  const roots = [path.join(base, 'sessions')];
+  try {
+    for (const entry of fs.readdirSync(path.join(base, 'profiles'), { withFileTypes: true })) {
+      if (entry.isDirectory()) roots.push(path.join(base, 'profiles', entry.name, 'sessions'));
+    }
+  } catch {}
+  return roots;
+}
+
+function restoreChatsFrom(folder) {
+  try {
+    const pulled = chatHistory.importTranscriptsFrom(folder, sessionStoreRoots());
+    const { restored } = chatHistory.restoreChatHistories(folder, { sessionsRoot: SESSIONS_ROOT });
+    if (pulled || restored.length) {
+      sessionListCache.clear();
+      console.error(`[chat-history] pulled ${pulled}, restored ${restored.length} transcript(s) under ${folder}`);
+    }
+    return restored.length;
+  } catch (err) {
+    console.error('[chat-history]', err.message);
+    return 0;
+  }
+}
+
 /** Where a brand-new chat works: its own folder inside the picked one, if on. */
 function newChatCwd(cwd) {
   const base = chatFolder.chatBaseOf(cwd);
@@ -7037,6 +7163,7 @@ function discardUnusedChatFolder(tab) {
 
 app.on('will-quit', () => {
   releaseBrowserControl();
+  try { internalBrowser.closeAll(); } catch {}
   for (const tab of tabs.values()) discardUnusedChatFolder(tab);
 });
 
@@ -8684,9 +8811,9 @@ ipcMain.handle('usage:fetch', async () => {
 });
 
 /**
- * Who this machine is signed in as. Each computer keeps its own token in
- * ~/.free-pi/agent/credentials.json, so handing the folder to someone else
- * never shares an allowance — they sign in and use their own.
+ * Who this profile is signed in as. Each local profile keeps its own token in
+ * `<data root>/freepi-agent/credentials.json`, so another person signing in on
+ * the same computer never shares or replaces this login.
  */
 ipcMain.handle('account:status', async () => {
   const credPath = bridge.getCredentialsPath();
@@ -8769,6 +8896,13 @@ ipcMain.handle('account:signIn', async () => {
           'free-pi-cli is not installed. Run: npm i -g free-pi-cli',
       };
     }
+    // Give the CLI its own home under this profile's data root, so the token
+    // it writes there cannot land in the shared ~/.free-pi or another profile.
+    const cliHome = path.join(DATA_ROOT, 'freepi-cli-home');
+    const cliTokenPath = freepiPaths.legacyCredentialsPath(cliHome);
+    fs.mkdirSync(cliHome, { recursive: true });
+    await fs.promises.rm(cliTokenPath, { force: true });
+    const cliEnv = { ...process.env, HOME: cliHome, USERPROFILE: cliHome };
     // Launch in a real terminal: the CLI needs a TTY for its login flow.
     // Run it with node explicitly. Handing a .js file to `start` lets Windows
     // open it with Windows Script Host, which fails with "Invalid character".
@@ -8777,18 +8911,43 @@ ipcMain.handle('account:signIn', async () => {
       process.platform === 'win32'
         ? `start "free-pi login" cmd /c node "${cli}"`
         : `x-terminal-emulator -e node ${cli} || gnome-terminal -- node ${cli}`;
-    require('node:child_process').exec(cmd, { windowsHide: false }, () => {});
+    require('node:child_process').exec(cmd, { windowsHide: false, env: cliEnv }, () => {});
+    watchCliLogin(bridge.getCredentialsPath(), cliTokenPath);
     return { ok: true, cli };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 });
 
-/** Delete this machine's stored token so the next start signs in fresh. */
+/** Copy the token the terminal CLI wrote for this profile into our store. */
+function watchCliLogin(credentialsPath, cliTokenPath) {
+  const startedAt = Date.now();
+  const timer = setInterval(async () => {
+    let token = '';
+    try {
+      token = JSON.parse(fs.readFileSync(cliTokenPath, 'utf8')).token || '';
+    } catch {}
+    if (token) {
+      clearInterval(timer);
+      try {
+        await bridge.saveJwt(credentialsPath, token);
+        sendAuthStatus({ status: 'done' });
+      } catch {
+        sendAuthStatus({ status: 'error', message: 'Signed in, but the token could not be saved.', code: 'save' });
+      }
+      return;
+    }
+    if (Date.now() - startedAt > 15 * 60 * 1000) clearInterval(timer);
+  }, 1000);
+  if (typeof timer.unref === 'function') timer.unref();
+}
+
+/** Delete this profile's stored token so the next start signs in fresh. */
 ipcMain.handle('account:signOut', async () => {
   const credPath = bridge.getCredentialsPath();
   try {
     await fs.promises.rm(credPath, { force: true });
+    await fs.promises.rm(freepiPaths.legacyCredentialsPath(path.join(DATA_ROOT, 'freepi-cli-home')), { force: true });
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -9842,16 +10001,41 @@ function browserExtensionDir() {
 }
 
 function browserStatus() {
-  const { enabled, connected, port } = browserBridge.status();
+  const s = browserBridge.status();
   return {
-    enabled,
-    connected,
-    port,
+    enabled: s.enabled,
+    connected: s.connected,
+    port: s.port,
     installed: fs.existsSync(path.join(browserExtensionDir(), 'manifest.json')),
+    mode: s.mode,
+    engine: s.mode,
+    extensionConnected: s.extensionConnected,
+    internalTabs: s.internalTabs,
   };
 }
 
 ipcMain.handle('browser:status', async () => browserStatus());
+
+ipcMain.handle('browser:setEngine', async (_e, { engine } = {}) => {
+  const next = engine === 'extension' ? 'extension' : 'internal';
+  const prefs = readPrefs();
+  const prev = prefs.browserBridge && typeof prefs.browserBridge === 'object' ? prefs.browserBridge : {};
+  writePrefs({ browserBridge: { ...prev, engine: next } });
+  browserBridge.setMode(next);
+  // Refs were minted by the engine that is no longer selected; a ref from
+  // the extension must never resolve to an element in the NTAPI browser.
+  try { bridge.clearSnapshotTable(); } catch {}
+  return browserStatus();
+});
+
+ipcMain.handle('browser:openWindow', async () => {
+  try {
+    const tab = await internalBrowser.openWindow();
+    return { ok: true, ...tab };
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+});
 
 ipcMain.handle('browser:installInfo', async () => ({
   folder: browserExtensionDir(),

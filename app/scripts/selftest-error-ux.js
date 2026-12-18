@@ -120,16 +120,25 @@ check(
   css.indexOf('.transcript > .error-banner') > css.indexOf('.transcript > *')
 );
 
-// 7. The browser dialog: one row of extension helpers, one note, and a footer with
-// only the way out. No on/off switch and no step list: stopping is done by closing
-// the browser or NTAPI, so the dialog does not offer a switch that would not stop it.
+// 7. The browser dialog: an engine row, an NTAPI-browser-window row, an
+// extension-helpers row, notes, and a footer with only the way out. No on/off
+// switch and no step list: stopping is done by closing the browser or NTAPI, so
+// the dialog does not offer a switch that would not stop it.
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'index.html'), 'utf8');
 const browserBlock = html.match(/<div id="browserOverlay"[\s\S]*?<div class="dialog-actions footer">/);
 const browserRows = browserBlock ? browserBlock[0].split('class="browser-row"') : [];
-check('the browser dialog has exactly one row', browserRows.length === 2);
+check('the browser dialog has three rows', browserRows.length === 4);
 check(
-  'that row holds the open-folder and copy helpers',
-  browserRows.length === 2 && browserRows[1].includes('browserOpenFolder') && browserRows[1].includes('browserCopyUrl')
+  'the first row switches between NTAPI browser and Chrome extension',
+  browserRows.length === 4 && browserRows[1].includes('browserEngineInternal') && browserRows[1].includes('browserEngineExtension')
+);
+check(
+  'the second row opens the NTAPI browser window',
+  browserRows.length === 4 && browserRows[2].includes('browserOpenBrowser')
+);
+check(
+  'the third row holds the open-folder and copy helpers',
+  browserRows.length === 4 && browserRows[3].includes('browserOpenFolder') && browserRows[3].includes('browserCopyUrl')
 );
 check('the on/off switch is gone from the markup', !html.includes('browserPower'));
 check('the old step list is gone', !html.includes('browser-steps') && !html.includes('dialog-actions wrap'));

@@ -7,8 +7,10 @@
  * backend, and drive it with the pi SDK.
  *
  * All values that mirror free-pi-cli (base URL, provider config, catalog shape)
- * are copied from free-pi-cli 0.6.19 so this app talks to the same backend with
- * the same credentials at ~/.free-pi/agent/credentials.json.
+ * are copied from free-pi-cli 0.6.19 so this app talks to the same backend.
+ * Credentials default to the CLI's ~/.free-pi/agent/credentials.json for
+ * standalone use; the desktop app calls setAgentDir() so each local profile
+ * keeps its own login under that profile's data root instead of sharing one.
  */
 'use strict';
 
@@ -122,6 +124,7 @@ const { pruneImages } = require('./image-history');
 const { recallUserMessages, remindFreePiTask } = require('./compaction-memory');
 const { reviewAllowance } = require('./image-review');
 const LOCAL_READ = require('./local-read');
+const freepiPaths = require('./freepi-paths');
 
 const DEFAULT_BASE_URL = 'https://api.freepi.ai';
 const PROVIDER_NAME = 'free-pi';
@@ -133,7 +136,9 @@ const CONTEXT_WINDOW = 200000;
 const MAX_OUTPUT_TOKENS = 32768;
 const MODEL_ID = 'deepseek/deepseek-v4-flash';
 const SAFE_TOOLS = ['read', 'bash', 'edit', 'write', 'grep', 'find', 'ls'];
-const FREE_PI_DIR_NAME = '.free-pi';
+const FREE_PI_DIR_NAME = freepiPaths.LEGACY_DIR_NAME;
+/** Set by the desktop app to this profile's own FreePi agent folder. */
+let agentDirOverride = null;
 
 /**
  * The version header the backend compares against `min` in /client-version.
@@ -147,10 +152,14 @@ function currentClientVersion() {
 }
 
 function getAgentDir() {
-  return path.join(os.homedir(), FREE_PI_DIR_NAME, 'agent');
+  return agentDirOverride || path.join(os.homedir(), FREE_PI_DIR_NAME, 'agent');
+}
+/** Point the token (and guest token) at one profile's own folder. */
+function setAgentDir(dir) {
+  agentDirOverride = dir ? path.resolve(String(dir)) : null;
 }
 function getCredentialsPath(agentDir = getAgentDir()) {
-  return path.join(agentDir, 'credentials.json');
+  return freepiPaths.credentialsInAgentDir(agentDir);
 }
 function resolveBaseUrl(env = process.env) {
   return env.FREEPI_BASE_URL || DEFAULT_BASE_URL;
@@ -1128,10 +1137,10 @@ async function createNtapiSession(options) {
 
   const baseUrl = resolveBaseUrl();
   const agentDir = getAgentDir();
-  // Credentials live with the CLI's agent dir so an existing login keeps working;
-  // only the *skills* directory is repointed at the app data root. The SDK
-  // resolves skills as `<agentDir>/skills`, so the caller passes a dedicated
-  // skillsAgentDir and we hand it to services separately below.
+  // In the app the credentials live under the signed-in profile's data root
+  // (main.js calls setAgentDir), so two people on one computer never share a
+  // FreePi login or guest allowance. Skills still come from DATA_ROOT via the
+  // dedicated skillsAgentDir the caller passes below.
   const credentialsPath = getCredentialsPath(agentDir);
 
   loadCatalogCache(catalogCachePath);
@@ -1575,10 +1584,21 @@ async function createNtapiSession(options) {
    */
   /** The tab the last snapshot came from, for calls that name no tab. */
   let lastSnapshotTab = null;
+  // Tab ids belong to one engine at a time: Chrome tab 1 and the NTAPI
+  // browser's tab 1 are different pages, so a default tab never crosses a
+  // switch between the extension and the built-in browser.
+  let lastSnapshotMode = '';
+
+  function currentBrowserMode() {
+    try { return browserBridge && browserBridge.status ? browserBridge.status().mode || '' : ''; } catch { return ''; }
+  }
 
   /** The ref table a call should be resolved against. */
   function tableForCall(args) {
-    const tabId = Number.isInteger(args && args.tab) ? args.tab : lastSnapshotTab;
+    let tabId = Number.isInteger(args && args.tab) ? args.tab : null;
+    if (tabId === null && lastSnapshotTab !== null && currentBrowserMode() === lastSnapshotMode) {
+      tabId = lastSnapshotTab;
+    }
     return { tabId, table: browserRefTables.tableFor(tabId) };
   }
 
@@ -1597,7 +1617,10 @@ async function createNtapiSession(options) {
     const result = await browserBridge.call('snapshot', callArgs, { timeoutMs });
     const formatted = formatSnapshot(result, options || {});
     browserRefTables.remember(result.tabId, formatted.table);
-    if (Number.isInteger(result.tabId)) lastSnapshotTab = result.tabId;
+    if (Number.isInteger(result.tabId)) {
+      lastSnapshotTab = result.tabId;
+      lastSnapshotMode = currentBrowserMode();
+    }
     return { result, formatted };
   }
 
@@ -1657,18 +1680,30 @@ async function createNtapiSession(options) {
       pi.on('before_agent_start', (event) => {
         if (!event || typeof event.systemPrompt !== 'string') return;
         if (event.systemPrompt.includes('## Browser workflow')) return;
-        const tabLine =
-          "- Every tab the user has open in Chrome is yours to use, with no hand-over. browser_tabs lists them with their ids. Name the tab you mean with the tab argument, every time you work in more than one.\n";
+        let engine = 'internal';
+        try { engine = browserBridge.status().mode === 'extension' ? 'extension' : 'internal'; } catch {}
+        const internalMode = engine === 'internal';
+        const tabLine = internalMode
+          ? "- Every tab in the NTAPI browser is yours to use. browser_tabs lists them with their ids. Name the tab you mean with the tab argument, every time you work in more than one.\n"
+          : "- Every tab the user has open in Chrome is yours to use, with no hand-over. browser_tabs lists them with their ids. Name the tab you mean with the tab argument, every time you work in more than one.\n";
+        const engineLine = internalMode
+          ? "- The active engine is NTAPI's own built-in browser: pages open in its own window with a separate profile, so it is not signed in to the sites the user uses in Chrome. If a task needs a logged-in Chrome session, tell the user they can switch to the Chrome extension engine in the browser dialog.\n"
+          : "- The active engine is the user's own Google Chrome through the companion extension they installed. Use the user's Chrome tabs.\n";
+        const userPageLine = internalMode
+          ? "- The page the user has open refers to the active NTAPI browser tab (or their Chrome tabs if they switched engines). Never ask the user to paste a URL or copy text when a tab can be read.\n"
+          : '- The user saying "the page I have open", "this news item", "ผมเปิดให้แล้ว" and the like refers to their Chrome tab. Never ask them to paste a URL or copy the text when a tab can be read.\n';
         return {
           systemPrompt:
             event.systemPrompt +
             `\n\n## Browser workflow\n\n` +
-            `- You drive the user's own Google Chrome through a companion extension they installed. This app has no browser window of its own, so never talk about an "NTAPI browser" — it is always the user's Chrome.\n` +
-            `- The user saying "the page I have open", "this news item", "ผมเปิดให้แล้ว" and the like refers to their Chrome tab. Never ask them to paste a URL or copy the text when a tab can be read.\n` +
+            engineLine +
+            userPageLine +
             tabLine +
             `- To work on a site no tab covers, call browser_open with the URL (the app asks the user to approve it). The tab that opens is yours: work in it by the tab id it returned.\n` +
             `- Take a browser_snapshot before acting on a page, and act by the \`ref\` it returns — do not guess a CSS selector when you have a ref.\n` +
             `- Every action returns a fresh snapshot: read it rather than assuming what changed.\n` +
+            `- For uploads, call browser_upload directly with files; do not click the upload button first. If a click opens a file picker it is intercepted and reported, and browser_upload completes it.\n` +
+            `- An action result reports whether the page changed (changed / urlChanged) and then shows the fresh snapshot. If it says no change was detected, check the snapshot before deciding; never click again just because the page did not change immediately.\n` +
             `- A menu that only opens on mouse-over: browser_hover its parent, then use the items in the new snapshot. Dropdowns, checkboxes and radios are set with browser_fill. Shortcuts go through browser_key ("Control+a", "PageDown").\n` +
             `- When a page misbehaves, read browser_console (errors) and browser_network (failed requests) before guessing. browser_navigate goes back, forward or reloads.\n` +
             `- The user sees a "NTAPI is working" frame with a Stop button in the tab you act on. If they press Stop, the turn ends — do not continue that work.\n` +
@@ -4602,8 +4637,8 @@ const DEFAULT_GUARDED_TOOLS = [
 const BROWSER_TOOL_DOCS = {
   browser_tabs: {
     description:
-      "List the tabs open in the user's own Google Chrome, or focus one. This app does not have its own browser window — it drives Chrome through a companion extension the user installed. An empty list usually means the extension is not connected. Read-only.",
-    snippet: 'List or focus the open Chrome tabs',
+      "List the tabs open in the active browser engine, or focus one. The engine is either NTAPI's own built-in browser window or the user's Google Chrome through the companion extension they installed. An empty list usually means the extension is not connected when using Chrome mode. Read-only.",
+    snippet: 'List or focus the open browser tabs',
     props: { tab: { type: 'integer', description: 'Tab id to focus' }, focus: { type: 'boolean' } },
   },
   browser_find_tab: {
@@ -4673,8 +4708,8 @@ const BROWSER_TOOL_DOCS = {
   },
   browser_open: {
     description:
-      "Open a URL in a new tab of the agent's own, in the user's Google Chrome (already signed in), inside the collapsed NTAPI tab group, usable straight away. Each call opens a new tab: it never reuses one, and it never opens a second window.",
-    snippet: 'Open a URL in the user\'s Chrome',
+      "Open a URL in a new tab of the active browser engine, usable straight away. In NTAPI browser mode this opens the app's own browser window with its separate profile; in Chrome extension mode it opens a tab in the user's own Chrome (already signed in). Each call opens a new tab: it never reuses one.",
+    snippet: 'Open a URL in the active browser',
     required: ['url'],
     props: {
       url: { type: 'string' },
@@ -4686,6 +4721,7 @@ const BROWSER_TOOL_DOCS = {
       'Attach local files to a file input — the step that uploads a video or an image. ' +
       'Pass absolute paths in `files`; that alone is enough on Facebook and most sites, because a hidden `input type=file` is found and filled without a ref — shadow DOM and iframes included. ' +
       'On pages that only create the input when their upload button is pressed (TikTok), also pass `text` (the button label) or `selector`: the bridge presses it with a real user gesture and answers the file picker itself. ' +
+      'Call this directly instead of clicking an upload button with browser_click first. If a click did open a file picker, it is intercepted and held for this call, and browser_upload fills it. ' +
       'Never ask the user to click the upload button for you — this cannot fail for lack of a gesture. ' +
       'A page can never fill its own file input, but this does not need the page to cooperate. ' +
       'The page then continues on its own; keep going with snapshot/click/wait for the rest of the form. Asks the user for approval, since it reads a file from disk.',
@@ -4711,7 +4747,7 @@ const BROWSER_TOOL_DOCS = {
   },
   browser_download: {
     description:
-      "Save a file the page offers into the chat's downloads folder. Give `url` of the file, or the `ref`, `selector` or `text` of the link or button that starts the download (from browser_snapshot). It runs in the page with the person's own sign-in, so a file behind a login works. It waits until Chrome has the whole file, which can take minutes for a video. The person approves each download first.",
+      "Save a file the page offers into the chat's downloads folder. Give `url` of the file, or the `ref`, `selector` or `text` of the link or button that starts the download (from browser_snapshot). It runs in the page with the active browser's sign-in, so a file behind a login works when using Chrome. It waits until the browser has the whole file, which can take minutes for a video. The person approves each download first.",
     snippet: 'Download a file the page offers',
     props: {
       tab: { type: 'integer' },
@@ -4723,7 +4759,7 @@ const BROWSER_TOOL_DOCS = {
   },
   browser_click: {
     description:
-      'Click an element on the page. Give a `ref` from browser_snapshot, a CSS selector, visible text, or x/y coordinates. `double: true` double-clicks, `button: "right"` right-clicks. Works in a background tab. Asks the user for approval.',
+      'Click an element on the page. Give a `ref` from browser_snapshot, a CSS selector, visible text, or x/y coordinates. `double: true` double-clicks, `button: "right"` right-clicks. Works in a background tab. Asks the user for approval. The result reports whether the page changed; if no change was detected, read the fresh snapshot before clicking again. For upload buttons use browser_upload instead of clicking them.',
     snippet: 'Click something on the page',
     props: {
       tab: { type: 'integer' },
@@ -4894,7 +4930,7 @@ function browserResultContent(spec, result, imagesDir, canSeeImages) {
   }
   if (spec.cmd === 'tabs') {
     const list = (result.tabs || []).map((t) => `- [${t.id}] ${t.title} - ${t.url}`).join('\n');
-    return list || 'No tabs are open in the NTAPI browser window.';
+    return list || 'No tabs are open in the active browser.';
   }
   if (spec.cmd === 'tabs-real') {
     // Without this branch the rows fell through to the "title - url" default,
@@ -4941,7 +4977,7 @@ ${JSON.stringify(result.value)}`.trim();
     return rows.length ? `${rows.length} request(s):\n${rows.join('\n')}` : 'No requests recorded (the log starts when the agent attaches to the tab).';
   }
   const head = [result.title, result.url].filter(Boolean).join(' - ');
-  const detail = result.clicked !== undefined && spec.cmd === 'click'
+  let detail = result.clicked !== undefined && spec.cmd === 'click'
     ? `${result.button === 'right' ? 'Right-clicked' : result.clickCount > 1 ? 'Double-clicked' : 'Clicked'} ${result.clicked || 'the element'}`
     : result.hovered !== undefined
       ? `Hovering over ${result.hovered || 'the element'} — snapshot again to see what opened`
@@ -4954,6 +4990,19 @@ ${JSON.stringify(result.value)}`.trim();
       : result.waited
         ? `Found after ${result.waited}ms`
         : 'Done';
+  if (spec.cmd === 'click' && result.clicked !== undefined) {
+    if (result.fileChooserOpened) {
+      detail += '\nA file picker was opened and intercepted. Call browser_upload with files to fill it; do not click the upload button again.';
+    } else if (result.urlChanged) {
+      detail += '\nVerified: the page navigated after the click.';
+    } else if (result.changed) {
+      detail += '\nVerified: the page changed after the click.';
+    } else if (result.outcome === 'event_dispatched_effect_unverified') {
+      detail += '\nNo page change was detected after the click (DOM event dispatched only). Check the fresh snapshot/state before clicking again.';
+    } else if (Object.prototype.hasOwnProperty.call(result, 'changed')) {
+      detail += '\nNo page change was detected after the click. Read the fresh snapshot before deciding; do not click again just because nothing changed immediately.';
+    }
+  }
   return `${head}
 ${detail}`.trim();
 }
@@ -5052,6 +5101,7 @@ module.exports = {
   adsClientFactory: createAdsClient,
   resolveAuth,
   getAgentDir,
+  setAgentDir,
   getCredentialsPath,
   resolveBaseUrl,
   saveJwt,

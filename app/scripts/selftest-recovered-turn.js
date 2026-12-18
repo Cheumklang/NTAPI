@@ -499,6 +499,9 @@ async function recoveryTurn(draft) {
       // ทุก การจบเทิร์นตอนนี้เข้าทาง settleTab (main เปิดป้ายประกาศ unread) ดังนั้นต้องมีให้ sandbox.
       settleTab: () => {},
       announceIfUnreported: () => {},
+      // The chat-folder copy has its own selftest (selftest-chat-history.js).
+      mirrorChatHistory: () => {},
+      setImmediate,
       scheduleTurnRecovery: () => {},
       ...require('../src/model-fallback'),
     });

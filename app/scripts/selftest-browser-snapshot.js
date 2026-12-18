@@ -48,6 +48,8 @@ check('a missing node is other, not a crash', roleOf(undefined) === 'other');
 
 check('aria-label wins', nameOf({ ariaLabel: 'Search', text: 'ignored' }) === 'Search');
 check('label text is used next', nameOf({ labelText: 'Campaign name' }) === 'Campaign name');
+check('title is used for icon-only controls', nameOf({ title: 'Upload video' }) === 'Upload video');
+check('alt text is used for image controls', nameOf({ alt: 'Open menu' }) === 'Open menu');
 check('placeholder is used next', nameOf({ tag: 'input', placeholder: 'Email' }) === 'Email');
 check('value is used when there is nothing else', nameOf({ tag: 'input', value: 'hello' }) === 'hello');
 check('text is the last resort', nameOf({ tag: 'button', text: 'Continue' }) === 'Continue');
@@ -92,6 +94,13 @@ check('a line carries the ref, role and name', /e9 \[button\] "Action 9"/.test(o
 const capped = formatSnapshot(raw, { maxChars: 200 });
 check('the char cap wins when it is smaller', capped.text.length <= 200, `len=${capped.text.length}`);
 check('a node cap smaller than the list is honoured', formatSnapshot(raw, { maxNodes: 10 }).shown === 10);
+
+const viewportNodes = [
+  { ref: 'e1', frameId: '', tag: 'button', text: 'Footer', inViewport: false },
+  { ref: 'e2', frameId: '', tag: 'button', text: 'Visible action', inViewport: true },
+];
+const viewportOut = formatSnapshot({ frames: [], nodes: viewportNodes }, { maxNodes: 1 });
+check('in-viewport elements come before off-screen ones in the budget', /Visible action/.test(viewportOut.text) && !/Footer/.test(viewportOut.text), viewportOut.text);
 
 const empty = formatSnapshot({ frames: [], nodes: [] }, {});
 check('an empty page formats to a clear message', /no interactive elements/i.test(empty.text), empty.text);

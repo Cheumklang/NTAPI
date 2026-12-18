@@ -5658,3 +5658,77 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - Release `v0.9.35` ใน `Cheumklang/NTAPI-releases`: `NTAPI-Setup-0.9.35.exe` 230,303,619 bytes sha256 `26960f98e7f546f983d1a5ee55a85596cc29183e8a3b8d3d21c84751ac927434`; `latest.yml` version 0.9.35, sha512 ตรงกับไฟล์ (`sha512_match=True`)
 - PROVENANCE record-release seq 727 + anchor 2026-12-18 + verify OK 727 entries / 403 files · record-session seq 728
 - ยังไม่ได้ลองรันแอปจาก desktop หลังรีสตาร์ต · ยังไม่ได้ลอง token Cloudflare จริง · ยังไม่ได้ลองบน Windows
+
+## 2026-12-18 (Ubuntu 26.04) — ตรวจ AiPASS/Gemini Enterprise (ไม่แก้โค้ด)
+- เปิดดูแท็บ Chrome: `de.aipass.net/chat` เป็น TH-AI Passport (ล็อกอินแล้ว cheumklang@gmail.com) มี Gemini Enterprise; แท็บ `vertexaisearch.cloud.google/.../agents` เป็น Agent gallery อ่านเนื้อหาไม่ได้ (401)
+- ตรวจข้อกำหนด AiPASS (aipass.go.th/term-and-cond-th ฉบับ 2.0): ข้อ 3.4 ห้ามใช้ API/Token โดยตรงนอก UI ที่กำหนด, ห้ามบอท/ซอฟต์แวร์ไม่ได้รับอนุมัติ, ห้าม reverse engineer; ข้อ 3.5 บัญชีเฉพาะบุคคลต้องใช้ด้วยตนเอง
+- สรุป: ไม่ทำการดึงคุกกี้/ทำ proxy/ฝังบอทกับ AiPASS ใน NTAPI เพราะผิดข้อกำหนดและเสี่ยงบัญชีถูกระงับ; ทางเลือกคือรอ AiPASS Developer Route API Key ทางการ (ลงทะเบียน 4 ม.ค. 2570 เริ่มใช้ 1 ก.พ.–30 เม.ย. 2570 ฟรี 10M tokens/วัน) หรือใช้ provider ที่รองรับอยู่ (FreePi/OpenRouter/Google AI Studio/Ollama)
+- ไม่มีการแก้ไฟล์โค้ด
+
+## 2026-12-18 (Ubuntu 26.04) — ดู Gemini Enterprise ผ่านแท็บ Vivaldi ที่ล็อกอินอยู่
+- แท็บ Vivaldi: `de.aipass.net/chat` (TH-AI Passport) และ `vertexaisearch.cloud.google/...` (Gemini Enterprise) — ล็อกอิน Chanathip Cheumklang
+- อ่านหน้า Gemini Enterprise ผ่าน shadow DOM: เมนู Connectors/Agents/Skills/Library/Search/Inbox · Connectors: Google Search, Custom MCP (14), Canva, Google Workspace, Microsoft 365 · โมเดล Gemini 4 Neon/Hydrogen/Carbon/Argon, 3.8 Flash, 3.5 Flash, 3.1 Pro Preview
+- ไม่มี connector ต่อคอมพิวเตอร์ lokal; ยังคงไม่ทำ integration ผ่าน cookie/private API เพราะติดข้อกำหนด AiPASS ข้อ 3.4/3.5
+
+## 2026-12-18 (Ubuntu 26.04) — แก้ extension: file chooser, Shadow DOM snapshot, verify หลัง action (ยังไม่ commit)
+- ต้นเหตุ: click ปุ่มอัปโหลดไม่ intercept file chooser (native picker ค้าง) · snapshot ไม่ทะลุ Shadow DOM/ปุ่ม cursor pointer · หลัง click รอสั้นและไม่ยืนยันผล DOM change
+- แก้ `app/browser-extension/background.js`:
+  - `pendingChoosers` + `withChooserIntercept` (refcount) ครอบ click/upload · click คืน `fileChooserOpened`/`nextStep` · upload ใช้ `pending-chooser` · `Page.setInterceptFileChooserDialog` on/off · clear pending เมื่อ navigate
+  - collector เดิน recursive เข้า Shadow DOM, เก็บ `cursor:pointer`, `title`, `alt`, `inViewport` · locate/pressWithGesture/waitFor/scrollPage deep query + normalize ข้อความ · domClickAt ทะลุ `shadowRoot.elementFromPoint`
+  - `begin/read/stopActionProbe` (MutationObserver) + `settleAfterAction` รอ DOM quiet/network idle · click/key คืน `changed`, `urlChanged`, `mutations`, `waitedMs`
+- แก้ `app/src/browser-snapshot.js`: nameOf ใช้ title/alt · formatSnapshot ให้ inViewport ก่อนใน budget
+- แก้ `app/src/ntapi-bridge.js`: docs/prompt บอก browser_upload ตรง ๆ, อ่านผล changed/urlChanged, แจ้ง fileChooserOpened
+- เพิ่มเทสต์ `selftest-browser-extension.js` + `selftest-browser-snapshot.js` (mock onUpdated complete เพื่อไม่ให้เทสต์รอ timeout 20s)
+- ผ่าน: selftest-browser-extension · selftest-browser-snapshot · selftest-browser-tools · run-unit-tests 154/154 · check:sara-am
+- ยังไม่ทดลองใน Chrome/Vivaldi จริง · ต้อง reload extension + restart NTAPI · ยังไม่ commit
+
+## 2026-12-18 (Ubuntu 26.04) — เพิ่ม browser ภายในของ NTAPI (Electron) + router เลือก engine (ยังไม่ commit)
+- ผู้ใช้สั่ง "ต่อไปทำ browser ของเราเลยคับ ผมว่าน่าจะดีถ้ามี" — ทำเป็น backend เสริม ไม่ทิ้ง extension
+- `app/src/browser-internal.js` ใหม่: BrowserWindow ต่อหน้าใน partition `persist:ntapi-agent` + webContents.debugger CDP · 24 คำสั่งครบตาม extension · collector ทะลุ Shadow DOM, ALERT_SILENCER, overlay Stop (`__ntapiStop` → `userStop`), file chooser intercept (`pending-chooser`), download ผ่าน `will-download`, dialog queue, MutationObserver + network idle settle
+- `app/src/browser-router.js` ใหม่: เลือก engine `internal` (default) / `extension` · extension server เปิดตลอด · audit/activity/status/event รูปแบบเดิม · audit internal มี engine, activity extension ติด engine
+- `app/src/main.js` + `preload.js`: IPC `browser:setEngine` → `prefs.browserBridge.engine`; `browserStatus()` เพิ่ม mode/engine/extensionConnected/internalTabs; ปิด internal ตอนปิดหน้าต่าง/quit; สลับ engine ล้าง ref table
+- `app/src/ntapi-bridge.js`: prompt/tool docs รู้จัก 2 engine; `lastSnapshotMode` กัน default tab ข้าม engine; result internal แนบ `dialog`
+- `app/src/renderer/{index.html,styles.css,app.js}`: สวิตช์ engine ใน browser dialog + note แยก mode + chip/dialog ตาม mode + i18n EN/TH
+- `app/scripts/selftest-browser-internal.js` ใหม่ (fake Electron/CDP) + ปรับ `selftest-browser-tools.js`, `selftest-error-ux.js`, `run-unit-tests.js`
+- บั๊กจริงจาก smoke: attach debugger ก่อน navigate ครั้งแรกทำให้ `Page.enable` ค้าง → load ก่อนแล้ว attach + eval ALERT_SILENCER
+- ตรวจ: `run-unit-tests.js` 155/155 ผ่าน (exit 0) · selftest-browser-internal/tools/error-ux ผ่าน · check-sara-am ok · smoke Electron จริง standalone: open/snapshot/read/click/type ไทย/upload chooser/screenshot/close/HTTP download/history back+reload ผ่าน
+- helper h1 (read-only review) นำมาปรับ: clear ref table on engine switch, lastSnapshotMode, withDialog, engine tag กิจกรรม extension
+- ยังไม่ restart NTAPI จริง/ไม่ commit/ไม่ bump · docs PRIVACY/SECURITY ยังเป็น extension-only
+
+## 2026-12-18 (Ubuntu 26.04) — address bar + ปุ่มเปิดเบราว์เซอร์ในหน้าต่างควบคุม (ยังไม่ commit)
+- `browser-internal.js`: BrowserWindow toolbar + child WebContentsView หน้าเว็บ (สูงแถบ 46px) · address bar/back/forward/reload · Ctrl+L, Esc · host→https, phrase→Google search · openWindow() · อัปเดต state ตาม navigation/title/loading · cleanup view · กัน toolbar title/download
+- `browser-chrome-preload.js` ใหม่: bridge `window.ntapiChrome` ผ่าน IPC `ntapi-browser-toolbar`/`ntapi-browser-state`
+- `main.js`/`preload.js`: inject WebContentsView/ipcMain/theme · IPC `browser:openWindow` · preload `browserOpenWindow`
+- renderer: browser dialog เพิ่มแถว+ปุ่ม `#browserOpenBrowser` + i18n EN/TH (browserWindowLabel/browserOpenBrowser/browserOpenFailed) + style
+- tests: fake WebContentsView/ipcMain/toolbar ใน selftest-browser-internal; selftest-error-ux ปรับ 3 แถว
+- helper h1 review: ปรับ title race, did-navigate-in-page, focusAddressBar, restore minimized, relayout on show, cleanup view, toolbar download guard
+- ตรวจ: run-unit-tests 155/155 ผ่าน · check-sara-am ok · smoke Electron จริง standalone ผ่าน (toolbar DOM/address bar submit/back/search/openWindow/upload/screenshot)
+- ยังไม่ restart แอปที่ผู้ใช้เปิด/ยังไม่ commit/ไม่ bump
+
+## 2026-12-18 — ประวัติแชทติดไปกับโฟลเดอร์ + ดึงกลับตอนเลือกโฟลเดอร์ (ยังไม่ commit)
+- สาเหตุ: transcript อยู่ที่ `profiles/<id>/sessions/` ไม่ได้อยู่ในโฟลเดอร์ `chat-…` เมื่อเปลี่ยนโปรไฟล์ประวัติจึงหายจาก sidebar ทั้งที่โฟลเดอร์ยังอยู่
+- เพิ่ม `app/src/chat-history.js` (คัดลอกประวัติเข้า `chat-…/.ntapi-history/` · หาโฟลเดอร์แชทใต้โฟลเดอร์ที่เลือก · คืนประวัติที่ขาด) · `main.js`: mirror ตอน `agent_settled`/`message_end`, restore ตอน `fs:pickFolder`
+- เทสต์: `selftest-chat-history` 16 PASS (เจอบั๊ก `have=-1` ตอนอ่านไฟล์ใหม่ แก้แล้ว) · `run-unit-tests` 157 ผ่าน (Electron `ELECTRON_RUN_AS_NODE=1`)
+- บทเรียน: `selftest-recovered-turn` รัน `subscribeTab` ใน vm sandbox ฟังก์ชันใหม่ที่ถูกเรียกจาก subscribe ต้อง stub ใน sandbox ด้วย (เจอตอนรัน suite)
+- ค้าง: แชทที่สร้างก่อนแก้ไม่มีสำเนาในโฟลเดอร์ · ยังไม่ restart แอป / ยังไม่ commit / ไม่ bump
+
+## 2026-12-18 — ดึงแชทข้ามโปรไฟล์ตอนเลือกโฟลเดอร์ (ยังไม่ commit)
+- ผู้ใช้ยืนยันให้ดึงแชทเก่าจากโปรไฟล์อื่นในเครื่องได้ เพราะมีงานค้างอยู่
+- `chat-history.js`: `importTranscriptsFrom(base, storeRoots)` จับคู่ชื่อโฟลเดอร์ `chat-…` กับ cwd ที่ transcript บันทึกไว้ · `mirrorTranscript` ไม่ทับสำเนาที่ยาวกว่า (เดิมจะตัดกลับเป็นของที่สั้นกว่า)
+- `main.js`: `sessionStoreRoots()` (ทุกโปรไฟล์ใต้ ACCOUNTS_ROOT + sessions เดิม) · `restoreChatsFrom` ดึงก่อน แล้วคืนเข้า sessions ของโปรไฟล์นี้
+- เทสต์: `selftest-chat-history` 21 PASS · `run-unit-tests` 157 ผ่าน · ข้อมูลจริงในโปรไฟล์ u-e8de84720e92 (3 แชท) นำเข้าได้ 3 รันซ้ำได้ 0 (อ่านอย่างเดียว เขียนเฉพาะโฟลเดอร์ชั่วคราว)
+- ค้าง: ยังไม่ได้ทดสอบในแอปจริง/Windows · ยังไม่ปล่อยรุ่น/ไม่ commit/ไม่ bump
+
+## 2026-12-18 — ทดสอบซ้ำ: ดึงได้ 2 จาก 3 (ยังไม่ commit)
+- ผู้ใช้ทดสอบบนเครื่องนี้: โปรไฟล์หลัก 3 แชท, โปรไฟล์ test ดึงได้ 2 (ขาด 1733-ea61c5)
+- หลักฐาน: 1733 ไม่มี `.ntapi-history/` ส่วนอีกสองแชทมีแล้ว → ตอนทดสอบการดึงข้ามโปรไฟล์ยังไม่ได้รันกับโฟลเดอร์นี้ (ยืนยันจากแอปจริงยังไม่ได้)
+- จำลองบนสำเนาข้อมูลจริง: นำเข้าได้ครบ 3 → ตัวดึงถูก
+- แก้: `listSessions` เรียก `restoreChatsOnce(cwd)` ครั้งแรกต่อ workspace ต่อการรัน · `sessionStoreRoots` ใช้ `DATA_ROOT` เป็นทางสำรองหา base
+- เทสต์: `selftest-chat-history` 23 PASS · `run-unit-tests` 157 ผ่าน
+- ค้าง: ให้ผู้ใช้รีสตาร์ตทั้งสองโปรไฟล์แล้วตรวจว่าได้ 3 แชท · ยังไม่ปล่อยรุ่น/ไม่ commit/ไม่ bump
+
+## 2026-12-18 — ปุ่มลบโปรไฟล์ + ตอบเรื่องแชทข้ามโปรไฟล์ (ยังไม่ commit)
+- ตอบ: โปรไฟล์แยก session ตามโครงสร้าง แต่การดึงข้ามโปรไฟล์ทำให้แชทในโฟลเดอร์ chat-… โผล่ในอีกโปรไฟล์ (หลักฐาน: สำเนาเท่ากันทุกไบต์)
+- เพิ่ม `deleteUser` / `purgePendingDeletes` ใน profile-accounts · IPC `account:delete` · purge ตอนเปิด lock screen · ปุ่ม "ลบโปรไฟล์" + ช่องรหัสผ่าน + กล่องยืนยัน ในตั้งค่า > ผู้ใช้งาน
+- เทสต์: `selftest-profile-delete` 16 PASS · `selftest-profile-accounts` 78 PASS · `run-unit-tests` 158 ผ่าน
+- ค้าง: ยังไม่ได้กดปุ่มในแอปจริง · รอคำตอบเรื่องการแชร์แชทข้ามโปรไฟล์ และการปล่อยรุ่น · ยังไม่ commit/bump

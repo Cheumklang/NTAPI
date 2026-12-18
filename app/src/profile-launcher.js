@@ -160,6 +160,9 @@ function registerIpc() {
       if (migrated.errors.length) {
         console.error('[profile] legacy migration:', migrated.errors.join('; '));
       }
+      // The machine-wide FreePi token belonged to this first account; later
+      // profiles start signed out and sign in for themselves.
+      accounts.migrateLegacyFreePiLogin(result.profileDir);
       // Old key files are protected by the OS keychain; rewrite the encrypted
       // ones under this person's password key now that we have it. A profile
       // created without a password keeps using the OS keychain directly.
@@ -246,6 +249,10 @@ function run() {
     return;
   }
   baseRoot = resolveBaseRoot();
+  // Profiles deleted in the last session: their folders go now that no profile is open.
+  try {
+    accounts.purgePendingDeletes(baseRoot);
+  } catch {}
   app.on('second-instance', () => {
     if (!win || win.isDestroyed()) return;
     if (win.isMinimized()) win.restore();

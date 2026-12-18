@@ -3468,6 +3468,16 @@ mark.tx-hit.is-current {
 .tab-host { font-size: 12px; color: #8a91a1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dialog-sub.small { font-size: 12px; }
 #browserOverlay .dialog-code { white-space: pre-wrap; }
+#browserEngineSwitch .ghost.active {
+  background: rgba(150, 128, 255, .18);
+  border-color: rgba(150, 128, 255, .55);
+  color: var(--text);
+}
+#browserOpenBrowser {
+  background: rgba(150, 128, 255, .16);
+  border-color: rgba(150, 128, 255, .45);
+}
+#browserOverlay .browser-note[hidden] { display: none; }
 
 /* ---------------- usage progress bar ---------------- */
 

@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('ntapi', {
   profileGet: () => ipcRenderer.invoke('profile:get'),
   profileSet: (patch) => ipcRenderer.invoke('profile:set', patch),
   accountLock: () => ipcRenderer.invoke('account:lock'),
+  accountDelete: (password) => ipcRenderer.invoke('account:delete', { password }),
   accountChangePassword: (currentPassword, newPassword) =>
     ipcRenderer.invoke('account:changePassword', { currentPassword, newPassword }),
   accountRemovePassword: (currentPassword) =>
@@ -71,8 +72,10 @@ contextBridge.exposeInMainWorld('ntapi', {
   uiReady: () => ipcRenderer.send('ui:ready'),
   // Browser control runs whenever NTAPI runs; this only reports its state.
   browserStatus: () => ipcRenderer.invoke('browser:status'),
+  browserSetEngine: (engine) => ipcRenderer.invoke('browser:setEngine', { engine }),
   browserInstallInfo: () => ipcRenderer.invoke('browser:installInfo'),
   browserOpenFolder: () => ipcRenderer.invoke('browser:openFolder'),
+  browserOpenWindow: () => ipcRenderer.invoke('browser:openWindow'),
   onBrowserStatus: on('browser:status'),
   onBrowserActivity: on('browser:activity'),
 

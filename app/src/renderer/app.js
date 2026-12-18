@@ -87,6 +87,15 @@ const STRINGS = {
     reactedWith: 'NTAPI reacted to this message',
     browserNotInstalled: 'Extension folder is missing from this build.',
     browserDebugBarNote: 'While the AI works, Chrome shows a yellow bar. Do not close it.',
+    browserEngineLabel: 'Browser engine',
+    browserEngineInternal: 'NTAPI browser',
+    browserEngineExtension: 'Chrome extension',
+    browserWindowLabel: 'NTAPI browser window',
+    browserOpenBrowser: 'Open browser',
+    browserOpenFailed: 'Could not open the browser window.',
+    browserChipInternalOn: 'Browser control: NTAPI browser ready',
+    browserInternalReady: 'NTAPI browser is ready — pages open in this app’s own window.',
+    browserInternalNote: 'No extension needed. It uses its own profile, so it is not signed in to the sites you use in Chrome.',
     pause: 'Pause',
     play: 'Play',
     activityFailed: 'failed',
@@ -786,6 +795,16 @@ const STRINGS = {
     accountPwFailed: 'Could not change the password',
     accountPwRekeyFailed: 'Could not re-encrypt saved API keys; password was not changed',
     accountLockFailed: 'Could not lock the screen',
+    profileDeleteBtn: 'Delete profile',
+    profileDeletePwLabel: 'Password',
+    profileDeleteTitle: 'Delete this profile?',
+    profileDeleteSub: 'Chats, files and API keys in this profile are removed from this computer for good. This cannot be undone. Chat copies saved in your project folders stay there.',
+    profileDeleteMeta: 'After deleting, the app goes back to the lock screen.',
+    profileDeleteAction: 'Delete profile',
+    profileDeleteFailed: 'Could not delete the profile.',
+    profileDeleteNeedPw: 'Enter this profile’s password first.',
+    profileDeleteWrongPw: 'The password is wrong.',
+    profileDeleteDone: 'Profile deleted. Going back to the lock screen…',
     accountNoAccount: 'No local user is signed in',
     profilePictureHead: 'Profile picture',
     profilePicturePick: 'Choose a picture',
@@ -969,6 +988,15 @@ const STRINGS = {
     reactedWith: 'NTAPI ใส่รีแอคชันในข้อความนี้',
     browserNotInstalled: 'ไม่พบโฟลเดอร์ส่วนขยายในบิลด์นี้',
     browserDebugBarNote: 'ระหว่างที่ AI ทำงาน Chrome จะขึ้นแถบสีเหลือง อย่าปิดแถบนั้น',
+    browserEngineLabel: 'เบราว์เซอร์ที่ใช้',
+    browserEngineInternal: 'เบราว์เซอร์ NTAPI',
+    browserEngineExtension: 'ส่วนขยาย Chrome',
+    browserWindowLabel: 'หน้าต่างเบราว์เซอร์ NTAPI',
+    browserOpenBrowser: 'เปิดเบราว์เซอร์',
+    browserOpenFailed: 'เปิดหน้าต่างเบราว์เซอร์ไม่สำเร็จ',
+    browserChipInternalOn: 'ควบคุมเบราว์เซอร์: เบราว์เซอร์ NTAPI พร้อมใช้งาน',
+    browserInternalReady: 'เบราว์เซอร์ NTAPI พร้อมใช้งาน — หน้าเว็บจะเปิดในหน้าต่างของโปรแกรมนี้',
+    browserInternalNote: 'ไม่ต้องติดตั้งส่วนขยาย ใช้โปรไฟล์แยก จึงยังไม่ได้ล็อกอินเว็บที่คุณใช้ใน Chrome',
     pause: 'พัก',
     play: 'ทำต่อ',
     activityFailed: 'ล้มเหลว',
@@ -1658,6 +1686,16 @@ const STRINGS = {
     accountPwFailed: 'เปลี่ยนรหัสผ่านไม่สำเร็จ',
     accountPwRekeyFailed: 'เข้ารหัสคีย์ API ใหม่ไม่สำเร็จ รหัสผ่านยังไม่เปลี่ยน',
     accountLockFailed: 'ล็อกหน้าจอไม่สำเร็จ',
+    profileDeleteBtn: 'ลบโปรไฟล์',
+    profileDeletePwLabel: 'รหัสผ่าน',
+    profileDeleteTitle: 'ลบโปรไฟล์นี้?',
+    profileDeleteSub: 'แชท ไฟล์ และคีย์ API ของโปรไฟล์นี้จะถูกลบออกจากเครื่องถาวร กู้คืนไม่ได้ · สำเนาประวัติที่อยู่ในโฟลเดอร์งานจะยังอยู่',
+    profileDeleteMeta: 'หลังลบ แอปจะกลับไปหน้าล็อกหน้าจอ',
+    profileDeleteAction: 'ลบโปรไฟล์',
+    profileDeleteFailed: 'ลบโปรไฟล์ไม่สำเร็จ',
+    profileDeleteNeedPw: 'กรุณาใส่รหัสผ่านของโปรไฟล์นี้ก่อน',
+    profileDeleteWrongPw: 'รหัสผ่านไม่ถูกต้อง',
+    profileDeleteDone: 'ลบโปรไฟล์แล้ว กำลังกลับไปหน้าล็อกหน้าจอ…',
     accountNoAccount: 'ยังไม่ได้เข้าสู่ระบบผู้ใช้ในเครื่อง',
     profilePictureHead: 'รูปโปรไฟล์',
     profilePicturePick: 'เลือกรูป',
@@ -3280,6 +3318,12 @@ function paintLocalAccount() {
   if (curInput) curInput.hidden = !hasPassword;
   const removeBtn = el('accountRemovePwBtn');
   if (removeBtn) removeBtn.hidden = !hasPassword;
+  // A profile without a password deletes with the confirmation alone.
+  const deletePw = el('accountDeletePw');
+  if (deletePw) {
+    deletePw.hidden = !hasPassword;
+    deletePw.placeholder = t('profileDeletePwLabel');
+  }
   const setKeyText = (node, key) => {
     if (!node) return;
     node.dataset.i18n = key;
@@ -3308,6 +3352,7 @@ function initLocalAccountPanel() {
         if (btn) btn.disabled = false;
       }
     });
+    el('accountDeleteBtn')?.addEventListener('click', () => showConfirmDeleteProfile());
     el('accountChangePwBtn')?.addEventListener('click', async () => {
       const current = el('accountCurrentPw');
       const next = el('accountNewPw');
@@ -8143,6 +8188,27 @@ async function showConfirmClear(tabId) {
   });
 }
 
+/** Deleting a profile: its password first (if it has one), then a themed confirmation. */
+function showConfirmDeleteProfile() {
+  const pw = el('accountDeletePw');
+  const msg = el('accountPasswordMsg');
+  if (pw && !pw.hidden && !pw.value) {
+    if (msg) {
+      msg.textContent = t('profileDeleteNeedPw');
+      msg.className = 'settings-hint account-msg error';
+    }
+    pw.focus();
+    return;
+  }
+  showConfirmDialog({
+    kind: 'deleteProfile',
+    title: t('profileDeleteTitle'),
+    sub: t('profileDeleteSub'),
+    target: t('profileDeleteMeta'),
+    action: t('profileDeleteAction'),
+  });
+}
+
 /** Themed replacement for window.confirm on Sign out. */
 function showConfirmSignOut() {
   showConfirmDialog({
@@ -10091,6 +10157,22 @@ el('confirmDelete').addEventListener('click', async () => {
 
   if (state.kind === 'llamacppRemove') {
     await llamaCppCall(() => api.llamacppRemove());
+    return;
+  }
+
+  if (state.kind === 'deleteProfile') {
+    const pw = el('accountDeletePw');
+    const res = await api.accountDelete(pw && !pw.hidden ? pw.value : '');
+    if (res?.ok) {
+      showNotice(t('profileDeleteDone'));
+      return;
+    }
+    const msg = el('accountPasswordMsg');
+    if (msg) {
+      msg.textContent = res?.error === 'invalid-password' ? t('profileDeleteWrongPw') : t('profileDeleteFailed');
+      msg.className = 'settings-hint account-msg error';
+    }
+    if (pw) pw.value = '';
     return;
   }
 
@@ -13975,7 +14057,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ------------------------- browser control chip ------------------------- */
 
-let browserState = { enabled: false, connected: false, port: 0, installed: true };
+let browserState = { enabled: false, connected: false, port: 0, installed: true, mode: 'internal', extensionConnected: false, internalTabs: 0 };
 
 function hostOf(url) {
   try {
@@ -13985,18 +14067,53 @@ function hostOf(url) {
   }
 }
 
+function browserMode() {
+  return browserState.mode === 'extension' ? 'extension' : 'internal';
+}
+
+function renderBrowserEngine() {
+  const mode = browserMode();
+  for (const [id, value] of [['browserEngineInternal', 'internal'], ['browserEngineExtension', 'extension']]) {
+    const btn = el(id);
+    if (!btn) continue;
+    const active = mode === value;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+  const internalNote = el('browserInternalNote');
+  if (internalNote) internalNote.hidden = mode !== 'internal';
+  const debugNote = el('browserDebugBarNote');
+  if (debugNote) debugNote.hidden = mode === 'internal';
+}
+
 function renderBrowserChip() {
   const btn = el('browserBtn');
   if (!btn) return;
   const dot = btn.querySelector('.dot');
   const state = browserState.connected ? 'on' : 'waiting';
   if (dot) dot.className = `dot ${state}`;
-  btn.title = t(state === 'on' ? 'browserChipOn' : 'browserChipWaiting');
+  btn.title = t(state === 'on' ? (browserMode() === 'internal' ? 'browserChipInternalOn' : 'browserChipOn') : 'browserChipWaiting');
 }
 
 function renderBrowserDialog() {
   const line = el('browserStatusLine');
-  if (line) line.textContent = t(browserState.connected ? 'browserConnected' : 'browserWaiting');
+  if (line) {
+    const mode = browserMode();
+    const key = mode === 'internal' ? 'browserInternalReady' : browserState.connected ? 'browserConnected' : 'browserWaiting';
+    line.textContent = t(key);
+  }
+  renderBrowserEngine();
+}
+
+async function setBrowserEngine(mode) {
+  if (typeof api.browserSetEngine !== 'function') return;
+  try {
+    const status = await api.browserSetEngine(mode);
+    if (status) browserState = { ...browserState, ...status };
+    if (!browserState.enabled) clearActivity();
+  } catch {}
+  renderBrowserChip();
+  renderBrowserDialog();
 }
 
 function describeActivity(entry) {
@@ -14061,6 +14178,22 @@ el('browserCopyUrl').addEventListener('click', async () => {
     showToast({ title: t('browserTitle'), body: t('browserCopied') });
   } catch {}
 });
+
+el('browserOpenBrowser')?.addEventListener('click', async () => {
+  try {
+    const res = await api.browserOpenWindow();
+    if (res && res.ok === false) {
+      showToast({ title: t('browserTitle'), body: t('browserOpenFailed') });
+      return;
+    }
+    el('browserOverlay').hidden = true;
+  } catch {
+    showToast({ title: t('browserTitle'), body: t('browserOpenFailed') });
+  }
+});
+
+el('browserEngineInternal')?.addEventListener('click', () => setBrowserEngine('internal'));
+el('browserEngineExtension')?.addEventListener('click', () => setBrowserEngine('extension'));
 
 el('browserClose').addEventListener('click', () => {
   el('browserOverlay').hidden = true;

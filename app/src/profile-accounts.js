@@ -16,9 +16,11 @@
  */
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { cleanPicture, PICTURE_MAX } = require('./user-profile');
+const freepiPaths = require('./freepi-paths');
 
 const PROFILE_MAGIC = Buffer.from('NTAPI-PROFILE-KEY-1\0', 'utf8');
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -523,7 +525,143 @@ function migrateLegacyData(baseRoot, targetProfileDir) {
   return { moved, errors };
 }
 
+/**
+ * Move the old machine-wide FreePi login into one profile.
+ *
+ * Before profiles each token lived at ~/.free-pi/agent/credentials.json, so
+ * every profile would read the same login. Copy it once into that person's own
+ * data root and remove the original, so signing out of the profile cannot
+ * resurrect the old token and no later profile inherits it.
+ */
+function migrateLegacyFreePiLogin(targetProfileDir, homeDir = os.homedir()) {
+  const src = freepiPaths.legacyCredentialsPath(homeDir);
+  const dest = freepiPaths.appCredentialsPath(path.resolve(targetProfileDir));
+  if (fs.existsSync(dest) || !fs.existsSync(src)) return false;
+  try {
+    ensureDir(path.dirname(dest));
+    copyCredentialFile(src, dest);
+    try {
+      fs.unlinkSync(src);
+    } catch {}
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function copyCredentialFile(src, dest) {
+  fs.copyFileSync(src, dest);
+  try {
+    fs.chmodSync(dest, MODE);
+  } catch {}
+}
+
+/**
+ * Keep every existing profile signed in across the upgrade.
+ *
+ * Before profiles there was one machine-wide token; every profile was showing
+ * that same login. On first start after the upgrade, copy it into each existing
+ * profile that has no token of its own, then remove the shared file. Each copy
+ * is independent from then on: signing out or signing in again in one profile
+ * no longer touches another, and no newly created profile inherits it.
+ */
+function migrateLegacyFreePiLoginToProfiles(accountsRoot, homeDir = os.homedir()) {
+  const src = freepiPaths.legacyCredentialsPath(homeDir);
+  if (!fs.existsSync(src)) return [];
+  const reg = loadRegistry(accountsRoot);
+  if (reg.corrupt || reg.users.length === 0) return [];
+  const copied = [];
+  for (const user of reg.users) {
+    const dir = profileDir(accountsRoot, user.id);
+    if (!fs.existsSync(dir)) continue;
+    const dest = freepiPaths.appCredentialsPath(dir);
+    if (fs.existsSync(dest)) continue;
+    try {
+      ensureDir(path.dirname(dest));
+      copyCredentialFile(src, dest);
+      copied.push(user.id);
+    } catch {}
+  }
+  // Only remove the shared copy when every existing profile that needed it got
+  // one; a failed write leaves it in place so the next launch can retry.
+  if (reg.users.every((u) => !fs.existsSync(profileDir(accountsRoot, u.id)) || fs.existsSync(freepiPaths.appCredentialsPath(profileDir(accountsRoot, u.id))))) {
+    try {
+      fs.unlinkSync(src);
+    } catch {}
+  }
+  return copied;
+}
+
+/* Profiles deleted from inside the app. Their folder is removed by the lock screen
+ * on its next start, once the profile's own process has exited and can no longer
+ * write into it. */
+const PENDING_DELETES = 'pending-profile-deletes.json';
+const PROFILE_ID_RE = /^u-[0-9a-f]{12}$/i;
+
+function readPendingDeletes(baseRoot) {
+  try {
+    const list = JSON.parse(fs.readFileSync(path.join(baseRoot, PENDING_DELETES), 'utf8'));
+    return Array.isArray(list) ? list.filter((id) => typeof id === 'string' && PROFILE_ID_RE.test(id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingDeletes(baseRoot, ids) {
+  atomicWrite(path.join(baseRoot, PENDING_DELETES), `${JSON.stringify([...new Set(ids)])}\n`, MODE);
+}
+
+/**
+ * Delete one person's profile. The pending list is written first and the registry
+ * entry removed after, so a crash in between leaves a profile that can still be
+ * opened rather than a folder nobody can reach.
+ */
+function deleteUser(baseRoot, { id, password } = {}) {
+  if (!baseRoot || typeof baseRoot !== 'string') return { ok: false, error: 'no-base' };
+  const reg = loadRegistry(baseRoot);
+  if (reg.corrupt) return { ok: false, error: 'corrupt-registry' };
+  const user = reg.users.find((u) => u.id === id);
+  if (!user) return { ok: false, error: 'not-found' };
+  if (user.passwordless !== true && !checkPassword(user, password).ok) {
+    return { ok: false, error: 'invalid-password' };
+  }
+  try {
+    writePendingDeletes(baseRoot, [...readPendingDeletes(baseRoot), id]);
+    saveRegistry(baseRoot, reg.users.filter((u) => u.id !== id));
+  } catch (err) {
+    return { ok: false, error: 'write-failed', detail: err instanceof Error ? err.message : String(err) };
+  }
+  return { ok: true };
+}
+
+/**
+ * Remove the folders of profiles deleted earlier. A profile still in the registry
+ * is never touched, whatever the pending list says. Returns the ids removed.
+ */
+function purgePendingDeletes(baseRoot) {
+  const pending = readPendingDeletes(baseRoot);
+  if (!pending.length) return [];
+  const reg = loadRegistry(baseRoot);
+  if (reg.corrupt) return [];
+  const live = new Set(reg.users.map((u) => u.id));
+  const removed = [];
+  const left = [];
+  for (const id of pending) {
+    if (live.has(id)) continue;
+    try {
+      fs.rmSync(profileDir(baseRoot, id), { recursive: true, force: true });
+      removed.push(id);
+    } catch {
+      left.push(id);
+    }
+  }
+  writePendingDeletes(baseRoot, left);
+  return removed;
+}
+
 module.exports = {
+  deleteUser,
+  purgePendingDeletes,
   createProfileSafeStorage,
   accountsPath,
   profileDir,
@@ -536,6 +674,8 @@ module.exports = {
   changePassword,
   rekeyEncryptedKeys,
   migrateLegacyData,
+  migrateLegacyFreePiLogin,
+  migrateLegacyFreePiLoginToProfiles,
   normalizeName,
   validPassword,
 };

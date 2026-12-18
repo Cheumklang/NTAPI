@@ -39,6 +39,8 @@ function makeChrome() {
     attachedNames: ['a.mp4'],
     domDocument: { root: { nodeId: 1, nodeName: '#document', children: [] } },
     chooserOnGesture: false,
+    chooserOnClick: false,
+    probeValue: null,
     nodeId: 42,
     contextSeq: 0,
     contextFrames: {},
@@ -48,6 +50,7 @@ function makeChrome() {
   const eventListeners = [];
   const messageListeners = [];
   const tabRemovedListeners = [];
+  const tabUpdatedListeners = [];
   const windowRemovedListeners = [];
   const groupUpdatedListeners = [];
   const sockets = [];
@@ -145,7 +148,18 @@ function makeChrome() {
         return { id };
       },
       remove: async (id) => record('tabs.remove', id),
-      onUpdated: { addListener: () => {}, removeListener: () => {} },
+      onUpdated: {
+        addListener: (fn) => {
+          tabUpdatedListeners.push(fn);
+          // A mocked navigation finishes at once instead of making every open
+          // wait out the real 20s load timeout.
+          setTimeout(() => fn(7, { status: 'complete' }), 5);
+        },
+        removeListener: (fn) => {
+          const at = tabUpdatedListeners.indexOf(fn);
+          if (at >= 0) tabUpdatedListeners.splice(at, 1);
+        },
+      },
       onRemoved: { addListener: (fn) => tabRemovedListeners.push(fn) },
     },
     debugger: {
@@ -165,6 +179,10 @@ function makeChrome() {
           return { executionContextId: state.contextSeq };
         }
         if (method === 'Runtime.evaluate') {
+          const expr = params.expression || '';
+          if (expr.includes('return { mutations: p.state.mutations')) {
+            return { result: { value: state.probeValue } };
+          }
           if (params.contextId) {
             const frameId = state.contextFrames[params.contextId];
             if (String(params.expression || '').includes('scrollIntoView')) return { result: { value: state.evaluateAnswer } };
@@ -182,7 +200,6 @@ function makeChrome() {
             }, 10);
             return { result: { value: true } };
           }
-          const expr = params.expression || '';
           if (expr.includes('Boolean(document.querySelector')) return { result: { value: false } };
           if (expr.includes('scrollIntoView')) return { result: { value: state.evaluateAnswer } };
           if (expr.includes('.focus()')) return { result: { value: true } };
@@ -196,6 +213,16 @@ function makeChrome() {
           // The upload read-back asks the input for its file names; anything else is a click probe.
           if (String(params.functionDeclaration || '').includes('this.files')) return { result: { value: state.attachedNames } };
           return { result: { value: state.callFunctionAnswer } };
+        }
+        if (method === 'Input.dispatchMouseEvent') {
+          if (state.chooserOnClick && params && params.type === 'mousePressed') {
+            setTimeout(() => {
+              eventListeners.forEach((fn) =>
+                fn({ tabId: 7 }, 'Page.fileChooserOpened', { backendNodeId: 88, mode: 'selectSingle' }),
+              );
+            }, 10);
+          }
+          return {};
         }
         if (method === 'DOM.requestNode') return { nodeId: state.nodeId };
         if (method === 'DOM.resolveNode') return { object: { objectId: `obj-${params.backendNodeId}` } };
@@ -626,6 +653,34 @@ async function main() {
     JSON.stringify(confirmed.attached) === '["a.mp4"]',
     JSON.stringify(confirmed),
   );
+
+  // --- click on an upload button: intercept the picker and let upload answer it ---
+  // A click used to open the real OS file dialog, which stayed on screen while
+  // a following browser_upload filled the input directly.
+  const heldUpload = loadWorker();
+  heldUpload.state.chooserOnClick = true;
+  const clickForUpload = await heldUpload.handle('click', { selector: '#upload' });
+  check('a click that opens a file picker reports it', clickForUpload.fileChooserOpened === true, JSON.stringify(clickForUpload));
+  check(
+    'click enables and disables file-chooser interception',
+    heldUpload.calls.some((c) => c.name === 'cdp' && c.payload.method === 'Page.setInterceptFileChooserDialog' && c.payload.params.enabled === true) &&
+      heldUpload.calls.some((c) => c.name === 'cdp' && c.payload.method === 'Page.setInterceptFileChooserDialog' && c.payload.params.enabled === false),
+  );
+  const pendingAnswered = await heldUpload.handle('upload', { files: ['C:\\clips\\a.mp4'] });
+  check('the picker held by click is answered by the next upload', pendingAnswered.via === 'pending-chooser', JSON.stringify(pendingAnswered));
+  check(
+    'the held picker receives the file',
+    heldUpload.calls.some(
+      (c) => c.name === 'cdp' && c.payload.method === 'DOM.setFileInputFiles' && c.payload.params.backendNodeId === 88,
+    ),
+  );
+
+  // --- a click reports whether the page changed ---
+  const verifiedClick = loadWorker();
+  verifiedClick.state.probeValue = { mutations: 2, last: Date.now() - 1000 };
+  const changedClick = await verifiedClick.handle('click', { selector: '#x' });
+  check('a click reports the detected DOM change', changedClick.changed === true && changedClick.mutations === 2, JSON.stringify(changedClick));
+  check('a click removes its mutation observer', verifiedClick.calls.some((c) => c.name === 'cdp' && String(c.payload.params && c.payload.params.expression).includes('delete window.__ntapiActionProbe')));
 
   // --- snapshot: the hidden input is reported ---
   const prober = loadWorker();

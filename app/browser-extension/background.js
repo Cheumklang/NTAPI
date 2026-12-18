@@ -515,6 +515,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const openDialogs = new Map();
 /** File pickers the last click opened, per tab, waiting for `upload` to answer. */
 const fileChoosers = new Map();
+/** Intercepted pickers opened by a click that no upload has answered yet. */
+const pendingChoosers = new Map();
+/** Nesting depth of file-chooser interception per tab. */
+const chooserInterceptDepth = new Map();
 /** Requests still in flight per tab, for `wait { networkIdle: true }`. */
 const inflight = new Map();
 /** Tabs whose Network domain is already enabled. */
@@ -563,10 +567,16 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
   if (!Number.isInteger(tabId)) return;
 
   if (method === 'Page.fileChooserOpened') {
+    const opened = params || {};
     const waiting = fileChoosers.get(tabId) || [];
     if (waiting.length) {
       fileChoosers.set(tabId, waiting.slice(1));
-      waiting[0](params || {});
+      waiting[0](opened);
+    } else {
+      // A click can open a picker without an upload waiting for it. Hold it
+      // here (the native dialog never appears while interception is on) so
+      // the next browser_upload can answer it instead of leaving it behind.
+      pendingChoosers.set(tabId, opened);
     }
     return;
   }
@@ -598,7 +608,10 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
   // navigating is normal on any page with an ad or an editor in it.
   if (method === 'Page.frameNavigated') {
     const frame = params && params.frame;
-    if (frame && !frame.parentId) send({ event: 'navigate', tabId, url: frame.url || '' });
+    if (frame && !frame.parentId) {
+      pendingChoosers.delete(tabId);
+      send({ event: 'navigate', tabId, url: frame.url || '' });
+    }
     return;
   }
 
@@ -689,26 +702,143 @@ async function ensureNetwork(tabId) {
 }
 
 /**
- * A click may or may not navigate. Give a load a moment to start, then let it
- * finish — without charging a full timeout to clicks that change nothing.
+ * Install a short-lived mutation probe before an action. After the action we
+ * wait until the DOM stops changing, so a snapshot taken right away does not
+ * show the old state and make the model think its click never worked.
  */
-async function settleAfterAction(tabId, beforeUrl, mayNavigate = true) {
-  // A link to another site can take most of a second to start loading, and a
-  // snapshot taken before that shows the old page as if the click did nothing.
-  // Watch briefly for either sign of a navigation, then let it finish.
+async function beginActionProbe(tabId, frameId = '') {
+  try {
+    const res = await evalInFrame(
+      tabId,
+      frameId,
+      `(() => {
+        try {
+          const old = window.__ntapiActionProbe;
+          if (old && old.observer) { try { old.observer.disconnect(); } catch {} }
+          const state = { mutations: 0, last: 0 };
+          const observer = new MutationObserver((records) => {
+            if (records && records.length) { state.mutations += records.length; state.last = Date.now(); }
+          });
+          observer.observe(document.documentElement || document, {
+            childList: true, subtree: true, attributes: true, characterData: true,
+          });
+          window.__ntapiActionProbe = { observer, state };
+          return true;
+        } catch { return false; }
+      })()`
+    );
+    return Boolean(res.result && res.result.value);
+  } catch {
+    return false;
+  }
+}
+
+async function readActionProbe(tabId, frameId = '') {
+  try {
+    const res = await evalInFrame(
+      tabId,
+      frameId,
+      `(() => {
+        const p = window.__ntapiActionProbe;
+        if (!p || !p.state) return null;
+        return { mutations: p.state.mutations, last: p.state.last };
+      })()`
+    );
+    const value = res.result ? res.result.value : null;
+    return value && typeof value === 'object' && Number.isFinite(value.mutations) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function stopActionProbe(tabId, frameId = '') {
+  try {
+    await evalInFrame(
+      tabId,
+      frameId,
+      `(() => {
+        const p = window.__ntapiActionProbe;
+        if (p && p.observer) { try { p.observer.disconnect(); } catch {} }
+        try { delete window.__ntapiActionProbe; } catch {}
+        return true;
+      })()`
+    );
+  } catch {}
+}
+
+/**
+ * Give an action time to show its effect. A click may start a navigation, a
+ * SPA route change, or a DOM update; wait for the page to go quiet and report
+ * what actually changed so the agent knows whether its click landed.
+ */
+async function settleAfterAction(tabId, beforeUrl, mayNavigate = true, frameId = '') {
   const started = Date.now();
   let tab = null;
-  do {
-    await sleep(150);
-    try {
+  let navigated = false;
+  try {
+    do {
+      await sleep(120);
       tab = await chrome.tabs.get(tabId);
-    } catch {
-      return;
+      if (!tab) break;
+      if (tab.status === 'loading' || (beforeUrl && tab.url !== beforeUrl)) break;
+    } while (Date.now() - started < (mayNavigate ? 1200 : 250));
+    if (tab && tab.status === 'loading') {
+      await waitForLoad(tabId, 10000);
+      navigated = true;
     }
-    if (!tab) return;
-    if (tab.status === 'loading' || (beforeUrl && tab.url !== beforeUrl)) break;
-  } while (Date.now() - started < (mayNavigate ? 1200 : 250));
-  if (tab && tab.status === 'loading') await waitForLoad(tabId, 10000);
+  } catch {
+    return { changed: false, urlChanged: false, mutations: 0, navigation: false, networkIdle: true, waitedMs: Date.now() - started };
+  }
+
+  // Now watch for SPA/DOM updates. If nothing mutates in the first 400ms,
+  // stop early rather than charging every click a full timeout. Once a
+  // mutation is seen, wait for the page to stop changing (capped).
+  const baseUntil = Date.now() + 400;
+  const hardUntil = Date.now() + 1800;
+  let mutations = 0;
+  let networkIdle = (inflight.get(tabId) || 0) === 0;
+  while (Date.now() < hardUntil) {
+    let currentTab = null;
+    try { currentTab = await chrome.tabs.get(tabId); } catch { break; }
+    if (currentTab && currentTab.status === 'loading') {
+      await waitForLoad(tabId, 10000);
+      navigated = true;
+    }
+    const probe = await readActionProbe(tabId, frameId);
+    const now = Date.now();
+    networkIdle = (inflight.get(tabId) || 0) === 0;
+    if (probe) {
+      if (probe.mutations > mutations) mutations = probe.mutations;
+      if (mutations > 0) {
+        if (now - (probe.last || now) >= 180 && networkIdle) break;
+      } else if (now >= baseUntil) {
+        break;
+      }
+    } else if (now >= baseUntil) {
+      break;
+    }
+    await sleep(100);
+  }
+  if ((inflight.get(tabId) || 0) > 0) {
+    const netStart = Date.now();
+    while ((inflight.get(tabId) || 0) > 0 && Date.now() - netStart < 800) await sleep(80);
+    networkIdle = (inflight.get(tabId) || 0) === 0;
+  }
+  let afterUrl = beforeUrl || '';
+  try {
+    const finalTab = await chrome.tabs.get(tabId);
+    if (finalTab) afterUrl = finalTab.url || afterUrl;
+  } catch {}
+  await stopActionProbe(tabId, frameId);
+  const urlChanged = Boolean(beforeUrl && afterUrl && afterUrl !== beforeUrl);
+  return {
+    changed: Boolean(urlChanged || mutations > 0 || navigated),
+    urlChanged,
+    mutations,
+    navigation: navigated,
+    networkIdle,
+    waitedMs: Date.now() - started,
+  };
 }
 
 async function currentUrl(tabId) {
@@ -889,26 +1019,43 @@ const MAX_SNAPSHOT_NODES = 1500;
 function collectorSource() {
   return `(() => {
     const MAX = ${MAX_SNAPSHOT_NODES};
-    document.querySelectorAll('[data-ntapi-ref]').forEach((el) => el.removeAttribute('data-ntapi-ref'));
-    const SELECTOR = 'a,button,input,select,textarea,summary,label,option,h1,h2,h3,h4,h5,h6,' +
+    const vw = typeof innerWidth === 'number' ? innerWidth : 1024;
+    const vh = typeof innerHeight === 'number' ? innerHeight : 768;
+    const BASE = 'a,button,input,select,textarea,summary,label,option,h1,h2,h3,h4,h5,h6,' +
       '[role=button],[role=link],[role=tab],[role=checkbox],[role=radio],[role=menuitem],' +
-      '[role=combobox],[role=textbox],[role=heading],[role=option],[contenteditable="true"],[onclick]';
-    const kept = new Set();
+      '[role=menuitemcheckbox],[role=menuitemradio],[role=switch],[role=combobox],[role=textbox],' +
+      '[role=searchbox],[role=heading],[role=option],[role=slider],[role=spinbutton],' +
+      '[contenteditable="true"],[onclick],[tabindex]:not([tabindex="-1"])';
+    const clear = (root) => {
+      try { root.querySelectorAll('[data-ntapi-ref]').forEach((el) => el.removeAttribute('data-ntapi-ref')); } catch {}
+      try { root.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) clear(el.shadowRoot); }); } catch {}
+    };
+    clear(document);
+    const visible = (el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return null;
+      if (el.hidden) return null;
+      let style;
+      try { style = getComputedStyle(el); } catch { return rect; }
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return null;
+      return rect;
+    };
+    const clickable = (el, rect) => {
+      const tag = (el.tagName || '').toLowerCase();
+      if (!tag || tag === 'html' || tag === 'body' || tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'template') return false;
+      let style;
+      try { style = getComputedStyle(el); } catch { return false; }
+      if (style.cursor !== 'pointer') return false;
+      if (rect.width < 4 || rect.height < 4) return false;
+      if (rect.width * rect.height > Math.max(vw * vh * 0.35, 150000)) return false;
+      const hint = el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title') || el.getAttribute('alt') || (el.innerText || '').trim().slice(0, 80);
+      return Boolean(hint);
+    };
     const out = [];
     let n = 0;
-    for (const el of document.querySelectorAll(SELECTOR)) {
-      if (out.length >= MAX) break;
-      if (el.hasAttribute('data-ntapi-ref')) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) continue;
-      const style = getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue;
-      if (el.hidden) continue;
-      let depth = 0;
-      for (let p = el.parentElement; p; p = p.parentElement) if (kept.has(p)) depth += 1;
+    const record = (el, rect, depth) => {
       const ref = 'e' + (++n);
       el.setAttribute('data-ntapi-ref', ref);
-      kept.add(el);
       let labelText = '';
       try {
         if (el.labels && el.labels.length) labelText = el.labels[0].innerText || '';
@@ -916,7 +1063,8 @@ function collectorSource() {
       if (!labelText) {
         const by = el.getAttribute('aria-labelledby');
         if (by) {
-          const target = document.getElementById(by);
+          const root = el.getRootNode ? el.getRootNode() : document;
+          const target = root && root.getElementById ? root.getElementById(by) : null;
           if (target) labelText = target.innerText || '';
         }
       }
@@ -930,6 +1078,8 @@ function collectorSource() {
         type: el.getAttribute('type') || '',
         roleAttr: el.getAttribute('role') || '',
         ariaLabel: el.getAttribute('aria-label') || '',
+        title: el.getAttribute('title') || '',
+        alt: el.getAttribute('alt') || '',
         labelText,
         placeholder: el.getAttribute('placeholder') || '',
         text,
@@ -938,7 +1088,44 @@ function collectorSource() {
         href: el.getAttribute('href') || '',
         contentEditable: el.isContentEditable === true,
         depth,
+        inViewport: rect.bottom > 0 && rect.right > 0 && rect.top < vh && rect.left < vw,
       });
+    };
+    const visit = (el, depth) => {
+      if (out.length >= MAX || !el) return;
+      const tag = (el.tagName || '').toLowerCase();
+      if (tag === 'html' || tag === 'head' || tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'template') return;
+      let rect = null;
+      let hit = false;
+      try { hit = el.matches(BASE); } catch {}
+      if (hit) {
+        rect = visible(el);
+      } else {
+        const r = el.getBoundingClientRect();
+        if ((r.width > 0 || r.height > 0) && clickable(el, r)) { rect = r; hit = true; }
+      }
+      let nextDepth = depth;
+      if (hit && rect) {
+        record(el, rect, depth);
+        nextDepth = depth + 1;
+      }
+      if (out.length >= MAX) return;
+      if (el.shadowRoot) {
+        for (const child of el.shadowRoot.children) {
+          visit(child, nextDepth);
+          if (out.length >= MAX) return;
+        }
+      }
+      for (const child of el.children) {
+        visit(child, nextDepth);
+        if (out.length >= MAX) return;
+      }
+    };
+    if (document.documentElement) {
+      for (const child of document.documentElement.children) {
+        visit(child, 0);
+        if (out.length >= MAX) break;
+      }
     }
     return out;
   })()`;
@@ -1212,15 +1399,48 @@ async function locate(tabId, args) {
   const expression = `(() => {
     const sel = ${JSON.stringify(args.selector || null)};
     const text = ${JSON.stringify(args.text || null)};
+    const norm = (v) => String(v || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+    const deepQuery = (root, q) => {
+      if (!root) return null;
+      let direct = null;
+      try { direct = root.querySelector ? root.querySelector(q) : null; } catch {}
+      if (direct) return direct;
+      let kids = [];
+      try { kids = root.querySelectorAll ? root.querySelectorAll('*') : []; } catch {}
+      for (const n of kids) {
+        if (n.shadowRoot) {
+          const found = deepQuery(n.shadowRoot, q);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    const deepAll = (root, out) => {
+      if (!root) return out;
+      let kids = [];
+      try { kids = root.querySelectorAll ? root.querySelectorAll('*') : []; } catch {}
+      for (const n of kids) {
+        out.push(n);
+        if (n.shadowRoot) deepAll(n.shadowRoot, out);
+      }
+      return out;
+    };
+    const INTERACTIVE = 'a,button,input,textarea,select,summary,label,[role=button],[role=link],[role=tab],[role=checkbox],[role=radio],[role=menuitem],[role=switch],[role=option],[contenteditable="true"],[onclick],[tabindex]:not([tabindex="-1"])';
+    const labelOf = (n) => n.innerText || n.textContent || n.value || n.getAttribute('aria-label') || n.getAttribute('title') || n.getAttribute('alt') || '';
     let el = null;
-    if (sel) el = document.querySelector(sel);
+    if (sel) el = deepQuery(document, sel);
     else if (text) {
-      const wanted = text.trim();
-      const all = Array.from(document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=tab],[contenteditable=true]'));
-      el = all.find((n) => {
-        const r = n.getBoundingClientRect();
-        if (r.width === 0 && r.height === 0) return false;
-        return (n.innerText || n.value || n.getAttribute('aria-label') || '').includes(wanted);
+      const wanted = norm(text);
+      const all = deepAll(document, []);
+      const visible = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 || r.height > 0; };
+      const interactive = all.filter((n) => {
+        try { if (n.matches(INTERACTIVE)) return true; } catch {}
+        try { return getComputedStyle(n).cursor === 'pointer'; } catch { return false; }
+      });
+      const pool = interactive.length ? interactive : all;
+      el = pool.find((n) => {
+        if (!visible(n)) return false;
+        return norm(labelOf(n)).includes(wanted);
       }) || null;
     }
     if (!el) return { found: false };
@@ -1231,7 +1451,7 @@ async function locate(tabId, args) {
       x: r.left + r.width / 2,
       y: r.top + r.height / 2,
       tag: (el.tagName || '').toLowerCase(),
-      label: (el.innerText || el.value || el.getAttribute('aria-label') || '').slice(0, 80),
+      label: String(labelOf(el)).trim().slice(0, 80),
     };
   })()`;
   const res = await evalInFrame(tabId, args.frameId, expression);
@@ -1255,7 +1475,18 @@ async function domClickAt(tabId, frameId, x, y, opts = {}) {
   const clickCount = Number(opts.clickCount) || 1;
   const button = opts.button === 'right' ? 2 : opts.button === 'middle' ? 1 : 0;
   const expression = `(() => {
-    const hit = document.elementFromPoint(${x}, ${y});
+    const hitAt = (px, py) => {
+      let hit = document.elementFromPoint(px, py);
+      let guard = 0;
+      while (hit && hit.shadowRoot && guard++ < 12) {
+        let inner = null;
+        try { inner = hit.shadowRoot.elementFromPoint ? hit.shadowRoot.elementFromPoint(px, py) : null; } catch {}
+        if (!inner || inner === hit) break;
+        hit = inner;
+      }
+      return hit;
+    };
+    const hit = hitAt(${x}, ${y});
     if (!hit) return null;
     const el = ${button === 0 ? "hit.closest('a,button,input,label,select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=option],[onclick]') || hit" : 'hit'};
     const base = { bubbles: true, cancelable: true, composed: true, clientX: ${x}, clientY: ${y}, button: ${button}, view: window };
@@ -1277,6 +1508,21 @@ async function domClickAt(tabId, frameId, x, y, opts = {}) {
 
 async function click(args) {
   const tabId = await resolveTab(args.tab);
+  // A second click supersedes a picker the first one opened.
+  pendingChoosers.delete(tabId);
+  return withChooserIntercept(tabId, async () => {
+    const result = await clickInTab(args, tabId);
+    const chooser = pendingChoosers.get(tabId);
+    if (chooser) {
+      result.fileChooserOpened = true;
+      result.chooser = { mode: chooser.mode || '', backendNodeId: chooser.backendNodeId };
+      result.nextStep = 'A file picker is open for this tab. Call browser_upload with files to fill it; do not click the upload button again.';
+    }
+    return result;
+  });
+}
+
+async function clickInTab(args, tabId) {
   let x = args.x;
   let y = args.y;
   let label = '';
@@ -1296,6 +1542,7 @@ async function click(args) {
   const button = args.button === 'right' || args.button === 'middle' ? args.button : 'left';
   // A menu held open by browser_hover stays open until the click has landed.
   const beforeUrl = await currentUrl(tabId);
+  await beginActionProbe(tabId, args.frameId);
   await showPointer(tabId, args.frameId, x, y, button === 'right' ? 'right' : clickCount > 1 ? 'double' : 'click');
   let via = 'mouse';
   let domTarget;
@@ -1359,11 +1606,20 @@ async function click(args) {
       mayNavigate = true; // the page went away under us: that was a navigation
     }
   }
-  await settleAfterAction(tabId, beforeUrl, mayNavigate);
-  const result = { clicked: label, via, clickCount, button };
+  const settled = await settleAfterAction(tabId, beforeUrl, mayNavigate, args.frameId);
+  const result = {
+    clicked: label,
+    via,
+    clickCount,
+    button,
+    changed: settled.changed,
+    urlChanged: settled.urlChanged,
+    mutations: settled.mutations,
+    waitedMs: settled.waitedMs,
+  };
   if (via === 'dom') {
     result.actualTarget = domTarget;
-    result.outcome = 'event_dispatched_effect_unverified';
+    result.outcome = settled.changed ? 'event_dispatched_page_changed' : 'event_dispatched_effect_unverified';
   }
   return Object.assign(result, await tabSummary(tabId));
 }
@@ -1675,6 +1931,42 @@ async function fileInputNodes(tabId) {
   return found;
 }
 
+/** Take the picker a click opened, if one is still waiting for upload. */
+function takePendingChooser(tabId) {
+  const chooser = pendingChoosers.get(tabId) || null;
+  pendingChoosers.delete(tabId);
+  return chooser;
+}
+
+/**
+ * Enable file-picker interception for one agent action. With this on, Chrome
+ * sends Page.fileChooserOpened instead of showing the native OS dialog, so a
+ * click on an upload button can never leave a stray picker window behind.
+ */
+async function withChooserIntercept(tabId, work) {
+  const depth = chooserInterceptDepth.get(tabId) || 0;
+  if (depth === 0) {
+    try {
+      await cdp(tabId, 'Page.enable');
+      await cdp(tabId, 'Page.setInterceptFileChooserDialog', { enabled: true });
+    } catch {}
+  }
+  chooserInterceptDepth.set(tabId, depth + 1);
+  try {
+    return await work();
+  } finally {
+    const left = (chooserInterceptDepth.get(tabId) || 1) - 1;
+    if (left <= 0) {
+      chooserInterceptDepth.delete(tabId);
+      try {
+        await cdp(tabId, 'Page.setInterceptFileChooserDialog', { enabled: false });
+      } catch {}
+    } else {
+      chooserInterceptDepth.set(tabId, left);
+    }
+  }
+}
+
 /** Wait for the next file picker a click opens on this tab. */
 function nextFileChooser(tabId, timeoutMs = 4000) {
   return new Promise((resolve, reject) => {
@@ -1711,15 +2003,42 @@ async function pressWithGesture(tabId, args) {
   const expression = `(() => {
     const sel = ${JSON.stringify(args.selector || null)};
     const text = ${JSON.stringify(args.text || null)};
+    const norm = (v) => String(v || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+    const deepQuery = (root, q) => {
+      if (!root) return null;
+      let direct = null;
+      try { direct = root.querySelector ? root.querySelector(q) : null; } catch {}
+      if (direct) return direct;
+      let kids = [];
+      try { kids = root.querySelectorAll ? root.querySelectorAll('*') : []; } catch {}
+      for (const n of kids) {
+        if (n.shadowRoot) {
+          const found = deepQuery(n.shadowRoot, q);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    const deepAll = (root, out) => {
+      if (!root) return out;
+      let kids = [];
+      try { kids = root.querySelectorAll ? root.querySelectorAll('*') : []; } catch {}
+      for (const n of kids) {
+        out.push(n);
+        if (n.shadowRoot) deepAll(n.shadowRoot, out);
+      }
+      return out;
+    };
     let el = null;
-    if (sel) el = document.querySelector(sel);
+    if (sel) el = deepQuery(document, sel);
     else if (text) {
-      const wanted = text.trim();
-      const all = Array.from(document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=tab],[contenteditable=true]'));
+      const wanted = norm(text);
+      const all = deepAll(document, []);
       el = all.find((n) => {
         const r = n.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) return false;
-        return (n.innerText || n.value || n.getAttribute('aria-label') || '').includes(wanted);
+        const label = n.innerText || n.textContent || n.value || n.getAttribute('aria-label') || n.getAttribute('title') || n.getAttribute('alt') || '';
+        return norm(label).includes(wanted);
       }) || null;
     }
     if (!el) return false;
@@ -1806,6 +2125,21 @@ async function uploadFiles(args) {
   const tabId = await resolveTab(args.tab);
   const named = typeof args.selector === 'string' && args.selector ? args.selector : null;
 
+  // A click the agent made on an upload button may have opened a picker that
+  // was intercepted and held for this call. Answer it before looking for
+  // another input, so the picker is never left hanging.
+  const held = takePendingChooser(tabId);
+  if (held && Number.isInteger(held.backendNodeId)) {
+    try {
+      await cdp(tabId, 'DOM.setFileInputFiles', { files, backendNodeId: held.backendNodeId });
+      const attached = await confirmAttached(tabId, held.backendNodeId, files);
+      await settleAfterAction(tabId);
+      return Object.assign({ uploaded: files, attached, count: files.length, via: 'pending-chooser' }, await tabSummary(tabId));
+    } catch {
+      // The page may have replaced that input since the click; try the normal paths.
+    }
+  }
+
   // 0 — the input the caller named. Only when the selector really is a file input;
   // otherwise the steps below apply as before.
   if (named) {
@@ -1837,57 +2171,53 @@ async function uploadFiles(args) {
     );
   }
 
-  try {
-    await cdp(tabId, 'Page.enable');
-  } catch {}
-  await cdp(tabId, 'Page.setInterceptFileChooserDialog', { enabled: true });
-  const answer = (chooser) =>
-    cdp(tabId, 'DOM.setFileInputFiles', { files, backendNodeId: chooser.backendNodeId });
-  let chooser = null;
-  try {
-    // A trusted pointer click first, the way a person would do it.
-    const trusted = nextFileChooser(tabId);
-    trusted.catch(() => {});
+  return withChooserIntercept(tabId, async () => {
+    const answer = (chooser) =>
+      cdp(tabId, 'DOM.setFileInputFiles', { files, backendNodeId: chooser.backendNodeId });
+    let chooser = null;
     try {
-      await (named ? click({ tab: tabId, selector: named }) : click({ tab: tabId, text }));
-    } catch {}
-    chooser = await trusted.catch(() => null);
+      // A trusted pointer click first, the way a person would do it.
+      const trusted = nextFileChooser(tabId);
+      trusted.catch(() => {});
+      try {
+        await (named ? click({ tab: tabId, selector: named }) : click({ tab: tabId, text }));
+      } catch {}
+      chooser = await trusted.catch(() => null);
 
-    // Then the same press inside a user gesture, for pages that only react to
-    // their own handlers calling `showPicker()`.
-    if (!chooser) {
-      const gestured = nextFileChooser(tabId);
-      gestured.catch(() => {});
-      await pressWithGesture(tabId, { selector: named, text, frameId: args.frameId }).catch(() => false);
-      chooser = await gestured.catch(() => null);
-    }
-
-    if (!chooser) {
-      // The button may have created an input instead of opening a picker.
-      const late = await fileInputNodes(tabId).catch(() => []);
-      if (!late.length) {
-        throw Object.assign(
-          new Error(
-            'The upload control did not open a file picker. Pass the `text` of a different button on the page, or a `selector` for the file input itself.',
-          ),
-          { code: 'NO_FILE_CHOOSER' },
-        );
+      // Then the same press inside a user gesture, for pages that only react to
+      // their own handlers calling `showPicker()`.
+      if (!chooser) {
+        const gestured = nextFileChooser(tabId);
+        gestured.catch(() => {});
+        await pressWithGesture(tabId, { selector: named, text, frameId: args.frameId }).catch(() => false);
+        chooser = await gestured.catch(() => null);
       }
-      await cdp(tabId, 'DOM.setFileInputFiles', { files, backendNodeId: late[0] });
-      const attached = await confirmAttached(tabId, late[0], files);
-      await settleAfterAction(tabId);
-      return Object.assign({ uploaded: files, attached, count: files.length, via: 'input' }, await tabSummary(tabId));
-    }
 
-    await answer(chooser);
-    const attached = await confirmAttached(tabId, chooser.backendNodeId, files);
-    await settleAfterAction(tabId);
-    return Object.assign({ uploaded: files, attached, count: files.length, via: 'file-chooser' }, await tabSummary(tabId));
-  } finally {
-    try {
-      await cdp(tabId, 'Page.setInterceptFileChooserDialog', { enabled: false });
-    } catch {}
-  }
+      if (!chooser) {
+        // The button may have created an input instead of opening a picker.
+        const late = await fileInputNodes(tabId).catch(() => []);
+        if (!late.length) {
+          throw Object.assign(
+            new Error(
+              'The upload control did not open a file picker. Pass the `text` of a different button on the page, or a `selector` for the file input itself.',
+            ),
+            { code: 'NO_FILE_CHOOSER' },
+          );
+        }
+        await cdp(tabId, 'DOM.setFileInputFiles', { files, backendNodeId: late[0] });
+        const attached = await confirmAttached(tabId, late[0], files);
+        await settleAfterAction(tabId);
+        return Object.assign({ uploaded: files, attached, count: files.length, via: 'input' }, await tabSummary(tabId));
+      }
+
+      await answer(chooser);
+      const attached = await confirmAttached(tabId, chooser.backendNodeId, files);
+      await settleAfterAction(tabId);
+      return Object.assign({ uploaded: files, attached, count: files.length, via: 'file-chooser' }, await tabSummary(tabId));
+    } finally {
+      pendingChoosers.delete(tabId);
+    }
+  });
 }
 
 /* ------------------------------------------------------------- download --- */
@@ -2064,6 +2394,7 @@ async function pressKey(args) {
     await prepareField(tabId, args.selector, false, args.frameId);
   }
   const beforeUrl = await currentUrl(tabId);
+  await beginActionProbe(tabId, args.frameId);
   const repeat = Math.max(1, Math.min(50, Number(args.repeat) || 1));
   const hidden = await pageHidden(tabId);
   let via = 'keyboard';
@@ -2120,8 +2451,8 @@ async function pressKey(args) {
       via = 'dom';
     }
   }
-  await settleAfterAction(tabId, beforeUrl, spec.key === 'Enter' || spec.key === 'F5');
-  return Object.assign({ pressed: name, repeat, via }, await tabSummary(tabId));
+  const settled = await settleAfterAction(tabId, beforeUrl, spec.key === 'Enter' || spec.key === 'F5', args.frameId);
+  return Object.assign({ pressed: name, repeat, via, changed: settled.changed, urlChanged: settled.urlChanged, mutations: settled.mutations, waitedMs: settled.waitedMs }, await tabSummary(tabId));
 }
 
 /* ----------------------------------------------------- history, console --- */
@@ -2332,7 +2663,21 @@ async function scrollPage(args) {
     await evalInFrame(
       tabId,
       args.frameId,
-      `(() => { const el = document.querySelector(${JSON.stringify(args.selector)}); if (el) el.scrollIntoView({ block: 'center', inline: 'center' }); })()`
+      `(() => {
+        const q = ${JSON.stringify(args.selector)};
+        const deep = (root) => {
+          if (!root) return null;
+          let direct = null;
+          try { direct = root.querySelector ? root.querySelector(q) : null; } catch {}
+          if (direct) return direct;
+          let kids = [];
+          try { kids = root.querySelectorAll ? root.querySelectorAll('*') : []; } catch {}
+          for (const n of kids) { if (n.shadowRoot) { const f = deep(n.shadowRoot); if (f) return f; } }
+          return null;
+        };
+        const el = deep(document);
+        if (el) el.scrollIntoView({ block: 'center', inline: 'center' });
+      })()`
     );
     return tabSummary(tabId);
   }
@@ -2364,8 +2709,41 @@ async function waitFor(args) {
   const expression = `(() => {
     const sel = ${JSON.stringify(args.selector || null)};
     const text = ${JSON.stringify(args.text || null)};
-    if (sel) return Boolean(document.querySelector(sel));
-    if (text) return (document.body ? document.body.innerText : '').includes(text);
+    const norm = (v) => String(v || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+    const deepQuery = (root, q) => {
+      if (!root) return null;
+      let direct = null;
+      try { direct = root.querySelector ? root.querySelector(q) : null; } catch {}
+      if (direct) return direct;
+      let kids = [];
+      try { kids = root.querySelectorAll ? root.querySelectorAll('*') : []; } catch {}
+      for (const n of kids) {
+        if (n.shadowRoot) {
+          const found = deepQuery(n.shadowRoot, q);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    const deepAll = (root, out) => {
+      if (!root) return out;
+      let kids = [];
+      try { kids = root.querySelectorAll ? root.querySelectorAll('*') : []; } catch {}
+      for (const n of kids) {
+        out.push(n);
+        if (n.shadowRoot) deepAll(n.shadowRoot, out);
+      }
+      return out;
+    };
+    if (sel) return Boolean(document.querySelector(sel) || deepQuery(document, sel));
+    if (text) {
+      const wanted = norm(text);
+      if (document.body && norm(document.body.innerText).includes(wanted)) return true;
+      return deepAll(document, []).some((n) => {
+        const label = n.innerText || n.getAttribute('aria-label') || n.getAttribute('title') || n.getAttribute('alt') || '';
+        return norm(label).includes(wanted);
+      });
+    }
     return true;
   })()`;
   const started = Date.now();

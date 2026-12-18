@@ -1016,6 +1016,19 @@
 
         <div class="browser-rows">
           <div class="browser-row">
+            <span class="browser-label" data-i18n="browserEngineLabel">Browser engine</span>
+            <div class="browser-row-actions" id="browserEngineSwitch">
+              <button id="browserEngineInternal" class="ghost" aria-pressed="true" data-i18n="browserEngineInternal">NTAPI browser</button>
+              <button id="browserEngineExtension" class="ghost" aria-pressed="false" data-i18n="browserEngineExtension">Chrome extension</button>
+            </div>
+          </div>
+          <div class="browser-row">
+            <span class="browser-label" data-i18n="browserWindowLabel">NTAPI browser window</span>
+            <div class="browser-row-actions">
+              <button id="browserOpenBrowser" class="ghost" data-i18n="browserOpenBrowser">Open browser</button>
+            </div>
+          </div>
+          <div class="browser-row">
             <span class="browser-label" data-i18n="browserExtension">Extension (install once)</span>
             <div class="browser-row-actions">
               <button id="browserOpenFolder" class="ghost" data-i18n="browserOpenFolder">Open folder</button>
@@ -1024,7 +1037,8 @@
           </div>
         </div>
 
-        <p class="browser-note" data-i18n="browserDebugBarNote">While the AI works, Chrome shows a yellow bar. Do not close it.</p>
+        <p id="browserInternalNote" class="browser-note" data-i18n="browserInternalNote">No extension needed. It uses its own profile, so it is not signed in to the sites you use in Chrome.</p>
+        <p id="browserDebugBarNote" class="browser-note" data-i18n="browserDebugBarNote">While the AI works, Chrome shows a yellow bar. Do not close it.</p>
 
         <div class="dialog-actions footer">
           <button id="browserClose" class="send" data-i18n="close">Close</button>
@@ -1272,6 +1286,8 @@
                 </p>
                 <div class="account-actions">
                   <button type="button" class="ghost small" id="accountLockBtn" data-i18n="accountLockBtn">Lock / switch user</button>
+                  <button type="button" class="ghost small danger" id="accountDeleteBtn" data-i18n="profileDeleteBtn">Delete profile</button>
+                  <input id="accountDeletePw" class="profile-field" type="password" maxlength="128" autocomplete="current-password" hidden />
                 </div>
               </div>
 

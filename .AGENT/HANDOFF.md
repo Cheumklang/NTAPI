@@ -1,3 +1,94 @@
+> ## 2026-12-18 (Ubuntu 26.04) — ปุ่มลบโปรไฟล์ + ตอบเรื่องแชทข้ามโปรไฟล์ (ยังไม่ commit)
+> **ผู้ใช้ถาม:** โปรไฟล์แยก session ใหม่ออกจากกันไหม · เลือกโฟลเดอร์เดียวกันแล้วจะโผล่อีกโปรไฟล์ไหม · ขอปุ่มลบโปรไฟล์ในตั้งค่า > ผู้ใช้งาน ข้างปุ่มล็อก/เปลี่ยนผู้ใช้
+> **ตอบเรื่อง session:** โครงสร้างแยกโปรไฟล์ (`profiles/<id>/sessions/`) แต่การดึงข้ามโปรไฟล์ที่ทำวันนี้ทำให้แชทที่เปิดในโฟลเดอร์ `chat-…` ของโปรไฟล์หนึ่งโผล่ในอีกโปรไฟล์ที่เปิดโฟลเดอร์เดียวกัน (หลักฐาน: โปรไฟล์ test มีสำเนา 1725/1856 ขนาดเท่ากับโปรไฟล์หลักทุกไบต์) · **รอผู้ใช้ตัดสิน: คงการแชร์ไว้ หรือให้แยกโปรไฟล์**
+> **แก้แล้ว:**
+> - `profile-accounts.js`: `deleteUser` (ตรวจรหัสผ่านถ้ามี · เขียนรายการรอลบก่อน แล้วถอนออกจาก accounts.json) · `purgePendingDeletes` (ลบโฟลเดอร์ตอนเปิด lock screen ครั้งถัดไป · ไม่แตะโปรไฟล์ที่ยังอยู่ในทะเบียน · กรอง id ด้วย regex)
+> - `main.js`: IPC `account:delete` (ทำกับโปรไฟล์ที่เปิดอยู่ แล้วรีสตาร์ตกลับ lock screen) · `profile-launcher.js`: เรียก purge ตอนเริ่ม
+> - `preload.js` / `renderer/index.html` / `renderer/app.js`: ปุ่ม "ลบโปรไฟล์" ข้างปุ่มล็อก · ช่องรหัสผ่าน (ซ่อนถ้าโปรไฟล์ไม่มีรหัส) · กล่องยืนยันแบบ themed · i18n TH/EN
+> **ทดสอบ:** `selftest-profile-delete` 16 PASS · `selftest-profile-accounts` 78 PASS · `run-unit-tests` all 158 ผ่าน
+> **ยังไม่ได้:** ยังไม่ได้กดปุ่มในแอปจริง · ลบโปรไฟล์ไม่ลบสำเนาประวัติใน `.ntapi-history` ของโฟลเดอร์งาน (ตั้งใจไว้ และบอกในกล่องยืนยันแล้ว)
+> **ขั้นถัดไป:** รอคำตอบ (1) คงการแชร์แชทข้ามโปรไฟล์ไว้หรือแยก (2) ปล่อยรุ่นหรือไม่ · ยังไม่ commit/bump
+>
+> ## 2026-12-18 (Ubuntu 26.04) — ดึงแชทข้ามโปรไฟล์: ทดสอบซ้ำแล้วได้ 2 จาก 3 (ยังไม่ commit)
+> **ผู้ใช้ทดสอบ:** โปรไฟล์หลัก `นนท์` มี 3 แชท โปรไฟล์ `test` ดึงได้ 2 (ขาด `chat-…1733-ea61c5`)
+> **หลักฐานบนดิสก์:** 1733 ไม่มี `.ntapi-history/` ส่วน 1725 และ 1856 มีแล้ว → การดึงจากโปรไฟล์อื่นไม่เคยรันสำเร็จกับโฟลเดอร์นี้ ผมจำลองบนสำเนาแล้วดึงได้ครบ 3 (`importTranscriptsFrom` นำเข้า 1 ที่ขาด) จึงสรุปว่าในรอบทดสอบแอปยังไม่ได้เรียกการดึงนี้ (ยังไม่ได้เลือกโฟลเดอร์ใหม่ / ยังไม่รีสตาร์ตให้โหลดโค้ดใหม่) ยืนยันจากแอปจริงยังไม่ได้
+> **แก้แล้ว:**
+> - `main.js`: `listSessions` เรียก `restoreChatsOnce(cwd)` ครั้งแรกต่อ workspace ต่อการรัน แม้ไม่ได้เลือกโฟลเดอร์ (เปิดแท็บเดิมก็ดึง) · `sessionStoreRoots` หาโฟลเดอร์โปรไฟล์จาก `DATA_ROOT` ได้ถ้า env ไม่มี
+> **ทดสอบ:** `selftest-chat-history` 23 PASS · จำลองกับสำเนาข้อมูลจริง 3/3 · `run-unit-tests` all 157 ผ่าน
+> **ขั้นถัดไป:** ผู้ใช้ปิดแอปแล้วเปิดใหม่ (ทั้งสองโปรไฟล์) → เปิดโฟลเดอร์ `NTAPI` → ควรเห็น 3 แชท และมี `chat-…1733-ea61c5/.ntapi-history/` · ถ้ายังขาด ให้ส่งผล console บรรทัด `[chat-history]` · ยังไม่ปล่อยรุ่น/ไม่ commit
+>
+> ## 2026-12-18 (Ubuntu 26.04) — ประวัติแชทติดไปกับโฟลเดอร์ + ดึงแชทคืนตอนเลือกโฟลเดอร์ (ยังไม่ commit)
+> **ผู้ใช้แจ้ง:** เปลี่ยน user แล้วประวัติแชทหาย ทั้งที่โฟลเดอร์ `chat-…` ยังอยู่ใน `D:\AI` (รูปที่ส่งมา) · ขอให้ตอนเลือกโฟลเดอร์ ตรวจโฟลเดอร์ย่อยเก่าแล้วดึงแชทกลับมา
+> **สาเหตุ:** transcript อยู่ที่ `profiles/<id>/sessions/<ชื่อโฟลเดอร์>/*.jsonl` (ผูกกับโปรไฟล์ที่เปิดอยู่) โฟลเดอร์ `chat-…` เก็บแค่ไฟล์งาน + `.ntapi-chat-folder` จึงไม่มีประวัติ พอเปลี่ยนโปรไฟล์ `sessions/` ว่าง
+> **แก้แล้ว:**
+> - `app/src/chat-history.js` (ใหม่): `mirrorTranscript` คัดลอกประวัติไว้ที่ `chat-…/.ntapi-history/` (คัดลอกเฉพาะส่วนที่เพิ่ม · เฉพาะบรรทัดเต็ม · เขียนแบบ tmp+rename) · `findChatFolders` หาโฟลเดอร์แชทที่มี marker ใต้โฟลเดอร์ที่เลือก (ลึกไม่เกิน 6 ชั้น ไม่เกิน 2000 โฟลเดอร์) · `restoreChatHistories` เขียนกลับเฉพาะที่โปรไฟล์ยังไม่มี (ของที่ต่างกันไม่ทับ) · `importTranscriptsFrom` ดึงประวัติจาก session ของทุกโปรไฟล์บนเครื่อง เมื่อชื่อโฟลเดอร์ใน cwd ของ transcript ตรงกับ `chat-…` ที่เลือก · `mirrorTranscript` ไม่ทับสำเนาในโฟลเดอร์ที่ยาวกว่า
+> - `app/src/main.js`: `agent_settled` และ `message_end` เรียก `mirrorChatHistory(tab)` · `fs:pickFolder` เรียก `restoreChatsFrom(folder)` ก่อนคืน path (ล้าง `sessionListCache`)
+> - `app/scripts/selftest-chat-history.js` (ใหม่) ลงทะเบียนใน `run-unit-tests.js` · `selftest-recovered-turn.js` เพิ่ม stub `mirrorChatHistory` + `setImmediate` ใน sandbox
+> **ผลที่ต้องรู้:** ประวัติถูกคัดลอกเข้าโฟลเดอร์งาน (ย้ายหรือแชร์โฟลเดอร์ = แชร์ประวัติไปด้วย) · ลบแชทหรือ `/clear` จะลบโฟลเดอร์ จึงลบสำเนาด้วย · **แชทที่สร้างก่อนแก้นี้ไม่มีสำเนาในโฟลเดอร์** แต่ถ้าประวัติเดิมยังอยู่ในโปรไฟล์อื่นบนเครื่อง เลือกโฟลเดอร์แล้วจะดึงกลับมา (ผู้ใช้สั่งให้ดึงได้แล้ว) · ถ้าโปรไฟล์นั้นถูกลบไปแล้วจะกู้ไม่ได้
+> **ทดสอบ:** `selftest-chat-history` 21 PASS · ข้อมูลจริงบนเครื่องนี้ (3 แชท) นำเข้าได้ครบ รันซ้ำได้ 0 · `selftest-recovered-turn` ผ่าน · `run-unit-tests` all 157 offline scripts passed (Electron `ELECTRON_RUN_AS_NODE=1` เพราะไม่มี node ใน PATH) · ยังไม่ได้ลองในแอปจริง และยังไม่ได้ลองบน Windows
+> **ขั้นถัดไป:** restart NTAPI → เลือกโฟลเดอร์ `AI` → ดูว่าแชทที่ทำหลังแก้กลับขึ้น sidebar · รอคำสั่งปล่อยรุ่นจากผู้ใช้ (ยังไม่ขยับเลขเวอร์ชัน) · ยังไม่ commit
+>
+> ## 2026-12-18 (Ubuntu 26.04) — แยก login FreePi ตาม profile ผู้ใช้ (ยังไม่ commit)
+> **ผู้ใช้แจ้ง:** ระบบแยก users การใช้งาน API ไม่ตามกันแล้ว แต่ login ของ FreePi ยังตามกันไป
+> **สาเหตุ:** `ntapi-bridge.js` อ่าน/เขียน token ที่ `~/.free-pi/agent/credentials.json` ร่วมกันทั้งเครื่อง ทั้งที่ chats/คีย์/provider อยู่ใน `profiles/<id>/` แล้ว
+> **แก้แล้ว:**
+> - `app/src/freepi-paths.js` (ใหม่): path กลางของ FreePi agent/credentials ทั้งแบบ profile (`<data root>/freepi-agent/credentials.json`) และ legacy (`~/.free-pi/agent/credentials.json`)
+> - `app/src/ntapi-bridge.js`: เพิ่ม `setAgentDir()` ให้ main กำหนดโฟลเดอร์ token ต่อ profile · `getAgentDir()` ใช้ค่าที่ตั้งไว้ · `getCredentialsPath()` ใช้ helper
+> - `app/src/main.js`: ตั้ง `bridge.setAgentDir(<DATA_ROOT>/freepi-agent)` หลัง resolve data root · migrate token เดิมเข้า **ทุก profile ที่มีอยู่** ครั้งเดียว (คัดลอกแล้วลบ token รวมทิ้ง) เพื่อไม่ให้ผู้ใช้เดิมต้อง login ใหม่หลังอัปเดต แต่ profile ใหม่ที่สร้างภายหลังไม่ได้รับ · `account:signIn` แบบ terminal ใช้ HOME/USERPROFILE แยกใน `freepi-cli-home` แล้วคัดลอก token เข้า profile · `account:signOut` ลบทั้ง token profile และ token CLI ชั่วคราว
+> - `app/src/profile-accounts.js` + `profile-launcher.js`: เพิ่ม `migrateLegacyFreePiLogin()` และ `migrateLegacyFreePiLoginToProfiles()` (token เก่าเข้า profile แรก/ทุก profile เดิมครั้งเดียว; sign out ของคนหนึ่งไม่กระทบอีกคน)
+> - `app/scripts/selftest-freepi-profile.js` (ใหม่) + ลงทะเบียนใน `run-unit-tests.js`: ทดสอบ path แยก profile, guest token แยก, migration ไม่รั่วไป profile อื่น
+> **ทดสอบ:** `selftest-freepi-profile` 12 PASS · `selftest-profile-accounts` 77 PASS · `selftest-reset-session` ผ่าน · `run-unit-tests.js` all 156 offline script passed (ผ่าน Electron `ELECTRON_RUN_AS_NODE=1`) · ยังไม่ได้ลองในแอปจริง/Windows
+> **ขั้นถัดไป:** restart NTAPI แล้วลองสลับ profile สองคนเพื่อดูว่า login FreePi แยกกันจริง
+
+> ## 2026-12-18 (Ubuntu 26.04) — เพิ่ม address bar ใน NTAPI browser + ปุ่มเปิดเบราว์เซอร์ในหน้าต่างควบคุม (ยังไม่ commit)
+> **ผู้ใช้ขอ:** "อยากให้มี address bar ไว้ให้หน่อย ผมจะได้ใช้งานได้ด้วย และมีปุ่ม เปิด browser ในปุ่ม ควบคุมเบราว์เซอร์เผื่อ"
+> **ทำแล้ว:**
+> - `app/src/browser-internal.js`: เปลี่ยนหน้าต่าง browser แต่ละหน้าจาก `BrowserWindow` หน้าเดียวเป็น `BrowserWindow` (toolbar) + child `WebContentsView` (หน้าเว็บ) วางใต้แถบ 46px · สร้างเทาเบอร์จาก data URL พร้อม preload `browser-chrome-preload.js` · ปุ่ม back/forward/reload · ช่อง address bar กด Enter แล้วไปเว็บ (http/https/file/about, host ไม่มี scheme → https, ข้อความธรรมดา → ค้นหา Google) · Ctrl/Cmd+L โฟกัส address bar, Esc กลับเข้า page · อัปเดต URL/title/loading/back-forward ตามหน้าเว็บ (รวม did-navigate-in-page) · เพิ่ม `openWindow()` โฟกัสแท็บเดิมหรือเปิด about:blank พร้อมโฟกัส address bar · กัน toolbar เปลี่ยนชื่อหน้าต่างทับ · cleanup ปิด page view และกัน download จาก toolbar
+> - `app/src/browser-chrome-preload.js` (ใหม่): contextBridge `window.ntapiChrome.action/onState` ส่งเฉพาะ action ผ่าน IPC channel `ntapi-browser-toolbar` / รับ state ผ่าน `ntapi-browser-state` (page view มองไม่เห็น bridge นี้)
+> - `app/src/main.js` + `preload.js`: ส่ง `WebContentsView`, `ipcMain`, `theme` เข้า `createInternalBrowser` · IPC `browser:openWindow` เรียก `internalBrowser.openWindow()` · preload expose `browserOpenWindow`
+> - `app/src/renderer/{index.html,app.js,styles.css}`: เพิ่มแถว "หน้าต่างเบราว์เซอร์ NTAPI" + ปุ่ม `#browserOpenBrowser` ("เปิดเบราว์เซอร์"/"Open browser") ใน browser dialog · เพิ่ม i18n EN/TH `browserWindowLabel`, `browserOpenBrowser`, `browserOpenFailed` · กดแล้วปิด dialog และเปิด/โฟกัสหน้าต่างเบราว์เซอร์
+> - `app/scripts/selftest-browser-internal.js`: fake `WebContentsView`/`ipcMain`/toolbar · เทสต์ toolbar preload, bounds 46px, resize, ส่ง state, address bar go/search, sender isolation, openWindow blank+focus/existing focus
+> - `app/scripts/selftest-error-ux.js`: อัปเดตเป็น 3 แถวใน browser dialog (engine / เปิดเบราว์เซอร์ / extension helpers)
+> **ผลจาก helper h1 (read-only review):** นำมาปรับ — กัน toolbar page-title-updated, อัปเดต address bar ตอน did-navigate-in-page, focusAddressBar ส่งผ่าน state ถ้า toolbar ยังไม่พร้อม, restore หน้าต่างย่อ, relayout ตอน show, cleanup removeChildView/close page view, preventDefault download จาก toolbar
+> **ทดสอบ:** `run-unit-tests.js` **all 155 offline test scripts passed** (exit 0) · `check-sara-am` ok · smoke Electron จริง standalone: toolbar DOM ภาษาไทย/placeholder/ปุ่ม, address bar submit เปลี่ยนหน้า, ปุ่ม back กลับหน้าเดิม, พิมพ์ phrase ค้นหา Google, openWindow เปิด about:blank และโฟกัส address bar, snapshot/click/read/screenshot/upload ผ่าน page WebContentsView debugger
+> **ยังไม่ได้ทำ:** ยังไม่ได้ restart NTAPI ที่ผู้ใช้เปิดอยู่ (ต้อง restart เพื่อใช้โค้ดใหม่) · ยังไม่ commit/release/bump
+> **ขั้นถัดไป:** ผู้ใช้ restart NTAPI → เปิด dialog ควบคุมเบราว์เซอร์ → กด "เปิดเบราว์เซอร์" → พิมพ์ที่อยู่/ค้นหาใน address bar ด้านบน
+
+> ## 2026-12-18 (Ubuntu 26.04) — เพิ่ม browser ภายในของ NTAPI (Electron) เลือก engine ได้ (ยังไม่ commit)
+> **ผู้ใช้สั่ง:** "ต่อไปทำ browser ของเราเลยคับ ผมว่าน่าจะดีถ้ามี" (ไม่ทิ้ง extension · ทำเป็น backend เพิ่ม)
+> **ทำแล้ว:**
+> - `app/src/browser-internal.js` (ใหม่): browser ภายในของ NTAPI — เปิด `BrowserWindow` ต่อหน้าใน partition `persist:ntapi-agent` ควบคุมผ่าน `webContents.debugger` CDP · รองรับครบ 24 คำสั่ง (`open/goto/tabs/tabs-real/read/snapshot/screenshot/click/type/fill/key/scroll/wait/eval/close/reload/history/console/network/hover/drag/dialog/upload/download`) · collector ทะลุ Shadow DOM + cursor:pointer · `Page.addScriptToEvaluateOnNewDocument` ใส่ ALERT_SILENCER (ปิด alert) · overlay "NTAPI is working in this tab" + ปุ่ม Stop ผ่าน `Runtime.addBinding('__ntapiStop')` → event `userStop` · file chooser intercept + pending-chooser upload · download ผ่าน session `will-download` · dialog queue (`Page.javascriptDialogOpening`) · action settle ด้วย MutationObserver + network idle · error codes เดียวกับ extension
+> - `app/src/browser-router.js` (ใหม่): หน้าจอเครื่องมือเดียวเลือก engine `internal` (ค่าเริ่มต้น) หรือ `extension` · เปิด extension server ไว้ตลอดให้จับคู่ต่อได้ทันที · status/audit/activity/event เดียวกัน · internal audit มี `engine: 'internal'`, activity ของ extension ติด `engine: 'extension'`
+> - `app/src/main.js` + `preload.js`: ต่อ router · IPC `browser:setEngine` บันทึก `prefs.browserBridge.engine` · `browserStatus()` คืน `mode/engine/extensionConnected/internalTabs` · ปิด internal browser เมื่อปิดหน้าต่างหลัก/quit · เปลี่ยน engine แล้วล้าง ref table ผ่าน `clearSnapshotTable()`
+> - `app/src/ntapi-bridge.js`: prompt/tool docs บอกว่ามี 2 engine (NTAPI browser / Chrome extension) ไม่บอกว่าแอปไม่มี browser แล้ว · `lastSnapshotMode` กัน default tab ข้าม engine · result ของ internal แนบ `dialog` ให้โมเดลเห็นเมื่อมี dialog ค้าง
+> - `app/src/renderer/{index.html,styles.css,app.js}`: แถวเลือก engine ใน browser dialog (`#browserEngineSwitch` internal/extension) + note แยกตาม mode + chip/dialog รู้จัก mode · i18n EN/TH
+> - `app/scripts/selftest-browser-internal.js` (ใหม่): fake Electron/CDP ครอบ router, open, partition, snapshot, click/upload/chooser, key, console/network, userStop, download, close, audit · `selftest-browser-tools.js` และ `selftest-error-ux.js` ปรับตาม UI/prompt 2 engine · เพิ่มเข้า `run-unit-tests.js`
+> **บั๊กจริงที่เจอจาก smoke และแก้แล้ว:** attach debugger ก่อน navigation แรกบนหน้าต่างซ่อนทำให้ `Page.enable` ค้างไม่ resolve → เปลี่ยนเป็น `loadInTab` ก่อนแล้วค่อย `attach` + ใส่ ALERT_SILENCER ผ่าน `evalInFrame` (แก้ใน `createTab`)
+> **ทดสอบ:** `run-unit-tests.js` **all 155 offline test scripts passed** (exit 0) · `selftest-browser-internal` ผ่าน · `selftest-browser-tools` ผ่าน · `selftest-error-ux` ผ่าน · `check-sara-am` ok · smoke Electron จริงแบบ standalone (ไม่แตะ NTAPI ที่ผู้ใช้เปิดอยู่): open/snapshot/read/click แล้ว DOM เปลี่ยน/type ภาษาไทย/upload ผ่าน pending chooser/screenshot/close ผ่านหมด · หน้า HTTP: download ลงไฟล์จริงตาม `downloadDir`, history back/reload, click เปลี่ยนหน้า ผ่าน (alert ถูก silencer ปิดตามออกแบบ)
+> **ผลจาก helper h1 (read-only review):** นำมาปรับแล้ว 3 จุด — ล้าง ref table เมื่อสลับ engine, กัน `lastSnapshotTab` ข้าม engine, แนบ `dialog` ในผล internal และติด `engine` ใน activity extension · ยังไม่ได้อัปเดต docs/PRIVACY/SECURITY ที่ยังเขียนว่า extension-only (ตั้งใจเว้นไว้จนผู้ใช้ยืนยันรูปแบบ)
+> **ยังไม่ได้ทำ:** ยังไม่ได้ restart NTAPI จริงเพื่อดู UI/สลับ engine ในแอป (ต้องให้ผู้ใช้ restart) · ยังไม่ commit/release/bump · ยังไม่ได้ทดสอบ upload/download กับเว็บจริง (smoke ใช้เซิร์ฟเวอร์ local)
+> **ขั้นถัดไป:** ผู้ใช้ restart NTAPI → เปิด dialog browser → เลือก "NTAPI browser" (ค่าเริ่มต้น) → สั่ง agent เปิดเว็บ; ถ้าต้องใช้ Chrome ที่ล็อกอินไว้ให้สลับเป็น "Chrome extension" · รอคำสั่ง commit/ปล่อย
+
+> ## 2026-12-18 (Ubuntu 26.04) — แก้ extension: file chooser, snapshot Shadow DOM, verify หลัง action (ยังไม่ commit)
+> **ผู้ใช้สั่ง:** แก้เลย (ไม่ทิ้ง extension · ถามเรื่อง browser ส่วนตัวไว้เผื่อทำงานดีขึ้น)
+> **ต้นเหตุที่เจอ:** (1) `click` ปุ่มอัปโหลดไม่ได้ intercept file chooser นอก `upload` → native picker ค้าง; (2) `collectorSource` ใช้ `document.querySelectorAll` ไม่ทะลุ Shadow DOM/ไม่เก็บปุ่ม `cursor:pointer`, `nameOf` ไม่ใช้ title/alt, `locate` ใช้ `document.querySelector`; (3) หลัง click รอแค่ 250ms/1.2s → SPA ยังไม่เปลี่ยน, DOM click คืน `effect_unverified`
+> **แก้แล้ว:**
+> - `app/browser-extension/background.js`: เพิ่ม `pendingChoosers` + `withChooserIntercept` (refcount) ครอบ `click`/`upload`; click ที่เปิด picker คืน `fileChooserOpened` + `nextStep`, upload รับช่วง `pending-chooser`; enable/disable `Page.setInterceptFileChooserDialog`; `frameNavigated` clear pending
+> - `collectorSource` เก็บ element ใน Shadow DOM (walk recursive), ปุ่ม `cursor:pointer`, `title`/`alt`, `inViewport`; `locate`/`pressWithGesture`/`waitFor`/`scrollPage` ใช้ deep query + normalize lowercase/space + title/alt; `domClickAt` ทะลุ `shadowRoot.elementFromPoint`
+> - `beginActionProbe`/`readActionProbe`/`stopActionProbe` (MutationObserver) + `settleAfterAction` รอ DOM quiet/network idle; click/key คืน `changed`, `urlChanged`, `mutations`, `waitedMs`; DOM fallback outcome เป็น `event_dispatched_page_changed`/`unverified`
+> - `app/src/browser-snapshot.js`: `nameOf` ใช้ `title`/`alt`; `formatSnapshot` จัด `inViewport` มาก่อนใน budget
+> - `app/src/ntapi-bridge.js`: prompt/tool docs บอกให้เรียก `browser_upload` ตรง ๆ (ไม่คลิกปุ่มก่อน), อธิบายผล `changed`/`urlChanged`, แจ้ง `fileChooserOpened`/`nextStep`
+> **เทสต์:** เพิ่มเทสต์ extension (click เปิด picker, upload รับ pending, changed/mutations, observer cleanup) + snapshot (title/alt, viewport order); `selftest-browser-extension` ผ่าน · `selftest-browser-snapshot` ผ่าน · `selftest-browser-tools` ผ่าน · `run-unit-tests` 154/154 ผ่าน · `check:sara-am` ok
+> **ยังไม่ได้ทำ:** ยังไม่ทดลองใน Chrome/Vivaldi จริง (ต้อง reload extension + restart NTAPI) · ยังไม่ commit/release
+> **ขั้นถัดไป:** ผู้ใช้ reload extension ใน Chrome/Vivaldi แล้วลองอัปโหลด/คลิกที่มีปัญหา · browser ส่วนตัวไว้พิจารณาแยกภายหลัง
+
+> ## 2026-12-18 (Ubuntu 26.04) — ตรวจ AiPASS/Gemini Enterprise: ไม่ทำ integration ผ่าน cookie/private API (ติดข้อกำหนด)
+> **ผู้ใช้ถาม:** เอาระบบล็อกอิน de.aipass.net มาใส่ NTAPI แล้วคุยในโปรแกรมเพื่อให้ AI ช่วยงานบนคอมได้ไหม
+> **ตรวจแล้ว:** `de.aipass.net/chat` = TH-AI Passport (ล็อกอิน Google/Microsoft/Apple/LINE, บัญชีผู้ใช้ cheumklang@gmail.com) มีปุ่ม Gemini Enterprise · ตรวจซ้ำผ่านแท็บ Vivaldi ที่ล็อกอินอยู่: Gemini Enterprise โหลดแล้ว (หน้า shadow DOM) ล็อกอิน Chanathip Cheumklang · เมนู Connectors/Agents/Skills/Library/Search/Inbox · Connectors มี Google Search, Custom MCP (14), Canva, Google Workspace (Calendar/Docs/Drive/Gmail/Sheets/Slides), Microsoft 365 (Excel/OneDrive/OneNote/Outlook Calendar/Contacts/Mail/Teams) · โมเดล Gemini 4 Neon/Hydrogen/Carbon/Argon, Gemini 3.8 Flash, 3.5 Flash, 3.1 Pro Preview · ไม่มี connector สำหรับคอมพิวเตอร์เครื่องนี้ (เป็นแต่คลาวด์)
+> **ข้อกำหนด AiPASS ข้อ 3.4:** ห้ามเข้าถึง/เชื่อมต่อ/ใช้งาน API, API Key, Token ของระบบโดยตรงที่ไม่ใช่ระบบและหน้าจอ (UI) ที่ผู้ให้บริการกำหนด · ห้ามใช้โปรแกรมเลียนแบบบอท/ซอฟต์แวร์ที่ไม่ได้รับอนุมัติ · ข้อ 3.5 บัญชีเฉพาะบุคคล ต้องใช้งานด้วยตนเอง — การดึงคุกกี้/ทำ proxy/บอทใน NTAPI จึงผิดข้อกำหนดและเสี่ยงบัญชีถูกระงับ (มีโปรเจกต์ thaipass / aipass-bridge ที่ทำแบบนั้น แต่เป็น reverse-engineered private API)
+> **ทางเลือกที่ถูกต้อง:** รอ AiPASS Developer Route API Key ฟรี (ลงทะเบียน 4 ม.ค. 2570 · เริ่มใช้ 1 ก.พ.–30 เม.ย. 2570 · 10M tokens/วัน · โมเดล DeepSeek Flash/Nemotron ในไทย) แล้วเพิ่มเป็น provider ใน NTAPI · ระหว่างนี้ใช้ FreePi / OpenRouter / Google AI Studio / Ollama
+> **ยังไม่ได้แก้โค้ด** · ขั้นถัดไป: ถามผู้ใช้ว่าจะรอ API Key ทางการหรือใช้ provider อื่นก่อน
+
 > ## 2026-12-18 (Ubuntu 26.04) — ปล่อย v0.9.35: กรอกแค่ token Cloudflare + แก้ตัวเรียกใช้ Linux (เสร็จ)
 > **ผู้ใช้สั่ง:** commit push ปล่อย update (เครื่องลง Ubuntu 26.04 ใหม่ · ไม่มี node/curl/gh ในเครื่อง)
 > **ทำแล้ว:** commit `fdb197b` (งาน) · bump `0.9.34` → `0.9.35` (`b55e5db`) · tag `v0.9.35` · push `origin HEAD v0.9.35`
