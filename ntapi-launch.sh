@@ -5,7 +5,9 @@
 
 set -u
 
-APP="/home/bodycat/NT-ALL/NTAPI/app"
+# หาโฟลเดอร์ app จากตำแหน่งของสคริปต์นี้เอง ใช้ได้ทุกเครื่อง/ทุกชื่อผู้ใช้
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+APP="$ROOT/app"
 ELECTRON="$APP/node_modules/electron/dist/electron"
 
 if [ ! -x "$ELECTRON" ]; then
@@ -72,21 +74,26 @@ case "$mode" in
 
     # แชท/ประวัติ/prefs อยู่ที่ data root -> ชี้ไปชุดเดียวกับโหมดปกติ
     # ส่วนโปรไฟล์ Chromium แยกไว้ที่ /root เพื่อไม่ให้ชน single-instance lock
-    # และเมื่อแอปปิด ให้คืน ownership ไฟล์ที่ root เขียน ให้ nt ใช้ต่อได้
+    # และเมื่อแอปปิด ให้คืน ownership ไฟล์ที่ root เขียน ให้ผู้ใช้ที่เปิดใช้ต่อได้
+    owner="$(id -un):$(id -gn)"
+    user_home="$HOME"
+    data_dir="${NTAPI_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/ntapi}"
     exec pkexec env \
       DISPLAY="${DISPLAY:-:0}" \
       XAUTHORITY="$xauth" \
       XDG_RUNTIME_DIR="$run_dir" \
       WAYLAND_DISPLAY="$wl" \
-      NTAPI_DATA_DIR=/home/nt/.local/share/ntapi \
+      NTAPI_DATA_DIR="$data_dir" \
+      NTAPI_OWNER="$owner" \
+      NTAPI_USER_HOME="$user_home" \
       /bin/sh -c '
-        chown -R nt:nt /home/nt/.local/share/ntapi 2>/dev/null
-        HOME=/home/nt; export HOME
+        chown -R "$NTAPI_OWNER" "$NTAPI_DATA_DIR" 2>/dev/null
+        HOME="$NTAPI_USER_HOME"; export HOME
         # profile folder renamed FreePi -> NTAPI: copy the old one once
         [ -d /root/.config/FreePi ] && [ ! -e /root/.config/NTAPI ] && cp -a /root/.config/FreePi /root/.config/NTAPI
         "$1" --no-sandbox --password-store=basic --user-data-dir=/root/.config/NTAPI ${3:+--ozone-platform=wayland} "$2"
         rc=$?
-        chown -R nt:nt /home/nt/.local/share/ntapi 2>/dev/null || echo "NTAPI: chown data root failed" >&2
+        chown -R "$NTAPI_OWNER" "$NTAPI_DATA_DIR" 2>/dev/null || echo "NTAPI: chown data root failed" >&2
         exit $rc
       ' sh "$ELECTRON" "$APP" "$wl"
     ;;

@@ -309,7 +309,7 @@ const { checkDeepSeekKey, DEEPSEEK_BASE_URL } = require('./deepseek');
 const { checkZaiKey, ZAI_BASE_URL } = require('./zai');
 const { checkOpenRouterKey, OPENROUTER_BASE_URL } = require('./openrouter');
 const { checkKiloKey, KILO_BASE_URL } = require('./kilo');
-const { checkCloudflareKey, cloudflareBaseUrl } = require('./cloudflare');
+const { checkCloudflareKey, discoverCloudflareAccount, cloudflareBaseUrl } = require('./cloudflare');
 const { checkAnthropicKey, ANTHROPIC_BASE_URL } = require('./anthropic');
 const { checkGoogleKey, GOOGLE_BASE_URL } = require('./google-ai');
 const { checkMistralKey, MISTRAL_BASE_URL } = require('./mistral');
@@ -6309,12 +6309,28 @@ ipcMain.handle('cloudflare:status', async () => cloudflareStatus());
 
 ipcMain.handle('cloudflare:setKey', async (_e, { key, accountId } = {}) => {
   const raw = String(key || '').trim();
-  const account = String(accountId || '').trim();
-  if (!account) {
-    return { ok: false, status: await cloudflareStatus(), error: 'Enter your Cloudflare account id first.' };
-  }
+  let account = String(accountId || '').trim();
   if (!raw) {
     return { ok: false, status: await cloudflareStatus(), error: 'Enter a Cloudflare API token first.' };
+  }
+
+  // The token alone is the normal path: `GET /accounts` names the account the
+  // token belongs to. The old two-field form still works when given an id.
+  if (!account) {
+    const found = await discoverCloudflareAccount(raw);
+    if (found.ok) {
+      account = found.accountId;
+    } else if (found.offline) {
+      // Offline cannot discover an account, but a previously stored id can
+      // still be used so the credential is saved unverified as before.
+      const stored = cloudflareAccounts.status().readable ? cloudflareAccounts.read() : '';
+      if (!stored) {
+        return { ok: false, status: await cloudflareStatus(), error: found.error };
+      }
+      account = stored;
+    } else {
+      return { ok: false, status: await cloudflareStatus(), error: found.error, code: found.code || null };
+    }
   }
 
   // The account id is checked with the token: one without the other reaches

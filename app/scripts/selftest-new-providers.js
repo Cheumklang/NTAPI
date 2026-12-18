@@ -44,6 +44,7 @@ const {
   cloudflareRowToModel,
   preferredCloudflareModel,
   checkCloudflareKey,
+  discoverCloudflareAccount,
   resolveCloudflareModels,
 } = require('../src/cloudflare');
 const {
@@ -315,6 +316,69 @@ async function main() {
   check(
     'cloudflare: no account id means no catalog',
     (await resolveCloudflareModels(KEY, '')).length === 0
+  );
+
+  /*
+   * A Workers AI consumer token starts `cfut_` and names no account, but the
+   * endpoint still needs one in its path: `GET /accounts` is what turns the
+   * token alone into an account id. Several listed accounts are narrowed to the
+   * one whose Workers AI search accepts the token.
+   */
+  const cfAccountStub = stubFetch((url) => {
+    if (url.includes('/accounts?')) return jsonResponse({ result: [{ id: account, name: 'Test' }] });
+    return jsonResponse({ result: [{ name: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }] });
+  });
+  const cfFound = await discoverCloudflareAccount(KEY, { fetchImpl: cfAccountStub });
+  check(
+    'cloudflare: a token alone finds its account',
+    cfFound.ok === true && cfFound.accountId === account,
+    cfFound
+  );
+  check(
+    'cloudflare: discovery lists accounts',
+    cfAccountStub.calls[0].url === 'https://api.cloudflare.com/client/v4/accounts?per_page=50'
+  );
+
+  const cfOther = 'ffffffffffffffffffffffffffffffff';
+  const cfMultiStub = stubFetch((url) => {
+    if (url.includes('/accounts?')) {
+      return jsonResponse({ result: [{ id: cfOther, name: 'Other' }, { id: account, name: 'Mine' }] });
+    }
+    if (url.includes(`/accounts/${cfOther}/`)) return jsonResponse({ errors: [{ message: 'forbidden' }] }, 403);
+    return jsonResponse({ result: [{ name: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }] });
+  });
+  const cfMulti = await discoverCloudflareAccount(KEY, { fetchImpl: cfMultiStub });
+  check(
+    'cloudflare: several accounts pick the one the token works on',
+    cfMulti.ok === true && cfMulti.accountId === account,
+    cfMulti
+  );
+
+  const cfDeniedStub = stubFetch(() =>
+    jsonResponse({ errors: [{ code: 10000, message: 'Authentication error' }] }, 403)
+  );
+  const cfDenied = await discoverCloudflareAccount(KEY, { fetchImpl: cfDeniedStub });
+  check(
+    'cloudflare: a token that cannot list accounts says what to do',
+    cfDenied.ok === false && /Account Settings: Read/.test(cfDenied.error),
+    cfDenied
+  );
+
+  const cfOfflineStub = stubFetch(() => {
+    throw new Error('network down');
+  });
+  const cfOffline = await discoverCloudflareAccount(KEY, { fetchImpl: cfOfflineStub });
+  check(
+    'cloudflare: discovery network failure is offline',
+    cfOffline.ok === false && cfOffline.offline === true,
+    cfOffline
+  );
+
+  check(
+    'cloudflare: saving a token alone asks Cloudflare for its account',
+    /cloudflare:setKey[\s\S]{0,900}discoverCloudflareAccount\(raw\)/.test(
+      fs.readFileSync(require.resolve('../src/main'), 'utf8')
+    )
   );
   check(
     'cloudflare: a model the catalog does not flag is free, not paid',

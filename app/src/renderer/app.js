@@ -408,6 +408,7 @@ const STRINGS = {
     cloudflareUnreadable: 'This credential was saved on another machine and cannot be read here — enter it again.',
     cloudflareNotConfigured: 'No credential yet — Cloudflare models stay hidden.',
     cloudflareAccountMissing: 'Enter both the account id and the token — Workers AI needs both.',
+    cloudflareKeyMissing: 'Enter a Cloudflare API token first.',
     cloudflareGetKey: 'Get a token at dash.cloudflare.com',
     cloudflareBuy: 'Top up at dash.cloudflare.com',
     cloudflareSaved: 'Cloudflare credential saved.',
@@ -1283,6 +1284,7 @@ const STRINGS = {
     cloudflareUnreadable: 'ข้อมูลนี้ถูกบันทึกไว้บนเครื่องอื่นและอ่านไม่ได้ที่นี่ — กรอกใหม่',
     cloudflareNotConfigured: 'ยังไม่มีข้อมูล — โมเดล Cloudflare จะไม่แสดง',
     cloudflareAccountMissing: 'ต้องกรอกทั้ง Account ID และ token — Workers AI ใช้ทั้งคู่',
+    cloudflareKeyMissing: 'กรอกโทเคน API ก่อน',
     cloudflareGetKey: 'ขอ token ที่ dash.cloudflare.com',
     cloudflareBuy: 'เติมเงินที่ dash.cloudflare.com',
     cloudflareSaved: 'บันทึกข้อมูล Cloudflare แล้ว',
@@ -9385,8 +9387,8 @@ el('cloudflareSave')?.addEventListener('click', async () => {
   const button = el('cloudflareSave');
   const key = (keyEl?.value || '').trim();
   const accountId = (accountEl?.value || '').trim();
-  if (!key || !accountId) {
-    showNotice(t('cloudflareAccountMissing'));
+  if (!key) {
+    showNotice(t('cloudflareKeyMissing'));
     return;
   }
 
@@ -17444,7 +17446,7 @@ Object.assign(STRINGS.en, {
     'This resets folder overrides and language. Your chats, skills, and API keys are not affected.',
   keyAria: 'API key field',
   accountIdAria: 'Account ID field',
-  accountIdPh: 'Account ID',
+  accountIdPh: 'Account ID (optional)',
   freeQuotaTitle: 'Free daily quota',
   ariaStatus: 'Status',
   ariaModelPick: 'Model list',
@@ -17467,7 +17469,7 @@ Object.assign(STRINGS.th, {
     'การรีเซ็ตนี้ล้างโฟลเดอร์ที่ตั้งไว้และการตั้งค่าภาษา — แชท สกิล และคีย์ API ยังอยู่ครบ',
   keyAria: 'ช่องคีย์ API',
   accountIdAria: 'ช่อง ID บัญชี',
-  accountIdPh: 'ID บัญชี',
+  accountIdPh: 'ID บัญชี (ไม่บังคับ)',
   freeQuotaTitle: 'โควตาฟรีรายวัน',
   ariaStatus: 'สถานะ',
   ariaModelPick: 'รายการโมเดล',

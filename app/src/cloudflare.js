@@ -292,6 +292,82 @@ async function checkCloudflareKey(rawKey, accountId, { fetchImpl } = {}) {
 }
 
 /**
+ * Find the account id from the token alone.
+ *
+ * A Workers AI token starts `cfut_` and carries no account id, while the
+ * endpoint needs one in its path. `GET /accounts` lists what the token reaches:
+ * one account is the answer, and if several are listed the one whose Workers AI
+ * model search accepts the token is the account that actually serves inference.
+ * A token made from the Workers AI template may lack account-list permission
+ * (403); the caller then keeps the optional Account ID field as fallback.
+ */
+async function discoverCloudflareAccount(rawKey, { fetchImpl } = {}) {
+  const key = String(rawKey || '').trim();
+  if (!key) return { ok: false, status: 0, error: 'Enter a Cloudflare API token first.' };
+
+  const doFetch = fetchImpl || fetch;
+  const init = { headers: { accept: 'application/json', authorization: `Bearer ${key}` } };
+  if (doFetch === fetch) init.signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+
+  let res;
+  try {
+    res = await doFetch(`${CLOUDFLARE_API}/accounts?per_page=50`, init);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      offline: true,
+      status: 0,
+      error: `Could not reach Cloudflare — check your connection (${message}).`,
+    };
+  }
+
+  let body = null;
+  try {
+    body = await res.json();
+  } catch {}
+
+  if (!res.ok) {
+    const first = Array.isArray(body?.errors) ? body.errors[0] : null;
+    const detail = first?.message || body?.error?.message || body?.message || `HTTP ${res.status}`;
+    const hint =
+      res.status === 403
+        ? ' Add Account Settings: Read to the token, or enter the Account ID below.'
+        : '';
+    return {
+      ok: false,
+      status: res.status,
+      code: first?.code || body?.error?.code || body?.code || null,
+      error: `${String(detail).split(key).join('[key]')}${hint}`,
+    };
+  }
+
+  const rows = Array.isArray(body?.result) ? body.result : [];
+  const accounts = rows
+    .map((row) => ({ id: String(row?.id || '').trim(), name: String(row?.name || '').trim() }))
+    .filter((row) => row.id);
+  if (!accounts.length) {
+    return { ok: false, status: res.status, error: 'No Cloudflare account is visible to this token.' };
+  }
+  if (accounts.length === 1) {
+    return { ok: true, status: res.status, accountId: accounts[0].id, accounts };
+  }
+
+  for (const account of accounts) {
+    const probe = await checkCloudflareKey(key, account.id, { fetchImpl: doFetch });
+    if (probe.ok) {
+      return { ok: true, status: res.status, accountId: account.id, accounts };
+    }
+  }
+  return {
+    ok: false,
+    status: res.status,
+    accounts,
+    error: 'This token does not reach Workers AI on any account it lists.',
+  };
+}
+
+/**
  * The account's own chat catalog, as the picker should offer it.
  *
  * - No key or no account id: empty.
@@ -332,5 +408,6 @@ module.exports = {
   cloudflareProviderConfig,
   cloudflareModelEntries,
   checkCloudflareKey,
+  discoverCloudflareAccount,
   resolveCloudflareModels,
 };

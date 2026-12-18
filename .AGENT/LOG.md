@@ -5636,3 +5636,17 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - เทสต์: npm test 154 ไฟล์ผ่าน · check:sara ok · selftest-browser-extension 83 PASS · selftest-browser-popup / selftest-chat-reaction ผ่าน
 - CI 50008642910 ✅ · Release 50008642726 ✅ · Prune 50009076788 ✅ เหลือ v0.9.34 รุ่นเดียว · exe 230,299,914 bytes · sha256 0fc08b55184f4052f6ead4c20a2e44c9e48f25b950526e33b58b37d3afb5899b (โหลดตรวจแล้วตรง) · latest.yml 0.9.34 · PROVENANCE 720 + anchor + verify OK 720 entries / 399 files
 - ยังไม่ได้ลอง Windows/หน้าจอจริง · บั๊กเก่าที่ยังเปิด: ข้อความเก่ากลับมาแล้วหาย, คลิก external ไม่มีกล่องอนุมัติ, ref/claim หลังปิดแอป
+
+## 2026-12-18 (Ubuntu 26.04) — แก้ path ใน launcher Linux
+- `ntapi-launch.sh`: APP จากตำแหน่งสคริปต์ (เดิม /home/bodycat) · โหมด root ใช้ผู้ใช้/HOME/data root ที่เปิดจริง (เดิม nt:nt + /home/nt)
+- `ntapi.desktop`: path เป็น /home/cheumklang · Path=app/ · StartupWMClass=ntapi
+- ตรวจ: bash -n, desktop-file-validate ผ่าน · NTAPI_MODE=checkonly หา Electron เจอ · ยังไม่เปิดแอปจริง/โหมด root · ยังไม่ commit
+
+## 2026-12-18 (Ubuntu 26.04) — Cloudflare: กรอกแค่ API token ได้ (ค้นหา Account ID อัตโนมัติ) (ยังไม่ commit · ไม่ bump)
+- ผู้ใช้ถามถึง token `cfut_...` ที่ไม่มี Account ID และขอให้แอปกรอกแค่ API token
+- เพิ่ม `discoverCloudflareAccount()` ใน `app/src/cloudflare.js` — เรียก `GET /accounts?per_page=50`; บัญชีเดียวใช้ทันที; หลายบัญชีลอง model search ทีละบัญชี; 403 แนะนำเพิ่ม Account Settings: Read; network ล้ม = offline; ข้อความ error ไม่ echo token
+- `app/src/main.js`: `cloudflare:setKey` รับ token เดียว → discover account → checkCloudflareKey → บันทึกทั้งคู่เหมือนเดิม; offline ใช้ account เดิมถ้ามี
+- `app/src/renderer/app.js` + `index.html`: ช่อง Account ID เป็นตัวเลือกเสริม (`Account ID (optional)` / `ID บัญชี (ไม่บังคับ)`) · ปุ่มบันทึกต้องการแค่ token · เพิ่ม `cloudflareKeyMissing`
+- `app/scripts/selftest-new-providers.js`: เพิ่มเทสต์ discover 5 ข้อ
+- ตรวจ: `selftest-new-providers` ผ่าน · `check:sara-am` ok · `run-unit-tests.js` all 154 offline test scripts passed (รันด้วย `ELECTRON_RUN_AS_NODE=1 app/node_modules/electron/dist/electron` เพราะ shell ไม่มี `node` ใน PATH)
+- ยังไม่ได้ทดสอบกับ token Cloudflare จริง · ยังไม่ commit · ยังไม่ bump

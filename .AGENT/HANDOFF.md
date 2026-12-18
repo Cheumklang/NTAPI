@@ -1,3 +1,25 @@
+> ## 2026-12-18 (Ubuntu 26.04) — Cloudflare ใส่แค่ API token ได้ (ค้นหา Account ID อัตโนมัติ) (ยังไม่ commit · ไม่ bump)
+> **ผู้ใช้ถาม:** token ของ Cloudflare มาแค่ `cfut_...` ไม่มี Account ID — ต้องมีไหม / ขอให้กรอกแค่ API token
+> **คำตอบ:** Workers AI endpoint ต้องมี Account ID ใน URL แต่หาเองได้จาก `GET /accounts` ด้วย token (ต้องมีสิทธิ์ Account Settings: Read) — ถ้า token ไม่มีสิทธิ์นั้นจะขึ้น 403 และบอกให้เพิ่มสิทธิ์หรือกรอก Account ID (ช่องนี้ยังมีเป็นตัวเลือกเสริม)
+> **แก้แล้ว:**
+> - `app/src/cloudflare.js`: เพิ่ม `discoverCloudflareAccount()` เรียก `GET /accounts?per_page=50` · บัญชีเดียวใช้เลย · หลายบัญชีลอง model search หาบัญชีที่ใช้ได้ · 403 แนะนำสิทธิ์ · network ล้มรายงาน offline · normalize ข้อความไม่ echo token
+> - `app/src/main.js`: `cloudflare:setKey` รับ token เดียว ค้นหา account ก่อน · ถ้า offline ใช้ account เดิมที่บันทึกไว้ · ส่งเข้า `checkCloudflareKey` ตามเดิม
+> - `app/src/renderer/index.html` + `app/src/renderer/app.js`: ช่อง Account ID เป็นตัวเลือกเสริม (placeholder "Account ID (optional)") · ปุ่มบันทึกต้องการแค่ token · เพิ่มข้อความ `cloudflareKeyMissing`
+> - `app/scripts/selftest-new-providers.js`: เพิ่มเทสต์ discover 5 ข้อ (บัญชีเดียว/หลายบัญชี/403/offline/บันทึกเรียก discover)
+> **เทสต์:** `selftest-new-providers` ผ่าน · `check:sara-am` ok · `npm test` 154 scripts ผ่าน (รันผ่าน Electron `ELECTRON_RUN_AS_NODE=1` เพราะเครื่องนี้ไม่มี `node` ใน PATH)
+> **ยังไม่ได้ทำ:** ยังไม่ได้ทดสอบกับ token Cloudflare จริง · ยังไม่ commit · ยังไม่ bump
+> **ขั้นถัดไป:** ผู้ใช้ลองใส่ token อย่างเดียวใน Settings → Cloudflare · ถ้าได้ 403 ให้เพิ่มสิทธิ์ Account Settings: Read หรือกรอก Account ID
+
+> ## 2026-12-18 (Ubuntu 26.04) — แก้ path ใน launcher Linux ให้ใช้ได้ทุกเครื่อง (ยังไม่ commit)
+> **ผู้ใช้สั่ง:** สร้างทางลัด NTAPI ใน Show Apps แล้ว "แก้ให้ด้วย" (path ในสคริปต์ไม่ตรงเครื่อง)
+> **เครื่องจริงตอนนี้:** repo อยู่ `/home/cheumklang/NT-ALL/NTAPI` · user `cheumklang` (ไม่ใช่ `bodycat` ตามข้อ 2 ใน AGENTS.md — ยังไม่ได้แก้ AGENTS.md)
+> **แก้แล้ว:**
+> - `ntapi-launch.sh`: `APP` หาจากตำแหน่งสคริปต์เอง (`readlink -f "$0"`) แทน `/home/bodycat/...` · โหมด root ใช้ผู้ใช้/HOME/data root ของคนที่เปิดจริง (`NTAPI_OWNER`, `NTAPI_USER_HOME`, `NTAPI_DATA_DIR` ตาม `$XDG_DATA_HOME` หรือ `~/.local/share/ntapi`) แทน `nt:nt` + `/home/nt`
+> - `ntapi.desktop` (ในรีโป): path เป็น `/home/cheumklang/...` · `Path` ชี้ `app/` · `StartupWMClass=ntapi` ให้ตรงกับ `--class=ntapi`
+> **ตรวจ:** `bash -n` ผ่าน · `desktop-file-validate` ผ่าน · รันด้วย `NTAPI_MODE=checkonly` หา Electron เจอ (exit 2 ที่ตัวเช็กโหมด) และเขียน `~/.local/share/applications/ntapi.desktop` ชี้สคริปต์แล้ว · ยังไม่ได้เปิดแอปจริง · ยังไม่ได้ลองโหมด root · ไม่กระทบ Windows (ไฟล์ Linux เท่านั้น)
+> **ไฟล์ยังไม่ commit:** `ntapi-launch.sh`, `ntapi.desktop`, `.AGENT/HANDOFF.md`, `.AGENT/LOG.md` (+ PROVENANCE session)
+> **ขั้นถัดไป:** ผู้ใช้ลองเปิดจาก Show Apps · ขออนุญาต commit · อาจอัปเดตข้อ 2 ใน AGENTS.md เรื่อง user/path
+
 
 > ## 2026-12-17 (Ubuntu 26.04) — ปล่อย v0.9.34: รีแอคชันของ Agent + ปรับส่วนขยาย + กันคีย์ API หาย (เสร็จ)
 > **ผู้ใช้สั่ง:** "push 4 commits ก่อน → บันทึก/commit งานส่วนขยายกับรีแอคชัน → bump เป็น 0.9.34 แล้ว build/ปล่อย"
