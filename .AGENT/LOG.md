@@ -5841,3 +5841,4 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - แก้: `forgetTranscript` ใน chat-history.js · เรียกจาก `session:delete` · `mirrorChatHistory` ข้ามแท็บที่ปิดแล้ว
 - ทดสอบ: selftest-chat-history 31 PASS · thai check ผ่าน · เทสต์ทั้งชุด: รอผล (ดู HANDOFF)
 - ค้าง: แชท 2232 และ 2300 ยังมีสำเนา ต้องลบซ้ำในเวอร์ชันนี้ · ยังไม่ commit
+- commit ec91a10 (ฟีเจอร์ + แก้แชทกลับมา) · commit c881a0d (ขยับเป็น 0.9.39) · push master แล้ว · ยังไม่ push tag / ยังไม่ปล่อยรุ่น (รอคำสั่ง)
