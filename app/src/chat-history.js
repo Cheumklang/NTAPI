@@ -292,9 +292,30 @@ function pullWorkspaceTranscripts(dirName, storeRoots = [], sessionsRoot) {
   return imported;
 }
 
+/**
+ * Drop this chat's copy from its folder. Deleting a chat must take the copy too:
+ * the next start writes any copy the data folder lacks back into the sidebar.
+ */
+function forgetTranscript(chatDir, sessionFile) {
+  if (!chatDir || !sessionFile || !chatFolder.isManagedChatFolder(chatDir)) return false;
+  const dir = path.join(chatDir, HISTORY_DIR);
+  let removed = false;
+  try {
+    fs.unlinkSync(path.join(dir, path.basename(sessionFile)));
+    removed = true;
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  try {
+    if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+  } catch {}
+  return removed;
+}
+
 module.exports = {
   HISTORY_DIR,
   mirrorTranscript,
+  forgetTranscript,
   findChatFolders,
   restoreChatHistories,
   importTranscriptsFrom,

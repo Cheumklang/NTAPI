@@ -747,6 +747,10 @@
                     <input id="modelFreeOnly" type="checkbox" />
                     <span id="modelFreeOnlyLabel">Free only</span>
                   </label>
+                  <label class="model-free-toggle" data-i18n-title="probeUsableOnlyTitle" tabindex="-1">
+                    <input id="modelUsableOnly" type="checkbox" />
+                    <span data-i18n="probeUsableOnly">Usable only</span>
+                  </label>
                   <!--
                     The list is read once at boot and kept for ten minutes. This
                     is how a reader asks for today's catalogs on purpose, and
@@ -1345,7 +1349,20 @@
             <!-- Providers / API Keys -->
             <section class="settings-panel" data-section="providers" id="settingsPanelProviders" role="tabpanel" aria-labelledby="settingsTabProviders">
               <div class="settings-group">
-                <div class="settings-head" data-i18n="accountsKeys">Accounts &amp; API keys</div>
+                <div class="settings-head-row">
+                  <div class="settings-head" data-i18n="accountsKeys">Accounts &amp; API keys</div>
+                  <button id="fetchAllBtn" class="ghost small" type="button" data-i18n-title="fetchAllTitle" data-i18n="fetchAll">Fetch everything</button>
+                </div>
+                <div id="fetchAllPanel" class="fetch-all" hidden>
+                  <div class="fetch-all-top">
+                    <span id="fetchAllTitle" class="fetch-all-title"></span>
+                    <span id="fetchAllCount" class="fetch-all-count"></span>
+                  </div>
+                  <div class="fetch-all-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="fetchAllTitle">
+                    <div id="fetchAllFill" class="fetch-all-fill"></div>
+                  </div>
+                  <p id="fetchAllWho" class="settings-hint fetch-all-who"></p>
+                </div>
                 <p class="settings-hint providers-intro" data-i18n="providersIntro">
                   One card per company. Each key is only used by the service named on its card.
                 </p>

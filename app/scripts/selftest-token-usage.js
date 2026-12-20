@@ -62,6 +62,7 @@ check('the five rows add up the way the panel promises', () => {
   assert.strictEqual(t.sentAll, 1000);
   assert.strictEqual(t.received, 50);
   assert.strictEqual(t.sentPlusReplied, 150);
+  assert.strictEqual(t.fresh, 150);
   assert.strictEqual(t.total, 1050);
 });
 
@@ -75,7 +76,23 @@ check('cached tokens are never quietly folded into the prompt', () => {
 check('cacheRead and cacheWrite are both counted as cache', () => {
   const t = answer(10, 5, 200, { cacheWrite: 50 });
   assert.strictEqual(t.cache, 250);
+  assert.strictEqual(t.fresh, 15);
   assert.strictEqual(t.total, 265);
+});
+
+check('a tool-heavy turn reports fresh tokens, not repeated cache reads', () => {
+  // The real 2026-12-18 turn: four calls re-read ~103k of the same conversation
+  // each time, which used to show up as "416,273 tokens used" for one short turn.
+  const inputs = [176, 212, 1229, 603];
+  const outputs = [410, 96, 127, 236];
+  const caches = [102656, 103168, 103168, 104192];
+  const messages = [user];
+  for (let i = 0; i < inputs.length; i += 1) messages.push(reply(usage(inputs[i], outputs[i], caches[i])));
+  const t = usageTotals(messages);
+  assert.strictEqual(t.turns.length, 1);
+  assert.strictEqual(t.turns[0].calls, 4);
+  assert.strictEqual(t.turns[0].fresh, 3089);
+  assert.strictEqual(t.turns[0].total, 416273);
 });
 
 check('one turn with three tool calls is one turn and three calls', () => {
@@ -107,6 +124,7 @@ check('the panel compares the turn on screen with the one before it', () => {
   assert.strictEqual(t.recent[1].delta.total, 220);
   assert.strictEqual(t.recent[1].delta.sentAll, 200);
   assert.strictEqual(t.recent[1].delta.received, 20);
+  assert.strictEqual(t.recent[1].delta.fresh, 220);
 });
 
 check('a turn that shrank reports a negative change', () => {
@@ -262,6 +280,8 @@ function wiringChecks() {
     // The comparison names the two turns instead of numbering them.
     assert.match(renderer, /tokTurnNow/);
     assert.match(renderer, /tokTurnPrev/);
+    assert.match(renderer, /tokens\.fresh !== undefined/);
+    assert.match(renderer, /turn\.fresh/);
     assert.match(renderer, /class = 'tok-delta|tok-delta mono/);
     for (const key of ['tokGroupSession', 'tokGroupSent', 'tokTurnPrev', 'tokTurnNow', 'tokDeltaCol', 'tokTotalCol']) {
       assert.strictEqual(renderer.split(`${key}:`).length - 1, 2, `${key} is not translated twice`);

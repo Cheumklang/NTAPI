@@ -22,7 +22,9 @@ const { app, BrowserWindow } = require('electron');
 
 app.disableHardwareAcceleration();
 
-const file = process.argv[2];
+// Under `electron --no-sandbox script.js file.json` argv has flags before the script,
+// so the JSON path is the argument that ends in .json, not a fixed position.
+const file = process.argv.slice(1).find((a) => /\.json$/i.test(a));
 if (!file) {
   console.error('usage: bench-transcript.js <messages.json>');
   app.exit(2);

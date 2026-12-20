@@ -136,6 +136,7 @@ const TESTS = [
   'selftest-model-filter.js',
   'selftest-ask-model.js',
   'selftest-helper-agent.js',
+  'selftest-model-probe.js',
   'selftest-catalog-facts.js',
   'selftest-prompt-mode.js',
   'selftest-provider-errors.js',

@@ -73,7 +73,8 @@ const server = http.createServer((req, res) => {
   const told = [];
   const tracked = [];
   let approve = true;
-  let chosenHelper = null;
+  // The picker is on for the checks below; section 8 turns it off.
+  let chosenHelper = { provider: 'mock', id: 'worker' };
 
   async function chat() {
     let helpers = null;
@@ -254,6 +255,18 @@ const server = http.createServer((req, res) => {
   await fifth.session.prompt('once more');
   check('no note without a helper, or with one that is not allowed', notes().length === 1, String(notes().length));
   fifth.session.dispose();
+
+  // 8. Picker off: the chat model cannot hand work to a helper anyway.
+  chosenHelper = null;
+  script = { boss: [startWorker, { text: 'did it myself' }], worker: [] };
+  const off = await chat();
+  await off.session.prompt('split this off');
+  check(
+    'with the picker off helper_start is refused and no helper starts',
+    results(off.session)[0]?.startsWith('helper_start:true') && results(off.session)[0].includes('turned the helper off'),
+    JSON.stringify(results(off.session))
+  );
+  off.session.dispose();
 
   const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
   const bridge = src('ntapi-bridge.js');

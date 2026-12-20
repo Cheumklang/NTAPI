@@ -27,6 +27,7 @@ const modelRefresh = el('modelRefresh');
 const modelRefreshNote = el('modelRefreshNote');
 const modelFreeOnly = el('modelFreeOnly');
 const modelFreeOnlyLabel = el('modelFreeOnlyLabel');
+const modelUsableOnly = el('modelUsableOnly');
 const modelList = el('modelList');
 const modelMenuEmpty = el('modelMenuEmpty');
 const sessionTitle = el('sessionTitle');
@@ -697,6 +698,36 @@ const STRINGS = {
     helperSeconds: '{n}s',
     helperOff: 'off',
     helperMenuTitle: 'Choose a helper (kept until you change it)',
+    probeUsableOnly: 'Usable only',
+    probeUsableOnlyTitle: 'Show only models that answered the last check',
+    probeOk: 'Works',
+    probeFail: "Doesn't work",
+    probeOkTip: 'Answered on {date}',
+    probeFailTip: 'Refused on {date}: {error}',
+    probeTimeout: 'no answer in time',
+    probeCardSummary: 'Usable: {ok} of {checked} checked · {listed} listed',
+    probeCardNotChecked: '{listed} models listed · not checked yet',
+    probeNoList: 'No model list yet. Update the model list first.',
+    probeCardLoading: 'Reading the model list…',
+    probeTileTitle: 'Usable {ok} of {listed} models',
+    fetchAll: 'Fetch everything',
+    fetchAllTitle: "Read every provider's latest model list, then check which models work with your keys. Runs in the background.",
+    fetchAllRunning: 'Working in the background…',
+    fetchAllConfirmTitle: 'Fetch everything?',
+    fetchAllConfirmSub: 'Read the latest lists from every provider, then send one small request to each model (about {n} models from {p} providers). This uses each key’s quota or credit and can take a long time.',
+    fetchAllConfirmMeta: 'Runs in the background. You can close this page and keep chatting.',
+    fetchAllStart: 'Start',
+    fetchAllTitleLists: 'Reading the latest lists',
+    fetchAllTitleChecks: 'Checking which models work',
+    fetchAllWhoLists: 'Reading now: {names}',
+    fetchAllWhoChecks: 'Checking now: {names}',
+    fetchAllWhoWait: 'Starting…',
+    fetchAllDoneTitle: 'Finished',
+    fetchAllDoneCount: '{ok} of {tested} work',
+    fetchAllDoneWho: 'Lists are up to date. Results are kept for these keys.',
+    fetchAllListErrors: 'Could not read: {names}',
+    fetchAllErrorTitle: 'Stopped with an error',
+    fetchAllNotice: 'Lists fetched. Checked {tested} models: {ok} work, {failed} do not.',
     helperClear: 'No helper',
     helperTask: 'Task',
     helperNone: 'No provider to use. Add an API key in Settings and tick the provider under “Ask another model”.',
@@ -928,7 +959,7 @@ const STRINGS = {
     tokGroupSent: 'What was sent',
     tokCompare: 'Last two turns',
     tokTurnCol: 'Turn',
-    tokTotalCol: 'Total',
+    tokTotalCol: 'New + replied',
     tokDeltaCol: 'vs prev',
     tokTurnPrev: 'Previous turn',
     tokTurnNow: 'Current turn',
@@ -965,6 +996,15 @@ const STRINGS = {
       'Everything is where you left it. If NTAPI is useful to you, a coffee is always welcome.',
     sponsorSoundOn: 'Play ad sound',
     sponsorSoundOff: 'Mute ad',
+    providerModels: 'models',
+    providerModelsLabel: 'models',
+    providerErrorLabel: 'error',
+    providerRefresh: 'Refresh',
+    providerRefreshTitle: 'Test connection and refresh model list',
+    providerRefreshBusy: 'Refreshing…',
+    providerSaved: 'Saved.',
+    providerRefreshed: 'Catalog refreshed.',
+    providerRefreshFailed: 'Refresh failed',
   },
   th: {
     // Browser control (chip next to the language button).
@@ -1595,6 +1635,36 @@ const STRINGS = {
     helperSeconds: '{n} วินาที',
     helperOff: 'ปิด',
     helperMenuTitle: 'เลือกผู้ช่วย (จำไว้จนกว่าจะเปลี่ยน)',
+    probeUsableOnly: 'ใช้ได้จริง',
+    probeUsableOnlyTitle: 'แสดงเฉพาะโมเดลที่ตอบในการตรวจครั้งล่าสุด',
+    probeOk: 'ใช้ได้',
+    probeFail: 'ใช้ไม่ได้',
+    probeOkTip: 'ตอบกลับเมื่อ {date}',
+    probeFailTip: 'ถูกปฏิเสธเมื่อ {date}: {error}',
+    probeTimeout: 'ไม่ตอบภายในเวลาที่กำหนด',
+    probeCardSummary: 'ใช้ได้ {ok} จาก {checked} รุ่นที่ตรวจ · มีในรายการ {listed} รุ่น',
+    probeCardNotChecked: 'มีในรายการ {listed} รุ่น · ยังไม่ได้ตรวจ',
+    probeNoList: 'ยังไม่มีรายการรุ่น กดอัปเดตรายการก่อน',
+    probeCardLoading: 'กำลังอ่านรายการรุ่น…',
+    probeTileTitle: 'ใช้ได้ {ok} จาก {listed} รุ่น',
+    fetchAll: 'ดึงรายการทั้งหมด',
+    fetchAllTitle: 'ดึงรายการรุ่นล่าสุดจากทุกผู้ให้บริการ แล้วตรวจว่ารุ่นไหนใช้ได้กับคีย์ที่ใส่ไว้ ทำงานเบื้องหลังได้',
+    fetchAllRunning: 'กำลังทำงานเบื้องหลัง…',
+    fetchAllConfirmTitle: 'ดึงรายการทั้งหมดไหม?',
+    fetchAllConfirmSub: 'ดึงรายการรุ่นล่าสุดจากทุกผู้ให้บริการ แล้วส่งคำขอเล็ก ๆ หนึ่งครั้งไปยังแต่ละรุ่น (ราว {n} รุ่น จาก {p} ผู้ให้บริการ) ซึ่งใช้โควตาหรือเครดิตของคีย์ และอาจใช้เวลานาน',
+    fetchAllConfirmMeta: 'ทำงานเบื้องหลัง ปิดหน้านี้แล้วคุยกับผู้ช่วยต่อได้',
+    fetchAllStart: 'เริ่ม',
+    fetchAllTitleLists: 'กำลังดึงรายการรุ่นล่าสุด',
+    fetchAllTitleChecks: 'กำลังตรวจว่ารุ่นไหนใช้ได้',
+    fetchAllWhoLists: 'กำลังดึงจาก: {names}',
+    fetchAllWhoChecks: 'กำลังตรวจ: {names}',
+    fetchAllWhoWait: 'กำลังเริ่ม…',
+    fetchAllDoneTitle: 'เสร็จแล้ว',
+    fetchAllDoneCount: 'ใช้ได้ {ok} จาก {tested} รุ่น',
+    fetchAllDoneWho: 'รายการเป็นปัจจุบันแล้ว ผลเก็บไว้สำหรับคีย์เหล่านี้',
+    fetchAllListErrors: 'อ่านรายการไม่ได้: {names}',
+    fetchAllErrorTitle: 'หยุดเพราะเกิดข้อผิดพลาด',
+    fetchAllNotice: 'ดึงรายการแล้ว ตรวจ {tested} รุ่น: ใช้ได้ {ok} · ใช้ไม่ได้ {failed}',
     helperClear: 'ไม่ใช้ผู้ช่วย',
     helperTask: 'งาน',
     helperNone: 'ยังไม่มีผู้ให้บริการให้ใช้ ใส่คีย์ API ในตั้งค่า แล้วติ๊กในหัวข้อ “ถามโมเดลเจ้าอื่น”',
@@ -1823,7 +1893,7 @@ const STRINGS = {
     tokGroupSent: 'แยกที่ส่งไป',
     tokCompare: 'เทียบ 2 รอบ',
     tokTurnCol: 'รอบ',
-    tokTotalCol: 'รวม',
+    tokTotalCol: 'ใหม่ + ตอบ',
     tokDeltaCol: 'เทียบก่อน',
     tokTurnPrev: 'รอบก่อน',
     tokTurnNow: 'รอบปัจจุบัน',
@@ -1857,6 +1927,15 @@ const STRINGS = {
     forcedUpdateQuit: 'ออกจากโปรแกรม',
     updateThanksTitle: 'อัปเดตแล้ว',
     updateThanksLine: 'ทุกอย่างอยู่ที่เดิม — ถ้า NTAPI มีประโยชน์กับคุณ กาแฟสักแก้วก็ยินดีเสมอ',
+    providerModels: 'โมเดล',
+    providerModelsLabel: 'โมเดล',
+    providerErrorLabel: 'ข้อผิดพลาด',
+    providerRefresh: 'รีเฟรช',
+    providerRefreshTitle: 'ทดสอบการเชื่อมต่อและรีเฟรชรายการโมเดล',
+    providerRefreshBusy: 'กำลังรีเฟรช…',
+    providerSaved: 'บันทึกแล้ว',
+    providerRefreshed: 'รีเฟรชแล้ว',
+    providerRefreshFailed: 'รีเฟรชไม่สำเร็จ',
   },
 };
 
@@ -3726,7 +3805,17 @@ function paintTokens(wrap, tokens) {
   const n = (value) => Number(value || 0).toLocaleString();
   const line = wrap.querySelector(':scope > .msg-tokens') || document.createElement('div');
   line.className = 'msg-tokens';
-  line.textContent = t('tokensUsed', { total: n(tokens.total), sent: n(tokens.sent), replied: n(tokens.replied) });
+  // Headline is what this turn actually added (new prompt + reply); cache reads
+  // are shown beside it because repeated tool calls re-read the same context and
+  // would otherwise turn a small turn into a six-figure total.
+  const fresh = tokens.fresh !== undefined ? tokens.fresh : tokens.total - tokens.cache;
+  line.textContent = t('tokensUsed', {
+    total: n(fresh),
+    input: n(tokens.input),
+    replied: n(tokens.replied),
+    cache: n(tokens.cache),
+    calls: n(tokens.calls),
+  });
   line.title = t('tokensNote', {
     sent: n(tokens.sent),
     input: n(tokens.input),
@@ -4391,7 +4480,6 @@ function modelOptionButton(model, current) {
   if (model.capabilities?.tools) capabilities.push(['agent_list', t('modelToolsBadge'), t('modelToolsTip')]);
   if (model.capabilities?.reasoning) capabilities.push(['provider_call', t('modelReasoningBadge'), t('modelReasoningTip')]);
   if (!capabilities.length) capabilities.push(['agent_message', t('modelTextBadge'), t('modelTextTip')]);
-  holder.style.setProperty('--model-capability-count', capabilities.length);
 
   const row = document.createElement('button');
   row.type = 'button';
@@ -4403,6 +4491,8 @@ function modelOptionButton(model, current) {
   row.dataset.id = model.id;
   row.dataset.value = `${model.provider}||${model.id}`;
   row.dataset.plan = plan;
+  const probe = probeResults[modelKey(model)];
+  row.dataset.probe = probe ? (probe.ok ? 'ok' : 'fail') : '';
   // Provider, plan words and the id are all searchable, so "coarena" narrows
   // the whole list and "paid" (or "เสียเงิน") narrows to the rows that cost.
   row.dataset.search =
@@ -4422,15 +4512,26 @@ function modelOptionButton(model, current) {
   // The heading above already says the row is free, so only a row that spends
   // money carries a badge — and it carries the cost when the catalog knew one.
   row.append(check, label);
+  // Whether this key answered on the last check (see model-probe.js).
+  if (probe) {
+    const mark = document.createElement('span');
+    mark.className = `model-plan model-cell-probe ${probe.ok ? 'free' : 'paid'}`;
+    mark.textContent = probe.ok ? `\u2713 ${t('probeOk')}` : `\u2715 ${t('probeFail')}`;
+    mark.title = probeTip(probe);
+    row.append(mark);
+  }
   // The daily allowance is a second fact about the row, not a replacement for
   // the price: the quota chip says the first requests are covered, the price
   // badge says what the ones after that cost.
+  // Everything about cost shares one cell, so the column lines up in every row.
+  const cost = document.createElement('span');
+  cost.className = 'model-cell-cost';
   if (model.freeTier) {
     const quota = document.createElement('span');
     quota.className = 'model-plan free';
     quota.textContent = t('planFreeTier');
     quota.title = t('planFreeTierTitle');
-    row.appendChild(quota);
+    cost.appendChild(quota);
   }
   // FreePi's two free kinds differ: one costs no credits, the other draws a few.
   const unlimited = model.access === 'free_unlimited';
@@ -4439,14 +4540,15 @@ function modelOptionButton(model, current) {
     chip.className = 'model-plan free';
     chip.textContent = unlimited ? t('planUnlimited') : `${model.usageX}x`;
     chip.title = unlimited ? t('planUnlimitedTitle') : t('planUsageTitle', { x: model.usageX });
-    row.appendChild(chip);
+    cost.appendChild(chip);
   }
   if (plan !== 'free') {
     const badge = document.createElement('span');
     badge.className = `model-plan ${plan}`;
     badge.textContent = planText(model);
-    row.appendChild(badge);
+    cost.appendChild(badge);
   }
+  if (cost.childElementCount) row.append(cost);
 
   const star = document.createElement('button');
   star.type = 'button';
@@ -4626,6 +4728,7 @@ function filterModelMenu() {
   hideModelTip();
   const query = modelSearch.value.trim().toLowerCase();
   const freeOnly = Boolean(modelFreeOnly?.checked);
+  const usableOnly = Boolean(modelUsableOnly?.checked);
   /*
    * Only typing opens folders. "Free only" used to count as a search too, so one
    * tick sprang every provider open — including the ones the reader had folded
@@ -4641,7 +4744,8 @@ function filterModelMenu() {
       for (const row of section.querySelectorAll('.model-option')) {
         const match =
           (!query || row.dataset.search.includes(query)) &&
-          (!freeOnly || row.dataset.plan === 'free');
+          (!freeOnly || row.dataset.plan === 'free') &&
+          (!usableOnly || row.dataset.probe === 'ok');
         (row.closest('.model-row') || row).hidden = !match;
         if (match) inSection += 1;
       }
@@ -4677,6 +4781,7 @@ function openModelMenu() {
   // A result from last time is not a result for this visit.
   if (modelRefreshNote) modelRefreshNote.hidden = true;
   filterModelMenu();
+  loadProbeStatus();
 
   // Bring the active model into view before the user starts typing.
   const selected = modelList.querySelector('.model-option[aria-selected="true"]');
@@ -4832,6 +4937,224 @@ modelFreeOnly.addEventListener('change', () => {
   } catch {}
   filterModelMenu();
 });
+
+/* ------------------------- usable models ------------------------- */
+
+// Which models the saved keys answered on the last check: { "provider||id": { ok, at, error? } }.
+let probeResults = {};
+const USABLE_ONLY_KEY = 'ntapi.modelUsableOnly';
+try {
+  modelUsableOnly.checked = localStorage.getItem(USABLE_ONLY_KEY) === '1';
+} catch {}
+modelUsableOnly.addEventListener('change', () => {
+  try {
+    localStorage.setItem(USABLE_ONLY_KEY, modelUsableOnly.checked ? '1' : '0');
+  } catch {}
+  filterModelMenu();
+});
+
+function probeTip(probe) {
+  const date = new Date(probe.at).toLocaleString();
+  if (probe.ok) return t('probeOkTip', { date });
+  const why = probe.error === 'timeout' ? t('probeTimeout') : probe.error;
+  return t('probeFailTip', { date, error: why });
+}
+
+/** The last check's results, read again each time the list opens. */
+function loadProbeStatus() {
+  api
+    .modelsProbeStatus()
+    .then((status) => {
+      probeResults = status || {};
+      if (!modelMenu.hidden) {
+        renderModelMenu(menuModels, menuCurrent);
+        filterModelMenu();
+      }
+    })
+    .catch(() => {});
+}
+
+/*
+ * One settings card can stand for several engine catalogs: FreePi has two, and
+ * llama.cpp is the local chat. The fetch button in Settings > Providers checks them all.
+ */
+const PROBE_GROUPS = { freepi: ['free-pi', 'free-pi-defense'], llamacpp: ['local-chat'] };
+const probeIdsOf = (id) => PROBE_GROUPS[id] || [id];
+
+/** How many models a card lists, and how many of the checked ones answered. */
+function usableSummary(id) {
+  const ids = probeIdsOf(id);
+  const counts = lastCatalogData.counts || {};
+  const listed = ids.reduce((n, p) => n + (typeof counts[p] === 'number' ? counts[p] : 0), 0);
+  const rows = Object.entries(probeResults).filter(([key]) => ids.includes(key.split('||')[0]));
+  return { listed, checked: rows.length, ok: rows.filter(([, r]) => r.ok).length };
+}
+
+/** One line under each card: how many of its models answered the last check. */
+function ensureProviderCheckButton(id) {
+  const card = document.querySelector(`#providerDetail .provider-card[data-provider="${id}"]`);
+  const actions = card?.querySelector('.provider-actions');
+  if (!actions) return;
+  let note = card.querySelector('.provider-check-note');
+  if (!note) {
+    note = document.createElement('p');
+    note.className = 'settings-hint provider-check-note';
+    actions.insertAdjacentElement('afterend', note);
+  }
+  const keyed = providerTileHasKey(providerStatusOf(id));
+  note.hidden = !keyed;
+  const s = usableSummary(id);
+  if (!lastCatalogData.at && !s.listed) note.textContent = t('probeCardLoading');
+  else if (s.checked) note.textContent = t('probeCardSummary', { ok: s.ok, checked: s.checked, listed: s.listed });
+  else note.textContent = t('probeCardNotChecked', { listed: s.listed });
+}
+
+function paintProviderChecks() {
+  for (const id of PROVIDER_TILE_ORDER) ensureProviderCheckButton(id);
+  paintProviderGrid();
+}
+
+/*
+ * Fetch everything: read every provider's latest list, then check which models
+ * answer on the saved keys. The run lives in the main process, so this page only
+ * shows its progress and can be closed while it goes on.
+ */
+let fetchAllState = { running: false, phase: 'idle' };
+let fetchAllPollAt = 0;
+let fetchAllListApplied = 0;
+
+function fetchAllNames(ids) {
+  return ids.map((id) => FPProvider.providerLabel(id) || id).join(', ');
+}
+
+/** Title, count, bar fill and the "who is working now" line; null when there is nothing to show. */
+function fetchAllView(state) {
+  const waiting = t('fetchAllWhoWait');
+  if (state.phase === 'lists') {
+    const l = state.lists || { total: 0, done: 0, active: [] };
+    return {
+      title: t('fetchAllTitleLists'),
+      count: `${l.done} / ${l.total}`,
+      pct: l.total ? l.done / l.total : 0,
+      who: l.active?.length ? t('fetchAllWhoLists', { names: fetchAllNames(l.active) }) : waiting,
+    };
+  }
+  if (state.phase === 'checks') {
+    const c = state.checks || { total: 0, done: 0, active: [] };
+    return {
+      title: t('fetchAllTitleChecks'),
+      count: `${c.done} / ${c.total}`,
+      pct: c.total ? c.done / c.total : 0,
+      who: c.active?.length ? t('fetchAllWhoChecks', { names: fetchAllNames(c.active) }) : waiting,
+    };
+  }
+  if (state.phase === 'done') {
+    const s = state.summary || {};
+    const unread = (s.listErrors || []).map((e) => e.provider);
+    return {
+      title: t('fetchAllDoneTitle'),
+      count: t('fetchAllDoneCount', { ok: s.ok || 0, tested: s.tested || 0 }),
+      pct: 1,
+      who: unread.length ? t('fetchAllListErrors', { names: fetchAllNames(unread) }) : t('fetchAllDoneWho'),
+    };
+  }
+  if (state.phase === 'error') {
+    return { title: t('fetchAllErrorTitle'), count: '', pct: 0, who: state.error || '' };
+  }
+  return null;
+}
+
+function refreshProbeResults() {
+  api
+    .modelsProbeStatus()
+    .then((status) => {
+      probeResults = status || {};
+      paintProviderChecks();
+    })
+    .catch(() => {});
+}
+
+/** Repaint the block from a state, pushed by the main process or read when Settings opens. */
+function paintFetchAll(state) {
+  if (!state) return;
+  const prev = fetchAllState;
+  fetchAllState = state;
+  const running = Boolean(state.running);
+
+  const btn = el('fetchAllBtn');
+  btn.disabled = running;
+  btn.textContent = running ? t('fetchAllRunning') : t('fetchAll');
+
+  // The lists are read: the cards and tiles show the new counts at once.
+  if (state.listResult && state.listResult.at > Math.max(fetchAllListApplied, lastCatalogData.at)) {
+    fetchAllListApplied = state.listResult.at;
+    lastCatalogData = {
+      counts: state.listResult.counts || {},
+      errors: state.listResult.errors || [],
+      hidden: state.listResult.hidden || {},
+      at: state.listResult.at,
+    };
+    paintProviderChecks();
+  }
+  // While checking, read the saved results back about every two seconds.
+  if (running && state.phase === 'checks' && Date.now() - fetchAllPollAt > 2000) {
+    fetchAllPollAt = Date.now();
+    refreshProbeResults();
+  }
+  // The run ended while this page was watching: say so once.
+  if (prev.running && !running) {
+    refreshProbeResults();
+    if (state.phase === 'done') {
+      const s = state.summary || {};
+      showNotice(t('fetchAllNotice', { tested: s.tested || 0, ok: s.ok || 0, failed: s.failed || 0 }), 8000);
+    } else if (state.phase === 'error') {
+      showNotice(`${t('fetchAllErrorTitle')}: ${state.error || ''}`, 8000);
+    }
+  }
+
+  const view = fetchAllView(state);
+  const panel = el('fetchAllPanel');
+  panel.hidden = !view;
+  if (!view) return;
+  const pct = Math.round(view.pct * 100);
+  panel.classList.toggle('running', running);
+  panel.classList.toggle('failed', state.phase === 'error');
+  el('fetchAllTitle').textContent = view.title;
+  el('fetchAllCount').textContent = view.count;
+  el('fetchAllFill').style.width = `${pct}%`;
+  el('fetchAllWho').textContent = view.who;
+  panel.querySelector('.fetch-all-track').setAttribute('aria-valuenow', String(pct));
+}
+
+/** Ask first, in the app's own dialog: every model gets one request. */
+async function askFetchAll() {
+  if (fetchAllState.running) return;
+  let preview;
+  try {
+    preview = await api.modelsFetchAllPreview();
+  } catch (err) {
+    showNotice(`${t('fetchAllErrorTitle')}: ${err instanceof Error ? err.message : String(err)}`, 6000);
+    return;
+  }
+  showConfirmDialog({
+    kind: 'fetchAll',
+    title: t('fetchAllConfirmTitle'),
+    sub: t('fetchAllConfirmSub', { n: preview.models, p: preview.providers }),
+    meta: t('fetchAllConfirmMeta'),
+    action: t('fetchAllStart'),
+  });
+}
+
+/** The run reports through events; the invoke only returns once the whole run has ended. */
+function startFetchAll() {
+  api.modelsFetchAll().catch((err) => {
+    showNotice(`${t('fetchAllErrorTitle')}: ${err instanceof Error ? err.message : String(err)}`, 8000);
+  });
+}
+
+el('fetchAllBtn').addEventListener('click', askFetchAll);
+api.onModelsFetchAllProgress((state) => paintFetchAll(state));
+api.modelsFetchAllState().then((state) => paintFetchAll(state)).catch(() => {});
 
 /* ------------------------- favourite models ------------------------- */
 
@@ -5685,6 +6008,7 @@ function paintCoarenaSettings() {
   } else if (s?.configured) {
     text = t('coarenaUnreadable');
   }
+  text = appendCatalogInfo(text, 'coarena');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -5721,6 +6045,7 @@ function paintZroSettings() {
   } else if (s?.configured) {
     text = t('zroUnreadable');
   }
+  text = appendCatalogInfo(text, 'zro');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -5755,6 +6080,7 @@ function paintNvidiaSettings() {
   } else if (s?.configured) {
     text = t('nvidiaUnreadable');
   }
+  text = appendCatalogInfo(text, 'nvidia');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -5789,6 +6115,7 @@ function paintTokenharborSettings() {
   } else if (s?.configured) {
     text = t('tokenharborUnreadable');
   }
+  text = appendCatalogInfo(text, 'tokenharbor');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -5805,6 +6132,11 @@ async function refreshTokenharborStatus() {
   paintTokenharborSettings();
   return tokenharborStatus;
 }
+
+/* Last catalog refresh result, keyed by provider. Used to show model counts
+   and per-provider errors on the Settings tiles and detail cards. Populated by
+   api.modelsRefresh() when Settings opens and by each provider's refresh button. */
+let lastCatalogData = { counts: {}, errors: [], hidden: {}, at: 0 };
 
 /* TokenRouter has no usage endpoint either: same store-state status. */
 let tokenrouterStatus = null;
@@ -5823,6 +6155,7 @@ function paintTokenrouterSettings() {
   } else if (s?.configured) {
     text = t('tokenrouterUnreadable');
   }
+  text = appendCatalogInfo(text, 'tokenrouter');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -5872,6 +6205,7 @@ function paintLlm7Settings() {
   } else if (s?.configured) {
     text = t('llm7Unreadable');
   }
+  text = appendCatalogInfo(text, 'llm7');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -5904,6 +6238,7 @@ function paintDeepSeekSettings() {
   } else if (s?.configured) {
     text = t('deepseekUnreadable');
   }
+  text = appendCatalogInfo(text, 'deepseek');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -5936,6 +6271,7 @@ function paintOpenaiSettings() {
   } else if (s?.configured) {
     text = t('openaiUnreadable');
   }
+  text = appendCatalogInfo(text, 'openai');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -5968,6 +6304,7 @@ function paintAnthropicSettings() {
   } else if (s?.configured) {
     text = t('anthropicUnreadable');
   }
+  text = appendCatalogInfo(text, 'anthropic');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -6000,6 +6337,7 @@ function paintGoogleSettings() {
   } else if (s?.configured) {
     text = t('googleUnreadable');
   }
+  text = appendCatalogInfo(text, 'google');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -6024,6 +6362,7 @@ function paintZaiSettings() {
   } else if (s?.configured) {
     text = t('zaiUnreadable');
   }
+  text = appendCatalogInfo(text, 'zai');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -6045,6 +6384,7 @@ function paintOpenRouterSettings() {
   } else if (s?.configured) {
     text = t('openrouterUnreadable');
   }
+  text = appendCatalogInfo(text, 'openrouter');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -6066,6 +6406,7 @@ function paintKiloSettings() {
   } else if (s?.configured) {
     text = t('kiloUnreadable');
   }
+  text = appendCatalogInfo(text, 'kilo');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -6091,6 +6432,7 @@ function paintCloudflareSettings() {
   } else if (s?.configured) {
     text = t('cloudflareUnreadable');
   }
+  text = appendCatalogInfo(text, 'cloudflare');
 
   node.textContent = text;
   node.classList.toggle(
@@ -6115,6 +6457,7 @@ function paintMistralSettings() {
   } else if (s?.configured) {
     text = t('mistralUnreadable');
   }
+  text = appendCatalogInfo(text, 'mistral');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -6137,6 +6480,7 @@ function paintGrokSettings() {
   } else if (s?.configured) {
     text = t('grokUnreadable');
   }
+  text = appendCatalogInfo(text, 'grok');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -6158,6 +6502,7 @@ function paintPollinationsSettings() {
   } else if (s?.configured) {
     text = t('pollinationsUnreadable');
   }
+  text = appendCatalogInfo(text, 'pollinations');
 
   node.textContent = text;
   node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
@@ -7094,9 +7439,35 @@ const PROVIDER_TILE_ORDER = [
 /** Which provider's form is open under the grid (null = only the tiles). */
 let providerTileSelected = null;
 
+/** Last-catalog information merged onto a provider's key status for display. */
+function catalogInfoFor(id) {
+  const counts = lastCatalogData?.counts || {};
+  const ids = probeIdsOf(id);
+  const listed = ids.filter((p) => typeof counts[p] === 'number');
+  const errors = Array.isArray(lastCatalogData?.errors) ? lastCatalogData.errors : [];
+  const error = errors.find((e) => ids.includes(e.provider));
+  return {
+    modelCount: listed.length ? listed.reduce((n, p) => n + counts[p], 0) : undefined,
+    error: error ? String(error.error || '') : undefined,
+    hidden: ids.reduce((n, p) => n + (Number(lastCatalogData?.hidden?.[p]) || 0), 0),
+  };
+}
+
+/** Append model count and per-provider error to a status line. */
+function appendCatalogInfo(text, id) {
+  const info = catalogInfoFor(id);
+  if (info.modelCount !== undefined) {
+    text += ` · ${info.modelCount} ${t('providerModels')}`;
+  }
+  if (info.error) {
+    text += ` · ${t('providerErrorLabel')} ${info.error}`;
+  }
+  return text;
+}
+
 function providerStatusOf(id) {
-  return (
-    {
+  const base =
+    ({
       // FreePi has a session rather than a key: signed in is what "usable" means,
       // the same thing the tile tick says for a readable key.
       freepi: accountData
@@ -7127,13 +7498,31 @@ function providerStatusOf(id) {
             readable: Boolean(llamacppStatus.installed) && llamacppStatus.enabled !== false,
           }
         : null,
-    }[id] || null
-  );
+    }[id]) || null;
+
+  if (!base) return null;
+  return { ...base, ...catalogInfoFor(id) };
 }
 
 /** A tick means "the picker can use this key", so unreadable is not enough. */
 function providerTileHasKey(status) {
   return Boolean(status && status.configured && status.readable);
+}
+
+function ensureTileBadge(tile, cls, text, title) {
+  let badge = tile.querySelector(`.${cls}`);
+  if (!text) {
+    if (badge) badge.remove();
+    return;
+  }
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = cls;
+    tile.appendChild(badge);
+  }
+  badge.textContent = text;
+  if (title) badge.setAttribute('title', title);
+  else badge.removeAttribute('title');
 }
 
 function paintProviderGrid() {
@@ -7142,7 +7531,8 @@ function paintProviderGrid() {
 
   for (const tile of grid.querySelectorAll('.provider-tile')) {
     const id = tile.dataset.provider;
-    const has = providerTileHasKey(providerStatusOf(id));
+    const status = providerStatusOf(id);
+    const has = providerTileHasKey(status);
     const active = id === providerTileSelected;
     tile.classList.toggle('configured', has);
     tile.classList.toggle('active', active);
@@ -7151,14 +7541,114 @@ function paintProviderGrid() {
     if (tick) tick.hidden = !has;
     const name = tile.querySelector('.provider-tile-name');
     const label = name ? name.textContent.trim() : id;
-    tile.setAttribute('aria-label', has ? `${label} — ${t('providerTileHasKey')}` : label);
+
+    // Model badge: usable of listed once this key was checked, else the list size.
+    const modelCount = status?.modelCount;
+    const usable = usableSummary(id);
+    const checked = usable.checked > 0 && modelCount !== undefined;
+    ensureTileBadge(
+      tile,
+      'provider-tile-models',
+      checked ? `${usable.ok}/${modelCount}` : modelCount !== undefined ? String(modelCount) : null,
+      checked
+        ? t('probeTileTitle', { ok: usable.ok, listed: modelCount })
+        : modelCount !== undefined
+          ? `${t('providerModelsLabel')} ${modelCount}`
+          : null
+    );
+
+    // Error indicator: the provider's catalog could not be read.
+    const err = status?.error;
+    ensureTileBadge(
+      tile,
+      'provider-tile-error',
+      err ? '⚠' : null,
+      err ? `${t('providerErrorLabel')} ${err}` : null
+    );
+
+    tile.setAttribute(
+      'aria-label',
+      has
+        ? `${label} — ${t('providerTileHasKey')}${status?.modelCount !== undefined ? ` · ${status.modelCount} ${t('providerModels')}` : ''}${status?.error ? ` · ${t('providerErrorLabel')} ${status.error}` : ''}`
+        : label
+    );
   }
 
   for (const card of document.querySelectorAll('#providerDetail .provider-card')) {
-    card.hidden = card.dataset.provider !== providerTileSelected;
+    const cardId = card.dataset.provider;
+    const cardStatus = providerStatusOf(cardId);
+    card.classList.toggle('has-provider-error', Boolean(cardStatus?.error));
+    card.hidden = cardId !== providerTileSelected;
   }
   const detail = el('providerDetail');
   if (detail) detail.hidden = !providerTileSelected;
+}
+
+/** Add (or refresh) a per-provider "test connection" button on one detail card. */
+function ensureProviderRefreshButton(id) {
+  const card = document.querySelector(`#providerDetail .provider-card[data-provider="${id}"]`);
+  if (!card) return;
+  const actions = card.querySelector('.provider-actions');
+  if (!actions) return;
+  let btn = actions.querySelector('.provider-refresh');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ghost small provider-refresh';
+    btn.setAttribute('data-provider', id);
+    actions.appendChild(btn);
+  }
+  btn.textContent = t('providerRefresh');
+  btn.title = t('providerRefreshTitle');
+  btn.onclick = async () => {
+    btn.disabled = true;
+    btn.textContent = t('providerRefreshBusy');
+    try {
+      const res = await api.providerRefresh(id);
+      if (res?.ok) {
+        showNotice(`${t('providerSaved')} ${t('providerRefreshed')}`, 2000);
+      } else {
+        showNotice(`${t('providerRefreshFailed')}: ${res?.error || ''}`, 3000);
+      }
+    } catch (err) {
+      showNotice(`${t('providerRefreshFailed')}: ${err instanceof Error ? err.message : String(err)}`, 3000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t('providerRefresh');
+      // Repaint so any new catalog data shows on tiles and cards.
+      try {
+        const res = await api.modelsRefresh();
+        if (res?.counts) lastCatalogData.counts = res.counts;
+        if (Array.isArray(res?.errors)) lastCatalogData.errors = res.errors;
+        if (res?.hidden) lastCatalogData.hidden = res.hidden;
+        lastCatalogData.at = Date.now();
+      } catch {}
+      paintProviderGrid();
+      const paint = (() => {
+        const map = {
+          coarena: paintCoarenaSettings,
+          zro: paintZroSettings,
+          nvidia: paintNvidiaSettings,
+          tokenharbor: paintTokenharborSettings,
+          tokenrouter: paintTokenrouterSettings,
+          llm7: paintLlm7Settings,
+          deepseek: paintDeepSeekSettings,
+          anthropic: paintAnthropicSettings,
+          google: paintGoogleSettings,
+          zai: paintZaiSettings,
+          openrouter: paintOpenRouterSettings,
+          kilo: paintKiloSettings,
+          cloudflare: paintCloudflareSettings,
+          mistral: paintMistralSettings,
+          grok: paintGrokSettings,
+          pollinations: paintPollinationsSettings,
+          openai: paintOpenaiSettings,
+        };
+        return map[id];
+      })();
+      if (paint) paint();
+    }
+  };
 }
 
 /** Open one company's form; a second click on the same tile closes it. */
@@ -8129,6 +8619,8 @@ function showConfirmDialog({ kind, title, sub, target = '', meta = '', path = ''
   el('confirmTitle').textContent = title;
   el('deleteSub').textContent = sub;
   el('confirmDelete').textContent = action;
+  // Starting a fetch is not a delete: it gets the plain primary style.
+  el('confirmDelete').className = kind === 'fetchAll' ? 'primary-btn' : 'danger-btn';
   el('confirmText').textContent = target;
   el('confirmMeta').textContent = meta;
   el('confirmTarget').hidden = !target && !meta;
@@ -8322,6 +8814,49 @@ const FOLDER_LABELS = {
 
 let settingsData = null;
 
+/** Every provider panel, painted from what is known now. */
+function paintSettingsPanels() {
+  paintCoarenaSettings();
+  paintZroSettings();
+  paintNvidiaSettings();
+  paintTokenharborSettings();
+  paintLlm7Settings();
+  paintDeepSeekSettings();
+  paintAnthropicSettings();
+  paintGoogleSettings();
+  paintZaiSettings();
+  paintOpenRouterSettings();
+  paintKiloSettings();
+  paintCloudflareSettings();
+  paintMistralSettings();
+  paintGrokSettings();
+  paintPollinationsSettings();
+  paintLlamaCppSettings();
+  paintVisionControl();
+}
+
+const CATALOG_REREAD_MS = 10 * 60 * 1000;
+/** Re-read the model lists at most every ten minutes, never on top of a read in progress. */
+function refreshCatalogsBehind() {
+  if (Date.now() - lastCatalogData.at < CATALOG_REREAD_MS) return;
+  lastCatalogData.at = Date.now();
+  api
+    .modelsRefresh()
+    .then((res) => {
+      if (res?.counts) lastCatalogData.counts = res.counts;
+      if (Array.isArray(res?.errors)) lastCatalogData.errors = res.errors;
+      if (res?.hidden) lastCatalogData.hidden = res.hidden;
+      if (!el('settingsOverlay').hidden) {
+        paintSettingsPanels();
+        paintProviderChecks();
+      }
+    })
+    // Non-fatal: the cards still show key status; the next open tries again.
+    .catch(() => {
+      lastCatalogData.at = 0;
+    });
+}
+
 async function openSettings() {
   if (!settingsSectionsInited) {
     initSettingsSections();
@@ -8352,28 +8887,17 @@ async function openSettings() {
   pollinationsStatus = settingsData?.pollinations || null;
   llamacppStatus = settingsData?.llamacpp || null;
   visionMode = settingsData?.visionMode || 'model';
+
+  // The model counts come from a network read of every provider: it runs behind
+  // the window, so the settings open at once and repaint when the counts land.
+  refreshCatalogsBehind();
+
   const perChat = el('chatFolders');
   if (perChat) {
     perChat.checked = Boolean(settingsData?.chatFolders);
     perChat.disabled = !settingsData?.hasWorkspace;
   }
-  paintCoarenaSettings();
-  paintZroSettings();
-  paintNvidiaSettings();
-  paintTokenharborSettings();
-  paintLlm7Settings();
-  paintDeepSeekSettings();
-  paintAnthropicSettings();
-  paintGoogleSettings();
-  paintZaiSettings();
-  paintOpenRouterSettings();
-  paintKiloSettings();
-  paintCloudflareSettings();
-  paintMistralSettings();
-  paintGrokSettings();
-  paintPollinationsSettings();
-  paintLlamaCppSettings();
-  paintVisionControl();
+  paintSettingsPanels();
   // Nothing chosen yet: open the first company that already has a key, so the
   // panel does not start on an empty form.
   if (!providerTileSelected) {
@@ -8385,6 +8909,11 @@ async function openSettings() {
   paintProviderMeter(activeView());
   renderSettings();
   renderAccount();
+
+  // Add a per-provider "test connection / refresh catalog" button to every detail card.
+  for (const id of PROVIDER_TILE_ORDER) ensureProviderRefreshButton(id);
+  paintProviderChecks();
+
   el('settingsOverlay').hidden = false;
   el('settingsClose').focus();
 }
@@ -10177,6 +10706,11 @@ el('confirmDelete').addEventListener('click', async () => {
   // reader may have switched tabs while the dialog was open.
   if (state.kind === 'undoBusy') {
     await undoWhileBusy(state.tabId);
+    return;
+  }
+
+  if (state.kind === 'fetchAll') {
+    startFetchAll();
     return;
   }
 
@@ -13928,7 +14462,7 @@ function paintTokenUsage(view = activeView()) {
    * empty box for one frame reads exactly like a flicker. The rows are only
    * rebuilt when what they say changes.
    */
-  const rowKey = `${lang}|${recent.map((turn) => `${turn.total}:${turn.delta ? turn.delta.total : 'x'}`).join('~')}`;
+  const rowKey = `${lang}|${recent.map((turn) => `${turn.fresh}:${turn.delta ? turn.delta.fresh : 'x'}`).join('~')}`;
   if (list.dataset.rowKey === rowKey) return;
   list.dataset.rowKey = rowKey;
   list.replaceChildren(
@@ -13941,13 +14475,13 @@ function paintTokenUsage(view = activeView()) {
       label.textContent = isNow ? t('tokTurnNow') : t('tokTurnPrev');
       const value = document.createElement('span');
       value.className = 'tok-value mono';
-      value.textContent = num(turn.total);
+      value.textContent = num(turn.fresh);
       const delta = document.createElement('span');
       delta.className = 'tok-delta mono';
-      delta.textContent = deltaText(turn.delta && turn.delta.total);
+      delta.textContent = deltaText(turn.delta && turn.delta.fresh);
       if (turn.delta) {
-        delta.classList.add(turn.delta.total < 0 ? 'down' : 'up');
-        delta.title = `${t('tokSent')} ${deltaText(turn.delta.sentAll)} · ${t('tokReceived')} ${deltaText(turn.delta.received)}`;
+        delta.classList.add(turn.delta.fresh < 0 ? 'down' : 'up');
+        delta.title = `${t('tokSentNew')} ${deltaText(turn.delta.input)} · ${t('tokReceived')} ${deltaText(turn.delta.received)} · ${t('tokSentCache')} ${deltaText(turn.delta.cache)}`;
       }
       row.append(label, value, delta);
       return row;
@@ -16002,7 +16536,7 @@ Object.assign(STRINGS.en, {
   modelToolsTip: 'The model can call tools available in this chat, such as reading a file.',
   modelReasoningTip: 'The model supports a reasoning mode for working through harder questions.',
   modelTextTip: 'Type a message and get a text reply.',
-  tokensUsed: '{total} tokens used (sent {sent} · replied {replied})',
+  tokensUsed: '{total} tokens used (new {input} · replied {replied} · cache {cache} · {calls} calls)',
   tokensNote:
     'Sent {sent} — prompt {input}, cache {cache}. Replied {replied} — reasoning {reasoning}. The turn asked {calls} time(s).',
   newChat: 'New chat',
@@ -16215,7 +16749,7 @@ Object.assign(STRINGS.th, {
   modelToolsTip: 'โมเดลเรียกเครื่องมือที่เปิดใช้ในแชทได้ เช่น เครื่องมืออ่านไฟล์',
   modelReasoningTip: 'โมเดลรองรับโหมดคิดวิเคราะห์สำหรับโจทย์ที่ต้องคิดหลายขั้น',
   modelTextTip: 'พิมพ์ข้อความถามและรับคำตอบเป็นข้อความได้',
-  tokensUsed: 'ใช้ไป {total} โทเคน (ส่ง {sent} · ตอบ {replied})',
+  tokensUsed: 'ใช้ไป {total} โทเคน (ใหม่ {input} · ตอบ {replied} · แคช {cache} · {calls} ครั้ง)',
   tokensNote:
     'ส่ง {sent} — prompt {input}, cache {cache} · ตอบ {replied} — คิด {reasoning} · เทิร์นนี้ถาม {calls} ครั้ง',
   newChat: 'แชทใหม่',

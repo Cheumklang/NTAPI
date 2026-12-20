@@ -1221,7 +1221,7 @@ button { font-family: inherit; }
     not something a person should have to do — the vertical list scrolls, this
     one does not.
   */
-  width: min(440px, calc(100vw - 28px));
+  width: min(540px, calc(100vw - 28px));
   max-height: min(470px, calc(100vh - 110px));
   display: flex;
   flex-direction: column;
@@ -1387,14 +1387,37 @@ html[data-theme='dark'] .model-group-head:hover { background: #1c2231; }
    button (buttons cannot hold buttons). */
 .model-row { position: relative; display: flex; align-items: center; }
 .model-row[hidden] { display: none; }
+/* Picker rows: one aligned column per kind of fact. The name takes what is left,
+   so the probe result, the cost and the capabilities start at the same x in
+   every row, whatever the row holds. */
 .model-row .model-option {
-  padding-right: calc(36px + 16px * var(--model-capability-count, 0));
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) 88px 100px 60px;
+  column-gap: 6px;
+  align-items: center;
+  padding-right: 34px;
 }
+.model-row .model-option-check { grid-column: 1; }
+.model-row .model-option-name { grid-column: 2; }
+.model-row .model-cell-probe { grid-column: 3; justify-self: end; }
+.model-row .model-cell-cost {
+  grid-column: 4;
+  justify-self: end;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.model-row .model-cell-cost .model-plan,
+.model-row .model-cell-probe {
+  min-width: 0;
+  max-width: 100%;
+  margin-left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.model-row .model-capabilities { grid-column: 5; justify-self: end; }
 .model-capabilities {
-  position: absolute;
-  right: 31px;
-  top: 50%;
-  transform: translateY(-50%);
   display: inline-flex;
   gap: 4px;
   color: var(--muted);
@@ -3930,6 +3953,48 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   color: var(--muted);
   margin-bottom: 6px;
 }
+/* The heading with the "check all" button on its right edge. */
+.settings-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.settings-head-row .settings-head { margin-bottom: 0; }
+/* "Fetch everything": one progress block under the heading, hidden until it runs. */
+.fetch-all {
+  margin: 0 0 12px;
+  padding: 10px 12px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.fetch-all[hidden] { display: none; }
+.fetch-all-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.fetch-all-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.fetch-all-count { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.fetch-all-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-4);
+  overflow: hidden;
+}
+.fetch-all-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7c5cff, #46d39a);
+  transition: width .35s ease;
+}
+.fetch-all.failed .fetch-all-fill { background: var(--danger); }
+.fetch-all-who { margin: 8px 0 0; font-size: 12px; overflow-wrap: anywhere; }
 .settings-list { display: flex; flex-direction: column; gap: 8px; }
 .settings-row {
   border: 1px solid var(--line);
@@ -4097,8 +4162,58 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* `display: flex` above beats the UA sheet's `[hidden] { display: none }`, so an
    unconfigured tile would still show a tick. The attribute needs its own rule. */
 .provider-tile-tick[hidden] { display: none; }
-/*
- * Four marks are drawn in near-white ink (Coarena, Zro, Token Harbor, OpenRouter)
+/* Model-count badge on a tile: how many models this provider offers right
+   now, read from the last catalog refresh. Small, quiet, and only shown when
+   a refresh actually returned a number for that provider. */
+.provider-tile-models {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--bg-2);
+  color: var(--text-2);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Error badge: a ⚠ mark in place of the count when the catalog could not be
+   read. It sits on the right edge so the two badges never collide. */
+.provider-tile-error {
+  position: absolute;
+  top: -11px;
+  right: -14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--danger, #b3261e);
+  color: var(--bg-3);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+/* The refresh button in a detail card. Kept beside Save and Remove so the
+   key line reads left to right: input → Save → Refresh → Remove. */
+.provider-actions .provider-refresh {
+  white-space: nowrap;
+}
+.provider-actions .provider-refresh[disabled] {
+  opacity: 0.6;
+}
+/* A card whose key is unreadable or whose catalog errored should be visible
+   at a glance, not just when the tile is selected. */
+.provider-card.has-provider-error .provider-actions .provider-refresh {
+  color: var(--danger, #b3261e);
+  border-color: var(--danger, #b3261e);
+}
+/* Cloudflare asks for two values, so its row stacks them instead of squeezing
  * and vanished on the light theme's pale tile. They get a dark plate of their own
  * — the same plate z.ai and Cloudflare already draw into their own artwork — and
  * only those four, so the other logos keep the tile as their background.

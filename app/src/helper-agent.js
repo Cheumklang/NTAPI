@@ -5,7 +5,8 @@
  *
  * The person can set a helper in the app's picker (`chosen`). Each question then
  * carries a hidden note that makes the chat's model its manager, so one message
- * is enough to give the work to both.
+ * is enough to give the work to both. With the picker off (`chosen` is null),
+ * `helper_start` is refused: the chat model must do the work itself.
  *
  * The helper is a second SDK session held in memory. It can read and change
  * files, and every change goes through the same gates as the main agent's
@@ -249,6 +250,12 @@ function createHelpers({
           required: ['provider', 'model', 'task'],
         },
         async execute(callId, params) {
+          // Read on every call: turning the picker off applies to the very next call.
+          if (!chosen()) {
+            throw new Error(
+              'The person has turned the helper off in the picker. Do not hand work to a helper: do the task yourself.'
+            );
+          }
           const provider = String(params?.provider || '');
           const open = providers();
           if (!open.includes(provider)) {

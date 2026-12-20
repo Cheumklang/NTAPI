@@ -5784,3 +5784,60 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - latest.yml = 0.9.38 · ตัวติดตั้ง sha512 ตรงกับ latest.yml · sha256 0ddc2f91…69 · ดาวน์โหลดได้
 - provenance: record-release 0.9.38 + anchor seq 748 · verify OK 748
 - ไม่ได้ทดสอบบน Windows
+
+## 2026-12-19 (Ubuntu 26.04) — วิเคราะห์โค้ดที่ไม่จำเป็น + V8 compile cache ลดเวลาเริ่มโปรแกรม (ยังไม่ commit · ยังไม่ bump)
+- แก้: `app/src/main.js` ตอนต้นไฟล์ เปิด `module.enableCompileCache` ที่ `userData/v8-compile-cache`
+- วัด (สคริปต์ทดลองนอก repo, Electron โหมด node): SDK require 317–320 ms → 219–249 ms เมื่อมี cache
+- เทสต์: `run-unit-tests` 161/161 ผ่านหลังแก้ (3758 PASS, exit 0) · `selftest-startup-speed` ผ่าน
+- baseline ก่อนแก้รอบเดียว ล้ม `selftest-chat-folder.js` หนึ่งเคส ("only the empty, unused folder is swept") รอบหลังแก้ผ่านหมด → น่าจะไม่นิ่ง (flaky) ยังไม่ได้ตรวจสาเหตุ
+- โค้ดที่ไม่จำเป็น (static): ฟังก์ชันไม่มีคนเรียก 1 (9 บรรทัด) · ไฟล์/เมธอดไม่มีคนใช้ 0 · export ไม่มีคนนำเข้า 85 · โค้ดซ้ำ ~674 บรรทัด · CSS กฎไม่มี class ในโค้ด 48 (~347 บรรทัด) · `app/scripts/` 41 ไฟล์ (6,597 บรรทัด) ไม่มีคนเรียก (dev only)
+- ยังไม่ได้ทำ: เบนช์ repaint `bench-transcript` (รันไม่ออก) · เปิดแอปจริง · ลบโค้ดใด ๆ
+
+## 2026-12-19 (Ubuntu 26.04) — ตามหาสาเหตุ "เปิด session แล้วพร้อมทำงานช้า" (วัดแล้ว ยังไม่แก้โค้ด session)
+- แก้ `app/scripts/bench-transcript.js`: argv ใน electron มีแฟล็กนำหน้า จึงอ่านไฟล์ JSON ผิดตัว (ได้ซอร์สของสคริปต์เอง) ตอนนี้เลือก argument ที่ลงท้าย .json
+- เบนช์ใช้ได้แล้ว (แชท 305 ข้อความ 995 KB): วาดครั้งแรกประมาณ 41 ms (รวมรอยืนยันผลประมาณ 318 ms) · เปิดซ้ำประมาณ 36 ms · ข้อควรระวัง: ตัวแปลงในเบนช์ให้ bubble แค่ 2 อัน จึงวัดได้แค่ส่วนหนึ่ง
+- วัดในสำเนาข้อมูล scratch (ไม่แตะข้อมูลผู้ใช้): แอปเปิดใหม่ แล้วเปิด session ครั้งแรกใช้ ~964 ms = รอ `clientVersionReady` 390 ms + `createNtapiSession` 551 ms (ส่วนใหญ่รอ catalog ของ provider ทั้ง 15 ตัวที่ยังไม่มีแคช ~500 ms)
+- เปิดครั้งถัดไปหรือสลับแชท ~100–140 ms · สถานะแชท 152 ข้อความ ~905 KB (tool 364 KB, assistant+tools 209 KB)
+- ไม่พบแชทยาวในข้อมูลที่สำเนามา (แชทที่ยาวสุด 9 รอบผู้ใช้) จึงยังไม่เห็นกรณีช้ามากที่ผู้ใช้เจอ
+- ยังไม่ได้แก้: เสนอ (1) จำกัดเวลารอ catalog ใน createNtapiSession แล้วใช้รายการเดิม/ที่ fallback ไปก่อน และให้ refresh เติมทีหลัง (2) ตรวจว่า `clientVersionReady` จำเป็นต้องรอก่อนสร้าง session จริงไหม · ต้องดูว่า refreshCatalogs อัปเดต modelList ของ session หรือไม่ก่อน
+- ปิดแอป scratch แล้ว (`--user-data-dir` ของ scratch เท่านั้น)
+
+## 2026-12-20 (Ubuntu 26.04) — ปิดปุ่มผู้ช่วยแล้ว Agent ยังเรียก helper_start ได้
+- สาเหตุ: `helper_start` ใน `app/src/helper-agent.js` ไม่เช็ก `chosen()` (ปุ่มผู้ช่วย) · ปุ่มแค่แทรกโน้ตซ่อนให้โมเดลแชท
+- แก้: `helper_start.execute` เช็ก `chosen()` ทุกครั้งที่เรียก ถ้า null คืน error ให้ทำงานเอง · อัปเดต comment หัวไฟล์
+- เทสต์: `app/scripts/selftest-helper-agent.js` ตั้ง picker เป็น mock ในข้อ 1–7 และเพิ่มข้อ 8 (picker off → helper_start refused, ไม่มี helper เริ่ม) · 20 PASS · check-sara-am ok
+- ผลข้างเคียงที่ต้องบอกผู้ใช้: คนที่ไม่เคยเลือกผู้ช่วยจะไม่มีการมอบงานให้ผู้ช่วยจนกว่าจะเลือก
+- ไฟล์ที่แก้รอบนี้: `app/src/helper-agent.js`, `app/scripts/selftest-helper-agent.js`, `.AGENT/HANDOFF.md`, `.AGENT/LOG.md`
+- ยังไม่ commit / ยังไม่ bump เวอร์ชัน
+
+## 2026-12-20 (Ubuntu 26.04) — ตรวจว่าคีย์เรียกโมเดลไหนได้ (ตัวเลือก 1)
+- ผู้ใช้ตอบ "1": ยิงคำขอเล็กรุ่นละครั้ง + สัญลักษณ์ในตัวเลือก + ตัวกรอง "ใช้ได้จริง" ข้าง "เฉพาะฟรี"
+- ใหม่: `app/src/model-probe.js` · `app/scripts/selftest-model-probe.js` (30 PASS)
+- แก้: `app/src/ntapi-bridge.js` (probeModels/probeStatus, option probeStore) · `app/src/main.js` (store + IPC models:probe/probeStatus) · `app/src/preload.js` · `app/src/renderer/index.html` · `app/src/renderer/app.js` (ป้าย, ตัวกรอง, ปุ่มตรวจ, i18n) · `app/scripts/run-unit-tests.js`
+- ข้อตัดสิน: ไม่ตรวจ FreePi · ไม่ตรวจอัตโนมัติ · คีย์เปลี่ยนแล้วผลเดิมไม่แสดง · เก็บลายนิ้วมือคีย์ ไม่เก็บคีย์
+- ยังไม่ได้: เปิดแอปดูหน้าตา, ยิงกับ Gemini/คีย์จริง
+- ยังไม่ commit / ยังไม่ bump
+
+## 2026-12-21 (Ubuntu 26.04) — ย้ายปุ่มตรวจไปตั้งค่า + หน้าตั้งค่าเร็วขึ้น
+- ปุ่มเดิมตรวจทุกผู้ให้บริการพร้อมกัน (~1,350 รุ่น) และบันทึกตอนจบ → ดูเหมือนไม่ทำงาน
+- ผิดพลาดของผม: ตอนทดสอบกดปุ่มนี้ในสำเนาที่มีคีย์จริง ทำให้เริ่มยิงทุกรุ่นก่อนหยุด (จำนวนคำขอที่ออกไปไม่ทราบ)
+- หน้าตั้งค่าช้า: `openSettings` รอ `modelsRefresh` (~5 วิ) → แก้เป็น `refreshCatalogsBehind()` (วาดก่อน, อ่านเบื้องหลัง, ไม่เกินทุก 10 นาที) วัดได้ ~107 ms
+- FreePi ไม่ขึ้นตัวเลข: รายการใช้ `free-pi`/`free-pi-defense` ส่วนการ์ดใช้ `freepi` → `PROBE_GROUPS`
+- ปุ่มตรวจอยู่ในการ์ดผู้ให้บริการ (ถามยืนยัน, ผลขึ้นระหว่างตรวจ) · ป้าย tile `ใช้ได้ X/Y` · ลบปุ่มออกจากตัวเลือกโมเดล แต่คงตัวกรอง
+- Zro Free plan refuse เมื่อยิงพร้อมกัน ("limited number of requests at once") → concurrency 2 + รอแล้วลองใหม่ 2 ครั้ง
+- ทดสอบแอปสำเนา: zro 6/6 ใช้ได้ · ตัวเลือก 6 ป้าย · ตัวกรองถูก · FreePi 34 · selftest-model-probe 36 PASS
+- ค้าง: `ensureProviderRefreshButton` ยังเรียก modelsRefresh ทั้งชุดหลังกดรีเฟรช (ช้า) · ผู้ให้บริการอื่นยังไม่ได้ตรวจในแอป · FreePi card ไม่มีปุ่มถ้าไม่มี token
+- ยังไม่ commit / ยังไม่ bump
+
+## 2026-12-21 (Ubuntu 26.04) — ปุ่มตรวจทุกผู้ให้บริการอยู่ขวาสุดของหัวข้อ "บัญชีและคีย์ API"
+- ย้ายปุ่มจากการ์ดแต่ละรายไปหัวข้อ (`#probeAllBtn` ใน `.settings-head-row`) · การ์ดเหลือบรรทัดสรุป "ใช้ได้ X จาก Y"
+- `checkAllProviders()` ส่งทุก engine catalog ของผู้ให้บริการที่มีคีย์ในครั้งเดียว · ถามยืนยันพร้อมจำนวนรุ่น · main รับได้ 40 ผู้ให้บริการ (เดิม 20)
+- ทดสอบ (ไม่ยิงจริง): ตำแหน่งปุ่มอยู่ขวาของหัวข้อ · ข้อความยืนยัน "1336 รุ่นจาก 12 ผู้ให้บริการ" · ทางเดิน IPC ด้วยผู้ให้บริการที่ไม่มีรุ่น → tested 0
+- เหตุการณ์: ความพยายามทดสอบ stub ไม่สำเร็จ (contextBridge object แก้ไม่ได้) ทำให้มีการตรวจจริงเริ่มทำงาน ~20 รุ่น Google ก่อนหยุดแอปสำเนา
+- ยังไม่ได้ทดสอบการตรวจทั้งชุดจริง (~1,300 คำขอ) · ยังไม่ commit / ยังไม่ bump
+
+## 2026-12-21 (Ubuntu 26.04) — ลบแชทแล้วกลับมาหลังเปิดแอปใหม่
+- สาเหตุ: `session:delete` ลบเฉพาะไฟล์ใน sessions · สำเนาใน `chat-…/.ntapi-history/` ไม่ถูกลบ · `restoreChatsOnce` (ตอนเปิดรายการแชทของโฟลเดอร์) เขียนสำเนาที่ขาดกลับเข้า sessions
+- แก้: `forgetTranscript` ใน chat-history.js · เรียกจาก `session:delete` · `mirrorChatHistory` ข้ามแท็บที่ปิดแล้ว
+- ทดสอบ: selftest-chat-history 31 PASS · thai check ผ่าน · เทสต์ทั้งชุด: รอผล (ดู HANDOFF)
+- ค้าง: แชท 2232 และ 2300 ยังมีสำเนา ต้องลบซ้ำในเวอร์ชันนี้ · ยังไม่ commit

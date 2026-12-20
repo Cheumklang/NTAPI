@@ -38,6 +38,7 @@ check('the reply is the output', one.output === 20);
 check('cache read and write are folded together', one.cache === 905);
 check('what was sent counts the cache', one.sent === 1005);
 check('the total is sent plus replied', one.total === 1025);
+check('fresh counts only the new prompt and the reply', one.fresh === 120);
 check('a request with no usage reports nothing', tokenFields(undefined) === null);
 check('zero usage is not the same as no usage', tokenFields({ input: 0, output: 0 }).total === 0);
 
@@ -58,6 +59,14 @@ check('both requests were counted', transcript[0].tokens.calls === 2);
 check('the sent figure is the sum of both prompts', transcript[0].tokens.sent === 330);
 check('the replied figure is the sum of both replies', transcript[0].tokens.replied === 20);
 check('the total covers both', transcript[0].tokens.total === 350);
+check('fresh excludes the repeated cache reads', transcript[0].tokens.fresh === 50);
+check('one short turn with heavy cache is not a huge fresh figure', (() => {
+  const rows = foldTurnTokens([
+    { kind: 'user', text: 'hi' },
+    { kind: 'assistant', usage: tokenFields({ input: 2220, output: 869, cacheRead: 413184 }) },
+  ]);
+  return rows[0].tokens.fresh === 3089 && rows[0].tokens.total === 416273;
+})());
 check('every assistant step of the turn shares the figure', transcript[1].turn === transcript[0].tokens);
 check('including the last step', transcript[3].turn === transcript[0].tokens);
 check('the next message gets its own figure', transcript[4].tokens.calls === 1 && transcript[4].tokens.sent === 30);
@@ -72,15 +81,34 @@ const mixed = foldTurnTokens([
   { kind: 'assistant', text: 'c', usage: tokenFields({ input: 5, output: 1 }) },
 ]);
 check('a turn with one reporting step still counts', mixed[0].tokens.sent === 5);
+check('its fresh figure is the same as its total without cache', mixed[0].tokens.fresh === 6);
 check('the silent step still shares the turn figure', mixed[1].turn === mixed[0].tokens);
 check('the reporting step carries it', mixed[2].turn === mixed[0].tokens);
 check('no list is not a crash', Array.isArray(foldTurnTokens(null)));
+
+/* ---------- a compaction can split a turn ---------- */
+
+// The user message and first steps are archived above the compaction marker;
+// the continuation arrives at the top of the live segment with no user item.
+const afterCompaction = foldTurnTokens([
+  { kind: 'compaction', summary: 'summary' },
+  { kind: 'assistant', usage: tokenFields({ input: 20, output: 5, cacheRead: 1000 }) },
+  { kind: 'assistant', usage: tokenFields({ input: 30, output: 7, cacheRead: 2000 }) },
+]);
+check('steps after a compaction marker still get a turn', Boolean(afterCompaction[1].turn));
+check('both continuation steps share it', afterCompaction[1].turn === afterCompaction[2].turn);
+check('its fresh figure is the new prompt plus reply', afterCompaction[1].turn.fresh === 62);
+check('its total keeps the cache reads', afterCompaction[1].turn.total === 3062);
+check('a transcript with no user at all is still folded', foldTurnTokens([
+  { kind: 'assistant', usage: tokenFields({ input: 2, output: 3 }) },
+])[0].turn.fresh === 5);
 
 /* ---------- it is wired to the reply bubble only ---------- */
 
 check('the transcript folds the turn before drawing it', /return foldTurnTokens\(out\)/.test(main));
 check('the stored usage is read from the provider block', /usage: tokenFields\(m\.usage\)/.test(main));
 check('the reply bubble is painted', /paintTokens\(wrap, m\.turn\)/.test(app));
+check('the bubble headline uses the fresh figure', /tokens\.fresh !== undefined \? tokens\.fresh/.test(app));
 check('the question keeps no line of its own', !/paintTokens\([^)]*'user'/.test(app));
 check('no "sent" label is left in the dictionary', !/tokensSent/.test(app));
 check('the row is updated in place, not stacked', /wrap\.querySelector\(':scope > \.msg-tokens'\)/.test(app));

@@ -24,6 +24,7 @@ const { listAccess, describeForTool, callProvider, PROVIDER_APIS } = require('./
 const { askWithProvider } = require('./provider-chat');
 const { ASK_MODEL_TIMEOUT_MS, askableProviders, createAskBudget } = require('./ask-model');
 const { createHelpers, HELPER_TOOL_NAMES } = require('./helper-agent');
+const { runProbes } = require('./model-probe');
 const { detectClientVersion, upgradedClientVersion, FALLBACK_CLIENT_VERSION } = require('./client-version');
 const { COARENA_PROVIDER, coarenaProviderConfig, coarenaModelEntries, fetchCoarenaModels, retagModels, setCoarenaFreeTier } = require('./coarena');
 const {
@@ -1041,6 +1042,8 @@ async function createNtapiSession(options) {
      */
     askModelAllowed = null,
     helperChosen = null,
+    // Where "which models this key can call" is kept between launches (see model-probe.js).
+    probeStore = null,
     /**
      * Called with the ad the backend served for the upcoming turn, so the app
      * can show it. Ads are what pay for free completions: without a visible ad
@@ -3946,7 +3949,7 @@ const providerApiExtension = providerApiAccess.length
     return next.length;
   }
 
-  async function refreshCatalogs({ since = Date.now() } = {}) {
+  async function refreshCatalogs({ since = Date.now(), onProgress = null } = {}) {
     // Nothing is cleared: each step reads anew, and a read that fails keeps what
     // was there. free-pi also keeps its own per-token memory of the catalog.
     refreshSince = since;
@@ -3975,22 +3978,31 @@ const providerApiExtension = providerApiAccess.length
     ];
 
     // All at once: they are independent, and one slow provider used to hold up
-    // every one behind it.
+    // every one behind it. `onProgress` says which ones are still reading.
+    const active = steps.filter(([, key]) => key);
+    const reading = new Set();
+    let finished = 0;
+    const tell = () => onProgress?.({ total: active.length, done: finished, active: [...reading] });
+    tell();
     const results = await Promise.all(
-      steps
-        .filter(([, key]) => key)
-        .map(async ([name, , run]) => {
-          try {
-            await run();
-            // Answered, but not from the provider: say which and why.
-            const why = name === 'free-pi' ? freePiReadError : refreshedCatalogs[name]?.stale;
-            if (!why) return null;
-            const kept = String(why).endsWith(KEPT_LAST);
-            return { provider: name, error: String(why).replace(KEPT_LAST, ''), kept };
-          } catch (err) {
-            return { provider: name, error: err instanceof Error ? err.message : String(err) };
-          }
-        })
+      active.map(async ([name, , run]) => {
+        reading.add(name);
+        tell();
+        try {
+          await run();
+          // Answered, but not from the provider: say which and why.
+          const why = name === 'free-pi' ? freePiReadError : refreshedCatalogs[name]?.stale;
+          if (!why) return null;
+          const kept = String(why).endsWith(KEPT_LAST);
+          return { provider: name, error: String(why).replace(KEPT_LAST, ''), kept };
+        } catch (err) {
+          return { provider: name, error: err instanceof Error ? err.message : String(err) };
+        } finally {
+          reading.delete(name);
+          finished += 1;
+          tell();
+        }
+      })
     );
     refreshSince = 0;
     const errors = results.filter(Boolean);
@@ -4003,11 +4015,45 @@ const providerApiExtension = providerApiAccess.length
     return { ok: errors.length === 0, counts, hidden: hiddenCounts, errors, models: modelList };
   }
 
+  /** Saved results for the keys saved now: `{ "provider||id": { ok, at, error? } }`. */
+  function probeStatus() {
+    return probeStore ? probeStore.status((provider) => providerApiKeysNow()[provider] || '') : {};
+  }
+
+  /** How many models the check would send to, read without any network call. */
+  async function previewModels() {
+    if (!services?.modelRuntime) return { models: 0, providers: 0 };
+    const models = await services.modelRuntime.getAvailable();
+    return { models: models.length, providers: new Set(models.map((m) => m.provider)).size };
+  }
+
+  /**
+   * One small request to each model the key can call, a few at a time. Each
+   * result is saved as it lands, so a check that is stopped keeps what it has.
+   */
+  async function probeModels({ onProgress = null } = {}) {
+    if (!services?.modelRuntime) throw new Error('The models are not ready yet. Try again in a moment.');
+    const keys = providerApiKeysNow();
+    const models = await services.modelRuntime.getAvailable();
+    const rows = await runProbes({
+      runtime: services.modelRuntime,
+      models,
+      keyFor: (p) => keys[p] || '',
+      onResult: (row) => probeStore?.record([row]),
+      onProgress,
+    });
+    const ok = rows.filter((row) => row.ok).length;
+    return { tested: rows.length, ok, failed: rows.length - ok, status: probeStatus() };
+  }
+
   return {
     session,
     services,
     refreshClientVersion,
     refreshCatalogs,
+    previewModels,
+    probeModels,
+    probeStatus,
     // Getter: a live key swap rebuilds this list inside the same handle.
     get modelList() {
       return modelList;

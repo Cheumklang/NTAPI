@@ -28,6 +28,21 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { randomUUID } = require('node:crypto');
 
+/*
+ * V8 compile cache. Every start parses the pi SDK bundle and this app's modules
+ * from disk again; with the cache kept in the profile folder the next start reuses
+ * the compiled code. Measured on Ubuntu 26.04 (Electron 38, 2026-12-19): the SDK
+ * require went from about 320 ms to about 230 ms. Node itself drops stale entries
+ * when a file or Electron changes, and a missing or unwritable folder only makes
+ * the start as slow as it was before, so this never throws.
+ */
+try {
+  const moduleApi = require('node:module');
+  if (typeof moduleApi.enableCompileCache === 'function') {
+    moduleApi.enableCompileCache(path.join(app.getPath('userData'), 'v8-compile-cache'));
+  }
+} catch {}
+
 /**
  * Startup timings, on demand.
  *
@@ -131,6 +146,7 @@ function activeAccountInfo() {
 const bridge = require('./ntapi-bridge');
 const { messagesBeforeCompaction } = require('./compacted-history');
 const { HISTORY_WINDOW, HISTORY_CHUNK, historyWindowStart, historyChunkStart } = require('./history-window');
+const { createProbeStore } = require('./model-probe');
 const { withoutTodoReminder } = require('./todo-nudge');
 const { createLlamaCpp } = require('./llamacpp');
 const { resetNtapiSession } = require('./session-reset');
@@ -802,6 +818,8 @@ function readTheme() {
 const { isReaction, readReactions, reactionFor, writeReaction, REACTIONS } = require('./chat-reactions');
 // The agent's reactions under the user's messages, kept apart from the session files.
 const REACTIONS_FILE = path.join(DATA_ROOT, 'chat-reactions.json');
+// Which models each saved key can call, from the last check the person asked for.
+const modelProbeStore = createProbeStore(path.join(DATA_ROOT, 'model-probe.json'));
 const SESSIONS_ROOT = path.join(DATA_ROOT, 'sessions');
 const SKILLS_ROOT = path.join(DATA_ROOT, 'skills');
 
@@ -4108,6 +4126,7 @@ async function attachTab(tabId, manager, cwd) {
     askModelAllowed: () => readAskModelPrefs(),
     // The helper set in the picker, read on every question.
     helperChosen: () => readPrefs().helperPick || null,
+    probeStore: modelProbeStore,
     // A saved, readable key registers Coarena in this same session. A key that
     // cannot be decrypted is treated as absent rather than failing the tab.
     coarenaKey: coarenaKeys.read(),
@@ -5322,7 +5341,7 @@ async function coarenaStatus() {
  * provider that could not be read is named in `errors` rather than silently
  * leaving its old rows in place.
  */
-async function refreshAllCatalogs({ startup = false } = {}) {
+async function refreshAllCatalogs({ startup = false, onProgress = null } = {}) {
   let counts = {};
   let hidden = {};
   const errors = [];
@@ -5332,7 +5351,8 @@ async function refreshAllCatalogs({ startup = false } = {}) {
   for (const [tabId, tab] of tabs) {
     if (typeof tab.handle?.refreshCatalogs !== 'function') continue;
     try {
-      const res = await tab.handle.refreshCatalogs({ since });
+      // Only the first chat reads the providers; the rest share that read.
+      const res = await tab.handle.refreshCatalogs({ since, onProgress: tabsTouched ? null : onProgress });
       if (!tabsTouched) {
         counts = res.counts || {};
         hidden = res.hidden || {};
@@ -5350,6 +5370,67 @@ async function refreshAllCatalogs({ startup = false } = {}) {
   return { ok: errors.length === 0, counts, hidden, errors, tabs: tabsTouched };
 }
 ipcMain.handle('models:refresh', () => refreshAllCatalogs());
+
+/*
+ * "Which models can this key call": one small request per model, only when the
+ * person asks. Any open chat holds the same keys, so the first one does the work.
+ */
+function anyChatHandle() {
+  return [...tabs.values()].map((tab) => tab.handle).find((handle) => typeof handle?.probeModels === 'function');
+}
+/*
+ * "Fetch everything": read every provider's current list, then send one small
+ * request to each model the keys can call. It runs in this process, so the person
+ * can keep chatting; the screen reads progress from here and gets it pushed.
+ */
+let modelFetchAll = { running: false, phase: 'idle', lists: null, checks: null, summary: null, error: '', at: 0 };
+function setFetchAll(patch) {
+  modelFetchAll = { ...modelFetchAll, ...patch };
+  send('models:fetchAllProgress', modelFetchAll);
+}
+ipcMain.handle('models:fetchAllState', () => modelFetchAll);
+ipcMain.handle('models:fetchAllPreview', async () => {
+  const handle = anyChatHandle();
+  if (!handle) throw new Error('Open a chat first.');
+  return handle.previewModels();
+});
+ipcMain.handle('models:fetchAll', async () => {
+  const handle = anyChatHandle();
+  if (!handle) throw new Error('Open a chat first.');
+  if (modelFetchAll.running) throw new Error('A check is already running.');
+  setFetchAll({
+    running: true,
+    phase: 'lists',
+    lists: { total: 0, done: 0, active: [] },
+    checks: null,
+    summary: null,
+    error: '',
+    at: Date.now(),
+  });
+  try {
+    const lists = await refreshAllCatalogs({ onProgress: (p) => setFetchAll({ lists: p }) });
+    setFetchAll({
+      phase: 'checks',
+      checks: { total: 0, done: 0, active: [] },
+      listResult: { counts: lists.counts, hidden: lists.hidden, errors: lists.errors, at: Date.now() },
+    });
+    const res = await handle.probeModels({ onProgress: (p) => setFetchAll({ checks: p }) });
+    setFetchAll({
+      running: false,
+      phase: 'done',
+      summary: { listErrors: lists.errors, tested: res.tested, ok: res.ok, failed: res.failed },
+      at: Date.now(),
+    });
+  } catch (err) {
+    setFetchAll({ running: false, phase: 'error', error: err instanceof Error ? err.message : String(err), at: Date.now() });
+    throw err;
+  }
+  return modelFetchAll;
+});
+ipcMain.handle('models:probeStatus', () => {
+  const handle = anyChatHandle();
+  return handle ? handle.probeStatus() : {};
+});
 
 /*
  * Ask every provider for its current list once per launch, so new models and
@@ -6818,6 +6899,60 @@ ipcMain.handle('google:clearKey', async () => {
   return { ok: true, status: googleKeys.status(), applied };
 });
 
+/**
+ * One provider's catalog, re-read right now without touching any other
+ * provider or changing the saved key. Used by the per-provider "test /
+ * refresh" button in Settings so the user can see immediately whether a key
+ * reaches its gateway and how many models came back.
+ */
+const PROVIDER_REFRESH = {
+  coarena: { store: coarenaKeys, apply: applyCoarenaKeyToTabs, label: 'Coarena' },
+  zro: { store: zroKeys, apply: applyZroKeyToTabs, label: 'Zro' },
+  nvidia: { store: nvidiaKeys, apply: applyNvidiaKeyToTabs, label: 'NVIDIA' },
+  tokenharbor: { store: tokenharborKeys, apply: applyTokenHarborKeyToTabs, label: 'Token Harbor' },
+  tokenrouter: { store: tokenrouterKeys, apply: applyTokenRouterKeyToTabs, label: 'TokenRouter' },
+  llm7: { store: llm7Keys, apply: applyLlm7KeyToTabs, label: 'LLM7.io' },
+  deepseek: { store: deepseekKeys, apply: applyDeepSeekKeyToTabs, label: 'DeepSeek' },
+  anthropic: { store: anthropicKeys, apply: applyAnthropicKeyToTabs, label: 'Claude' },
+  google: { store: googleKeys, apply: applyGoogleKeyToTabs, label: 'Gemini' },
+  zai: { store: zaiKeys, apply: applyZaiKeyToTabs, label: 'z.ai' },
+  openrouter: { store: openrouterKeys, apply: applyOpenRouterKeyToTabs, label: 'OpenRouter' },
+  kilo: { store: kiloKeys, apply: applyKiloKeyToTabs, label: 'Kilo' },
+  mistral: { store: mistralKeys, apply: applyMistralKeyToTabs, label: 'Mistral' },
+  grok: { store: grokKeys, apply: applyGrokKeyToTabs, label: 'Grok' },
+  pollinations: { store: pollinationsKeys, apply: applyPollinationsKeyToTabs, label: 'Pollinations' },
+  openai: { store: openaiKeys, apply: applyOpenaiKeyToTabs, label: 'ChatGPT' },
+  cloudflare: {
+    store: cloudflareKeys,
+    apply: (key) => {
+      const account = cloudflareAccounts.status().readable ? cloudflareAccounts.read() : '';
+      return applyCloudflareKeyToTabs(key, account);
+    },
+    label: 'Cloudflare',
+  },
+};
+
+ipcMain.handle('provider:refresh', async (_e, { provider } = {}) => {
+  const spec = PROVIDER_REFRESH[provider];
+  if (!spec) return { ok: false, error: 'Unknown provider' };
+
+  const raw = spec.store.read();
+  if (!raw) return { ok: false, error: 'No key saved', provider };
+
+  let applied = 0;
+  const errors = [];
+  for (const [tabId, tab] of tabs) {
+    try {
+      const res = await spec.apply(raw);
+      if (res?.ok) applied += 1;
+      else errors.push({ tabId, error: res?.error || 'refresh failed' });
+    } catch (err) {
+      errors.push({ tabId, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return { ok: applied > 0, provider, applied, errors };
+});
+
 /*
  * The last few lines the app complained about.
  *
@@ -7007,6 +7142,8 @@ ipcMain.handle('win:state', () => winState());
 
 /** Keep the chat folder's copy of this chat's transcript current. */
 function mirrorChatHistory(tab) {
+  // A chat deleted while its last turn was still settling must not come back as a copy.
+  if (![...tabs.values()].includes(tab)) return;
   try {
     chatHistory.mirrorTranscript(tab.cwd, tab.handle?.session?.sessionFile);
   } catch (err) {
@@ -7503,6 +7640,14 @@ ipcMain.handle('session:delete', async (_e, { cwd, sessionPath } = {}) => {
     }
   }
   removePendingTurnFile(continuationFile(target));
+  // The copy in the chat folder would be written back on the next start: drop it too.
+  if (folder) {
+    try {
+      chatHistory.forgetTranscript(folder, target);
+    } catch (err) {
+      console.error('[chat-history]', err.message);
+    }
+  }
   sessionListCache.clear();
 
   // A chat with no message yet has no file to name its folder; its tab does.

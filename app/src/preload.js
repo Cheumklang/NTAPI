@@ -139,6 +139,14 @@ contextBridge.exposeInMainWorld('ntapi', {
   // "Update model list": re-read every configured provider's catalog now,
   // instead of waiting out the ten-minute cache.
   modelsRefresh: () => ipcRenderer.invoke('models:refresh'),
+  // "Check models": one small request per model on the saved keys (see model-probe.js).
+  modelsProbeStatus: () => ipcRenderer.invoke('models:probeStatus'),
+  modelsFetchAll: () => ipcRenderer.invoke('models:fetchAll'),
+  modelsFetchAllState: () => ipcRenderer.invoke('models:fetchAllState'),
+  modelsFetchAllPreview: () => ipcRenderer.invoke('models:fetchAllPreview'),
+  onModelsFetchAllProgress: on('models:fetchAllProgress'),
+  // Re-read just one provider's catalog, keeping its saved key unchanged.
+  providerRefresh: (provider) => ipcRenderer.invoke('provider:refresh', { provider }),
   // ntfy: rooms of push notifications, driven from the sidebar chip.
   ntfyState: () => ipcRenderer.invoke('ntfy:state'),
   ntfyInit: () => ipcRenderer.invoke('ntfy:init'),

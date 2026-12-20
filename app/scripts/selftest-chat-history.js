@@ -132,9 +132,31 @@ ch.restoreChatHistories(pulledPicked, { sessionsRoot: sessionsPulled });
 check('the pulled chat appears in this profile sessions folder', same(path.join(sessionsPulled, sessionDirName(chatC), path.basename(oldFile)), oldFile));
 check('pulling again changes nothing', ch.importTranscriptsFrom(pulledPicked, storeRoots) === 0);
 
+// Deleting a chat takes its copy in the chat folder too, so a later start cannot bring it back.
+{
+  const base = path.join(root, 'deleted');
+  fs.mkdirSync(base, { recursive: true });
+  const chat = cf.ensureChatFolder(base);
+  const tx = path.join(store, '2026-12-20T10-00-00-000Z_del.jsonl');
+  fs.writeFileSync(tx, header('del') + line('gone'));
+  ch.mirrorTranscript(chat, tx);
+  const copy = path.join(chat, ch.HISTORY_DIR, path.basename(tx));
+  check('the copy exists before the delete', fs.existsSync(copy));
+  check('forgetTranscript removes the copy', ch.forgetTranscript(chat, tx) === true && !fs.existsSync(copy));
+  check('the empty history folder goes too', !fs.existsSync(path.join(chat, ch.HISTORY_DIR)));
+  const deletedSessions = path.join(root, 'deleted-sessions');
+  fs.mkdirSync(deletedSessions, { recursive: true });
+  const back = ch.restoreChatHistories(base, { sessionsRoot: deletedSessions });
+  check('a later pick does not bring the deleted chat back', back.restored.length === 0 && !fs.existsSync(path.join(deletedSessions, sessionDirName(chat), path.basename(tx))));
+  check('forgetting twice is harmless', ch.forgetTranscript(chat, tx) === false);
+  check('a folder that is not a chat folder is left alone', ch.forgetTranscript(plain, tx) === false);
+}
+
 const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
 check('picking a folder restores the chats kept under it', /ipcMain\.handle\('fs:pickFolder'[\s\S]*?restoreChatsFrom\(/.test(mainSrc));
 check('a finished turn refreshes the copy in its chat folder', /case 'agent_settled': \{\s*mirrorChatHistory\(tab\)/.test(mainSrc));
+check('deleting a chat drops its copy too', /ipcMain\.handle\('session:delete'[\s\S]*?chatHistory\.forgetTranscript\(folder, target\)/.test(mainSrc));
+check('a deleted chat is never mirrored back', /function mirrorChatHistory\(tab\) \{[\s\S]{0,200}?if \(!\[\.\.\.tabs\.values\(\)\]\.includes\(tab\)\) return;/.test(mainSrc));
 
 check('the sidebar looks for chats in a workspace the first time it lists it', /async function listSessions\(cwd\) \{\s*restoreChatsOnce\(cwd\)/.test(mainSrc));
 check('the other profiles are found from the open profile folder when the environment lacks the base', /path\.dirname\(path\.dirname\(DATA_ROOT\)\)/.test(mainSrc));
