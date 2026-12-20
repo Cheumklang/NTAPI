@@ -1,3 +1,27 @@
+> ## 2026-12-21 (Ubuntu 26.04) — ปล่อยอัปเดต v0.9.39 (ติด blocker: RELEASE_TOKEN ใช้ไม่ได้ + เครื่องนี้ไม่มี credential push)
+> **ผู้ใช้สั่ง:** "ปล่อยอัปเดต v0.9.39 ได้เลยคับ"
+> **สถานะจริงที่ตรวจจาก GitHub API:** แท็ก `v0.9.39` อยู่บน remote (ชี้ `d8d459f`) และ workflow **Release** (run 50662235811) รันแล้วจบที่ **failure** — step 8 "Publish release assets" แจ้ง **Bad credentials** (secret `RELEASE_TOKEN` หมดอายุ/ถูกถอน) · `NTAPI-releases` ล่าสุดยังเป็น v0.9.38 · `latest.yml` ยังชี้ 0.9.38
+> **ทำได้ในรอบนี้:** commit ไฟล์ความจำ (.AGENT/HANDOFF.md, LOG.md, PROVENANCE ledger + session 760/761) เป็น `internal:` — **push ไม่ได้** เพราะการลบ gh เมื่อเทิร์นก่อนทำให้ `git push` ไม่มี credential (`fatal: could not read Username ... terminal prompts disabled`) · ไม่ได้ bump ซ้ำ (0.9.39 อยู่แล้ว `a26a38b`) · ไม่ได้สร้างแท็กซ้ำ (มีอยู่แล้ว)
+> **ต้องให้ผู้ใช้ทำ (อย่างใดอย่างหนึ่ง):** (1) สร้าง PAT ใหม่ (scope repo) แล้วอัปเดต secret `RELEASE_TOKEN` ที่ repo Cheumklang/NTAPI → Settings → Secrets and variables → Actions (2) หรือส่ง PAT ให้ผมตั้ง secret + re-run ผ่าน API
+> **ขั้นถัดไปหลังได้ token:** re-run workflow run 50662235811 (failed jobs) → รอ CI → ตรวจ `latest.yml` = 0.9.39, `NTAPI-Setup-0.9.39.exe` โหลดได้ + sha512 ตรง, release notes, prune เหลือรุ่นเดียว, `provenance record-release 0.9.39` + `anchor` + `verify` → แล้ว push commit `internal:` ที่ค้างอยู่
+> **ไฟล์ที่ยังไม่ commit:** `.AGENT/HANDOFF.md`, `.AGENT/LOG.md`, `PROVENANCE/ledger.jsonl`, `PROVENANCE/sessions/2026-12/2026-12-20-184319-*.md`, `PROVENANCE/sessions/2026-12/2026-12-20-184714-*.md` (จะ commit เป็น internal: รอบนี้) · ค้างเดิม: `app/src/system/__pycache__/atspi.cpython-314.pyc` (ไม่แตะ) · `ntapi-ads-launch.sh` untracked (ไม่ใช่ของงานนี้ ไม่แตะ)
+
+> ## 2026-12-21 (Ubuntu 26.04) — ติดตั้ง GitHub Desktop 3.4.13 (แบบไม่ใช้ root) (ทำแล้ว · ไม่เกี่ยวกับโค้ดแอป)
+> **ผู้ใช้สั่ง:** "ติดตั้ง Github Desktop ให้ผมหน่อยคับ ผมจะได้ดูได้ด้วยผมไม่ถนัดแบบ Terminal"
+> **ข้อจำกัดที่เจอ:** `sudo` ใช้ไม่ได้บนเครื่องนี้ (`sudo: The "no new privileges" flag is set`) → ติดตั้งแบบผู้ใช้ในบ้าน ไม่แตะ `/opt` หรือ `/usr`
+> **ทำแล้ว:** ดาวน์โหลด AppImage ของ `shiftkey/desktop` release-3.4.13-linux1 (177,911,705 byte, sha256 `f36a7105…d2b6` ตรงกับไฟล์ `.sha256`) → เก็บใน `~/.local/share/ntapi/profiles/u-e8de84720e92/outputs/downloads/` → แตกด้วย `--appimage-extract` ไปไว้ที่ `~/.local/opt/github-desktop` (446 MB)
+> **ตัวเรียกใช้ + เมนู:** `~/.local/bin/github-desktop` (`APPDIR=~/.local/opt/github-desktop` + `AppRun --no-sandbox`) · `~/.local/share/applications/github-desktop.desktop` (Exec ชี้ตัวเรียก, ไอคอน `github-desktop.png` คัดลอกไว้ในไอคอนธีม, MimeType 3 ตัวสำหรับ login OAuth) · `update-desktop-database` แล้ว · `desktop-file-validate` ผ่าน
+> **ตรวจแล้ว:** เปิดโปรแกรมแล้วยังรันอยู่ (pid 226158 `github-desktop --no-sandbox` + zygote) · โ فصل `~/.config/GitHub Desktop` ถูกสร้าง · ไม่มีข้อผิดพลาด fatal (มีแค่ opt-in ping 403 ของ stats ซึ่งไม่ใช่ปัญหา) · helper (nvidia) ตรวจ: amd64/Ubuntu 26.04.1, dep ครบ (libgtk-3-0t64/libnss3/libsecret-1-0/libxss1/xdg-utils/fuse3), ไม่มีข้อมูลเดิม
+> **ยังไม่ได้:** เห็นหน้าต่างจริงด้วยจอ (system_windows = SYSTEM_CONTROL_OFF, ไม่มี wmctrl/xdotool) · ผู้ใช้ยังไม่ได้ล็อกอิน GitHub ในแอป · ยังไม่ได้ตั้ง git user.name/email (`.gitconfig` ว่างหลังลบ gh)
+> **ขั้นถัดไป:** ให้ผู้ใช้เปิดจากเมนูแอป "GitHub Desktop" แล้ว Sign in to GitHub.com · ถ้าอยากให้ตั้ง user.name/user.email ในแอปบอกได้
+
+> ## 2026-12-21 (Ubuntu 26.04) — ลบ GitHub CLI (gh) ออกจากเครื่อง (ทำแล้ว · ไม่เกี่ยวกับโค้ดแอป)
+> **ผู้ใช้สั่ง:** "ลบตัว github ในเครื่องเราออกหน่อย"
+> **ลบแล้ว:** `~/.local/opt/gh_2.108.0_linux_amd64` (41 MB, gh 2.108.0) · `~/.config/gh` (config + auth token) · `~/.local/state/gh` · `~/.cache/gh` · ล้าง `[credential "https://github.com"]` และ gist ออกจาก `~/.gitconfig` (ไฟล์ตอนนี้ว่าง)
+> **ตรวจแล้ว:** ไม่มี `gh` ใน PATH, ไม่มีโฟลเดอร์ gh ใน config/local/cache/state, `git config credential.helper` ไม่มีแล้ว · Helper (nvidia) สำรวจแพ็กเกจ: ไม่มี gh/github-desktop ใน dpkg/snap/flatpak/.desktop/autostart · `/etc/apparmor.d/github-desktop` เป็นของแพ็กเกจ `apparmor` (ไม่ได้แตะ) · ข้อมูล Chrome `IndexedDB/https_github.com_*` ไม่ได้แตะ
+> **ผลข้างเคียง:** git push ผ่าน HTTPS จากเครื่องนี้จะไม่ได้ credential จาก gh อีก (ต้องใส่ token/로그อินใหม่ถ้าจะ push)
+> **ยังไม่ commit:** ไม่มีไฟล์ repo เปลี่ยน (`.pyc` ค้างเดิม)
+
 > ## 2026-12-21 (Ubuntu 26.04) — ลบแชทแล้วกลับมาหลังเปิดโปรแกรมใหม่ (แก้แล้ว · ทดสอบ selftest แล้ว · ยังไม่ commit)
 > **อาการ:** ลบแชทในแถบข้าง แล้วปิดเปิดแอปใหม่ แชทกลับมา ทั้งที่โฟลเดอร์แชทดูว่างเปล่า
 > **สาเหตุ:** โฟลเดอร์แชท `chat-…/.ntapi-history/` เก็บสำเนา transcript (ไฟล์ซ่อน) · `session:delete` ลบแค่ไฟล์ใน sessions ของโปรไฟล์ ไม่ลบสำเนานี้ · ตอนเปิดรายการแชทของโฟลเดอร์ `restoreChatsOnce` → `restoreChatHistories` เขียนสำเนาที่ขาดกลับเข้า sessions → แชทกลับมา

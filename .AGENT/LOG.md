@@ -5842,3 +5842,22 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - ทดสอบ: selftest-chat-history 31 PASS · thai check ผ่าน · เทสต์ทั้งชุด: รอผล (ดู HANDOFF)
 - ค้าง: แชท 2232 และ 2300 ยังมีสำเนา ต้องลบซ้ำในเวอร์ชันนี้ · ยังไม่ commit
 - commit ec91a10 (ฟีเจอร์ + แก้แชทกลับมา) · commit c881a0d (ขยับเป็น 0.9.39) · push master แล้ว · ยังไม่ push tag / ยังไม่ปล่อยรุ่น (รอคำสั่ง)
+
+## 2026-12-21 (Ubuntu 26.04) — ลบตัว GitHub (gh CLI) ออกจากเครื่อง
+- ลบ: ~/.local/opt/gh_2.108.0_linux_amd64 (41 MB) · ~/.config/gh · ~/.local/state/gh · ~/.cache/gh · ล้าง credential helper ของ gh ใน ~/.gitconfig (เหลือไฟล์ว่าง)
+- ตรวจ: which gh ไม่มี · find ไม่เจอ · git config credential.helper ว่าง
+- ไม่ได้แตะ: /etc/apparmor.d/github-desktop (ของแพ็กเกจ apparmor) · ข้อมูล github.com ใน Chrome
+- ผลข้างเคียง: push ผ่าน HTTPS ต้องใส่ credential ใหม่
+
+## 2026-12-21 (Ubuntu 26.04) — ติดตั้ง GitHub Desktop 3.4.13 (rootless)
+- sudo ใช้ไม่ได้ (no_new_privs) → ติดตั้งแบบ user-local
+- shiftkey/desktop release-3.4.13-linux1 AppImage → แตกไป ~/.local/opt/github-desktop (446 MB) · sha256 ตรง
+- ~/.local/bin/github-desktop (APPDIR + AppRun --no-sandbox) · ~/.local/share/applications/github-desktop.desktop + ไอคอน · update-desktop-database
+- เปิดแล้วรันอยู่ (pid 226158) · ~/.config/GitHub Desktop ถูกสร้าง · ยังไม่เห็นหน้าจอ (SYSTEM_CONTROL_OFF)
+- ค้าง: ผู้ใช้ล็อกอินในแอป · ตั้ง git user.name/email (ยังว่างหลังลบ gh)
+
+## 2026-12-21 (Ubuntu 26.04) — ปล่อยอัปเดต v0.9.39 (blocked)
+- ตรวจ GitHub API: tag v0.9.39 อยู่บน remote (d8d459f) · Release run 50662235811 = failure · step Publish release assets = "Bad credentials" (RELEASE_TOKEN ไม่ผ่าน)
+- NTAPI-releases ล่าสุดยัง v0.9.38 · latest.yml = 0.9.38 · ไม่มี release v0.9.39
+- เครื่องนี้ push ไม่ได้: ลบ gh เมื่อเทิร์นก่อน -> no credential helper · ต้องมี PAT ใหม่ (ตั้ง secret RELEASE_TOKEN) หรือ login ใหม่
+- commit ไฟล์ความจำเป็น internal: · ยังไม่ bump/tag ซ้ำ (มีอยู่แล้ว)
