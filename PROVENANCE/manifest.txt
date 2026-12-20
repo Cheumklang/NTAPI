@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-18T13:46:57.290Z
-entries 748
-head_hash b158d48fde1a76edde9bbfc062072f5dbd927671ccee14e8f219aaf0ca47dab8
-git f63327ffb4ee9749b0d686f2d506f8a7a1bfcf53
+updated 2026-12-20T19:01:48.551Z
+entries 764
+head_hash 89d2fea808d691ac7469b61cc35835f5e8e11117d6b6efb35baf7edaad296a5d
+git 2100be0f0ee5ed1b031f421889ffa1547dc2b5b8
 
 latest entries:
-  #741 2026-12-18T13:03:14.540Z session — อัปเดต NTAPI-releases เป็นรุ่น 0.9.36 พร้อมภาพหน้าจอปัจจุบัน (commit 086a86c)
-  #742 2026-12-18T13:15:16.147Z session — วิเคราะห์รายงาน Windows เลือก D:\AI แล้วแชทไม่ขึ้น (ยังไม่แก้ รอข้อมูลเครื่อง)
-  #743 2026-12-18T13:25:04.082Z session — แก้การดึงแชทของโฟลเดอร์เก่า D:\AI (ไม่มี chat-) ตอนเลือกโฟลเดอร์ เพิ่ม pullWorkspaceTranscripts + selftest 12 PASS, npm test 159 ผ่าน, ยังไม่ commit
-  #744 2026-12-18T13:32:08.768Z session — เพิ่มเปลี่ยนชื่อโปรไฟล์ (renameUser + account:rename + ปุ่มในตั้งค่า) selftest 20 PASS, npm test 160 ผ่าน, ทดสอบในแอปจากซอร์สผ่าน, ยังไม่ commit
-  #745 2026-12-18T13:37:34.041Z release — Released version 0.9.37
-  #746 2026-12-18T13:37:42.304Z session — ปล่อย v0.9.37: commit ฟีเจอร์ f5c64ea + ขยับเวอร์ชัน 1addae2, tag, CI success, prune แล้ว, provenance release + anchor
-  #747 2026-12-18T13:43:44.035Z session — เอาแชทของโฟลเดอร์อื่นออกจากแถบแชท + ไม่โชว์แท็บเปิดค้างของโฟลเดอร์เดิม, selftest-sidebar-folder-only 9 PASS, npm test 161 ผ่าน, ยังไม่ commit
-  #748 2026-12-18T13:46:57.145Z release — Released version 0.9.38
+  #757 2026-12-20T18:16:45.347Z commit — ดึงรายการทั้งหมดจากทุกค่ายพร้อมตรวจรุ่นที่ใช้ได้ในปุ่มเดียว ทำงานเบื้องหลังมีแถบความคืบหน้า แก้แชทที่ลบแล้วกลับมาหลังเปิดโปรแกรมใหม่ และจัดคอลัมน์ตัวเลือกโมเดลให้ตรงกัน
+  #758 2026-12-20T18:16:55.648Z commit — internal: ขยับเวอร์ชันเป็น 0.9.39
+  #759 2026-12-20T18:17:11.242Z commit — internal: บันทึกผล commit 0.9.39 ใน LOG
+  #760 2026-12-20T18:43:19.975Z session — ลบ gh CLI ออกจากเครื่อง (binary/config/state/cache + gitconfig credential)
+  #761 2026-12-20T18:47:14.076Z session — ติดตั้ง GitHub Desktop 3.4.13 แบบ user-local (AppImage extracted) + desktop entry + launcher
+  #762 2026-12-20T18:50:29.580Z session — ตรวจ release 0.9.39: workflow ล้ม Bad credentials (RELEASE_TOKEN) · push blocked ไม่มี credential
+  #763 2026-12-20T18:50:29.787Z commit — internal: บันทึกการลบ gh ติดตั้ง GitHub Desktop และสถานะ blocked ของ release 0.9.39
+  #764 2026-12-20T19:01:48.490Z release — Released version 0.9.39

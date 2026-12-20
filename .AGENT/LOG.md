@@ -5861,3 +5861,12 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - NTAPI-releases ล่าสุดยัง v0.9.38 · latest.yml = 0.9.38 · ไม่มี release v0.9.39
 - เครื่องนี้ push ไม่ได้: ลบ gh เมื่อเทิร์นก่อน -> no credential helper · ต้องมี PAT ใหม่ (ตั้ง secret RELEASE_TOKEN) หรือ login ใหม่
 - commit ไฟล์ความจำเป็น internal: · ยังไม่ bump/tag ซ้ำ (มีอยู่แล้ว)
+
+## 2026-12-21 (Ubuntu 26.04) — ปล่อย v0.9.39 สำเร็จ
+- แก้ block: RELEASE_TOKEN เก่า Bad credentials → ผู้ใช้ล็อกอิน GitHub ในเบราว์เซอร์ NTAPI; สร้าง classic token ใหม่ชื่อ "NTAPI release" (repo, workflow · หมดอายุ 20 ม.ค. 2027) หลังลบ token เก่า + token กลาง; อัปเดต secret RELEASE_TOKEN
+- บันทึก token: ~/.config/ntapi-github-token (600) · ตั้ง credential.helper store + ~/.git-credentials (600) → push ได้อีกครั้ง
+- push master (d8d459f..2100be0) · re-run failed jobs ของ run 50662235811 → attempt 2 success
+- NTAPI-releases: v0.9.39 published 2026-12-20T19:00:42Z · latest.yml = 0.9.39 · exe 230,504,148 b · sha512 ตรง · sha256 315df5df…c2b · notes 1 บรรทัด+SHA256
+- prune run 50666697495 success → เหลือ v0.9.39 รุ่นเดียว / tag v0.9.39 รุ่นเดียว ทั้ง 2 รีโป
+- provenance: record-release 0.9.39 (seq 764) + anchor + verify OK 764 entries
+- ยังไม่ได้: ทดสอบบน Windows จริง · token ใหม่หมดอายุ 20 ม.ค. 2027

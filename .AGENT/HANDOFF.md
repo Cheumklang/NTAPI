@@ -1,3 +1,12 @@
+> ## 2026-12-21 (Ubuntu 26.04) — ปล่อย v0.9.39 สำเร็จ (เสร็จ · commit 9d24234 ฟีเจอร์ + a26a38b ขยับเวอร์ชัน + d8d459f PROVENANCE · tag v0.9.39 · CI run 50662235811 attempt 2 success)
+> **ผู้ใช้สั่ง:** "ปล่อยอัปเดต v0.9.39 ได้เลยคับ"
+> **สาเหตุที่รอบแรกพลาด:** Release run 50662235811 attempt 1 ล้ม step "Publish release assets" = Bad credentials → secret `RELEASE_TOKEN` เก่าใช้ไม่ได้ · ผู้ใช้ล็อกอิน GitHub ในเบราว์เซอร์ NTAPI ให้ ผมสร้าง token ใหม่ชื่อ **NTAPI release** (classic, scopes repo + workflow, หมดอายุ 20 ม.ค. 2027) — ลบ token เก่า "NTAPI release" และ token ที่ผู้ใช้สร้างใหม่ตัวกลางออกก่อน (ใช้ชื่อเดิมซ้ำได้หลังลบตัวเก่า) · อัปเดต secret `RELEASE_TOKEN` ผ่านหน้า Settings/secrets/actions ของ repo NTAPI
+> **ทำแล้ว:** บันทึก token ใหม่ที่ `~/.config/ntapi-github-token` (chmod 600) · ตั้ง `git config --global credential.helper store` + `~/.git-credentials` (chmod 600) ให้ push ผ่าน HTTPS ได้อีกครั้ง · push master ถึง `2100be0` · re-run failed jobs ของ run 50662235811 (attempt 2) → **success** (ทุก step ผ่าน)
+> **ตรวจแล้ว:** NTAPI-releases มี release เดียว **v0.9.39** (published 2026-12-20T19:00:42Z) · assets: latest.yml (342 b), NTAPI-Setup-0.9.39.exe (230,504,148 b), blockmap (304,030 b) · `latest.yml` = `version: 0.9.39` · ดาวน์โหลด exe ได้ (HTTP 200, content-length 230,504,148) · คำนวณ sha512 ตรงกับ latest.yml · sha256 `315df5df…c2b` ตรงกับ digest ของ GitHub และ release body · release notes 1 บรรทัดเฉพาะที่ผู้ใช้เห็น + SHA256 (ไม่มีงานหลังบ้าน) · prune run 50666697495 success → เหลือ v0.9.39 รุ่นเดียว และแท็กบน remote เหลือ v0.9.39 ทั้ง 2 รีโป
+> **provenance:** `record-release 0.9.39` (seq 764, `PROVENANCE/releases/v0.9.39.json`) + `anchor` (seq 764 → anchors/2026-12-20.txt) · `verify` = `OK 764 entries, 435 record file(s) verified`
+> **ยังไม่ได้ทำ:** ทดสอบตัวติดตั้งบน Windows จริง
+> **ขั้นถัดไป:** ให้ผู้ใช้กดอัปเดตในโปรแกรม (0.9.39) หรือรันตัวติดตั้งบน Windows · token ใหม่หมดอายุ 20 ม.ค. 2027 — ต้องต่ออายุ/สร้างใหม่ก่อนวันนั้น
+
 > ## 2026-12-21 (Ubuntu 26.04) — ปล่อยอัปเดต v0.9.39 (ติด blocker: RELEASE_TOKEN ใช้ไม่ได้ + เครื่องนี้ไม่มี credential push)
 > **ผู้ใช้สั่ง:** "ปล่อยอัปเดต v0.9.39 ได้เลยคับ"
 > **สถานะจริงที่ตรวจจาก GitHub API:** แท็ก `v0.9.39` อยู่บน remote (ชี้ `d8d459f`) และ workflow **Release** (run 50662235811) รันแล้วจบที่ **failure** — step 8 "Publish release assets" แจ้ง **Bad credentials** (secret `RELEASE_TOKEN` หมดอายุ/ถูกถอน) · `NTAPI-releases` ล่าสุดยังเป็น v0.9.38 · `latest.yml` ยังชี้ 0.9.38
