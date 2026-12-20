@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-20T19:01:48.551Z
-entries 764
-head_hash 89d2fea808d691ac7469b61cc35835f5e8e11117d6b6efb35baf7edaad296a5d
-git 2100be0f0ee5ed1b031f421889ffa1547dc2b5b8
+updated 2026-12-20T19:56:13.612Z
+entries 769
+head_hash e32499644d01a1696846a297f78ed6651d85250e2c7ab2d70a7117aa80f9afff
+git c5342a6ed6bc3baa79c892ccea64d235db8a0dee
 
 latest entries:
-  #757 2026-12-20T18:16:45.347Z commit — ดึงรายการทั้งหมดจากทุกค่ายพร้อมตรวจรุ่นที่ใช้ได้ในปุ่มเดียว ทำงานเบื้องหลังมีแถบความคืบหน้า แก้แชทที่ลบแล้วกลับมาหลังเปิดโปรแกรมใหม่ และจัดคอลัมน์ตัวเลือกโมเดลให้ตรงกัน
-  #758 2026-12-20T18:16:55.648Z commit — internal: ขยับเวอร์ชันเป็น 0.9.39
-  #759 2026-12-20T18:17:11.242Z commit — internal: บันทึกผล commit 0.9.39 ใน LOG
-  #760 2026-12-20T18:43:19.975Z session — ลบ gh CLI ออกจากเครื่อง (binary/config/state/cache + gitconfig credential)
-  #761 2026-12-20T18:47:14.076Z session — ติดตั้ง GitHub Desktop 3.4.13 แบบ user-local (AppImage extracted) + desktop entry + launcher
   #762 2026-12-20T18:50:29.580Z session — ตรวจ release 0.9.39: workflow ล้ม Bad credentials (RELEASE_TOKEN) · push blocked ไม่มี credential
   #763 2026-12-20T18:50:29.787Z commit — internal: บันทึกการลบ gh ติดตั้ง GitHub Desktop และสถานะ blocked ของ release 0.9.39
   #764 2026-12-20T19:01:48.490Z release — Released version 0.9.39
+  #765 2026-12-20T19:01:59.549Z session — ปล่อย v0.9.39: RELEASE_TOKEN ใหม่ (ชื่อเดิม NTAPI release) · rerun Release สำเร็จ · ตรวจ latest.yml/exe/prune · provenance record-release+anchor+verify
+  #766 2026-12-20T19:01:59.755Z commit — internal: บันทึกผลปล่อยรุ่น 0.9.39 และ PROVENANCE
+  #767 2026-12-20T19:53:08.193Z commit — สปอนเซอร์แบบไม่มีลิงก์แสดงได้แต่กดแล้วไม่เปิดอะไร · NTAPI ADS ตรวจไฟล์ media ใน GitHub และลบไฟล์ที่ไม่ได้ใช้ได้ · เพดานรูปต้นฉบับ 30 MB และวิดีโอ 100 MB
+  #768 2026-12-20T19:53:08.542Z commit — internal: ขยับเวอร์ชันเป็น 0.9.40
+  #769 2026-12-20T19:56:13.554Z release — Released version 0.9.40

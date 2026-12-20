@@ -1,3 +1,13 @@
+> ## 2026-12-21 (Ubuntu 26.04) — ปล่อย v0.9.40 (build · เสร็จ · commit dda073a ฟีเจอร์ + 64ff0b0 ขยับเวอร์ชัน · tag v0.9.40 · Release run 50672235553 success)
+> **ผู้ใช้สั่ง:** "ผมให้ session แก้ไขโปรแกรมนิดหน่อย ทำการ commit push build ปล่อย update ได้เลยคับ"
+> **ฟีเจอร์ที่ commit (จาก session อื่น · ตรวจแล้ว):** สปอนเซอร์แบบไม่มีลิงก์แสดงเป็นป้ายเฉย ๆ กดไม่เปิดอะไร (`sponsor.js` normalize/normalizeSlot คง url:'' · `main.js` sponsor:click ไม่นับ/ไม่เปิด · renderer `no-link` · selftest-sponsor/feed +5) · NTAPI ADS: ตรวจไฟล์ `media/` ใน GitHub + ลบไฟล์ที่ไม่ได้ใช้ (ยืนยัน 2 ขั้น · ลบได้เฉพาะที่ sponsor.json ไม่อ้างถึง) · เพดานรูปต้นฉบับ 30 MB, วิดีโอ 100 MB (ADS) · 19 ไฟล์ +760/-31
+> **เทสต์:** `npm test` 162/162 ผ่าน · `check:sara` ok · NTAPI ADS `npm test` 5/5 ผ่าน (helper nvidia ช่วยรัน)
+> **ปล่อย:** bump 0.9.39 → 0.9.40 (`app/package.json`) · tag v0.9.40 ชี้ `c5342a6` · push `HEAD v0.9.40` · Release run 50672235553 **success** ทุก step · published 2026-12-20T19:55:01Z
+> **ตรวจแล้ว:** NTAPI-releases มี **v0.9.40** รุ่นเดียว · assets latest.yml (342 b) + NTAPI-Setup-0.9.40.exe (230,505,893 b) + blockmap (303,994 b) · latest.yml = 0.9.40 · ดาวน์โหลด exe ได้และ sha512 ตรงกับ latest.yml · sha256 `9cc0869f…0784` ตรง digest + release body · prune run 50672430026 success → เหลือ v0.9.40 เดียว ทั้ง 2 รีโป (แท็ก v0.9.39 ถูก prune)
+> **ข้อผิดพลาดที่แก้แล้ว:** commit message รวมงาน NTAPI ADS ไว้บรรทัดเดียวกับสิ่งที่ผู้ใช้เห็น → release notes ที่ generate ขึ้นมาเผยชื่อ ADS (กฎห้ามเปิดเผยงานหลังบ้าน) → PATCH release body เหลือเฉพาะบรรทัดที่ผู้ใช้เห็น (สปอนเซอร์ไม่มีลิงก์) + SHA256 · **บทเรียน: งาน ADS/หลังบ้านให้แยก commit ขึ้นต้น `internal:` เพื่อให้ workflow กรองออก**
+> **provenance:** record-release 0.9.40 + anchor + verify (ดูผลใน LOG)
+> **ยังไม่ได้:** ทดสอบตัวติดตั้งบน Windows จริง · `ntapi-ads-launch.sh` untracked ที่ root ไม่ได้ commit (ไม่ใช่ของงานนี้) · `.pyc` ค้างเดิมไม่แตะ
+
 > ## 2026-12-21 (Ubuntu 26.04) — ปล่อย v0.9.39 สำเร็จ (เสร็จ · commit 9d24234 ฟีเจอร์ + a26a38b ขยับเวอร์ชัน + d8d459f PROVENANCE · tag v0.9.39 · CI run 50662235811 attempt 2 success)
 > **ผู้ใช้สั่ง:** "ปล่อยอัปเดต v0.9.39 ได้เลยคับ"
 > **สาเหตุที่รอบแรกพลาด:** Release run 50662235811 attempt 1 ล้ม step "Publish release assets" = Bad credentials → secret `RELEASE_TOKEN` เก่าใช้ไม่ได้ · ผู้ใช้ล็อกอิน GitHub ในเบราว์เซอร์ NTAPI ให้ ผมสร้าง token ใหม่ชื่อ **NTAPI release** (classic, scopes repo + workflow, หมดอายุ 20 ม.ค. 2027) — ลบ token เก่า "NTAPI release" และ token ที่ผู้ใช้สร้างใหม่ตัวกลางออกก่อน (ใช้ชื่อเดิมซ้ำได้หลังลบตัวเก่า) · อัปเดต secret `RELEASE_TOKEN` ผ่านหน้า Settings/secrets/actions ของ repo NTAPI

@@ -5870,3 +5870,13 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - prune run 50666697495 success → เหลือ v0.9.39 รุ่นเดียว / tag v0.9.39 รุ่นเดียว ทั้ง 2 รีโป
 - provenance: record-release 0.9.39 (seq 764) + anchor + verify OK 764 entries
 - ยังไม่ได้: ทดสอบบน Windows จริง · token ใหม่หมดอายุ 20 ม.ค. 2027
+
+## 2026-12-21 (Ubuntu 26.04) — ปล่อย v0.9.40 (build)
+- commit dda073a: สปอนเซอร์ไม่มีลิงก์ (NTAPI) + NTAPI ADS ตรวจ/ลบไฟล์ media ใน GitHub + เพดานรูป 30MB/วิดีโอ 100MB (ADS) · 19 ไฟล์ 760/31
+- tests: app 162/162 · check:sara ok · ADS 5/5 (helper)
+- bump 0.9.40 (64ff0b0) · tag v0.9.40 (c5342a6) · push HEAD v0.9.40 · Release run 50672235553 success
+- release v0.9.40 published 2026-12-20T19:55:01Z · latest.yml=0.9.40 · exe 230,505,893 b sha512 MATCH · sha256 9cc0869f…0784
+- prune 50672430026 success → เหลือ v0.9.40 รุ่นเดียว (ทั้ง 2 รีโป)
+- แก้ release body: commit message ปนงาน ADS → notes เผย ADS → PATCH body เหลือเฉพาะผู้ใช้เห็น + SHA256; บทเรียน: งาน ADS แยก commit internal:
+- provenance: record-release+anchor+verify (ดู HANDOFF)
+- ยังไม่ได้: ทดสอบบน Windows · ntapi-ads-launch.sh untracked ไม่แตะ · .pyc ไม่แตะ
