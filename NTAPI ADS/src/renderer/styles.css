@@ -254,6 +254,56 @@ input::placeholder, textarea::placeholder { color: #4c556a; }
 .btn.ghost { background: transparent; border-color: var(--line); }
 .btn.danger-text { color: var(--bad); }
 .btn.danger-text:hover { background: rgba(255, 107, 127, .1); border-color: rgba(255, 107, 127, .35); }
+.btn.danger { border-color: rgba(255, 107, 127, .4); background: rgba(255, 107, 127, .12); color: var(--bad); }
+.btn.danger:hover { background: rgba(255, 107, 127, .22); border-color: rgba(255, 107, 127, .6); }
+
+/* ------------------------------------------------- media files on GitHub */
+
+/* A short, scrollable inventory of media/: the tools column is narrow, so a
+   long list must never push the publish button off the screen. */
+.files { display: flex; flex-direction: column; gap: 8px; }
+.files-summary { margin: 0; font-size: 11px; color: var(--muted); }
+.files-empty { margin: 0; font-size: 11px; color: var(--faint); }
+.files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: var(--bg-3);
+  cursor: pointer;
+  font-size: 11px;
+}
+.file-row.is-used { cursor: default; opacity: .72; }
+.file-row input[type="checkbox"] {
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.file-row input[type="checkbox"]:focus { box-shadow: none; }
+.file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.file-size { flex: 0 0 auto; color: var(--faint); font-variant-numeric: tabular-nums; }
+.file-row .badge { flex: 0 0 auto; }
+.files-warn { margin: 0; font-size: 11px; color: var(--warn); overflow-wrap: anywhere; }
+.files-actions { display: flex; flex-direction: column; gap: 6px; }
+.files-confirm { margin: 0; font-size: 11.5px; color: var(--bad); }
+.files-confirm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
 
 .check-result { margin: 0; font-size: 11.5px; color: var(--faint); min-height: 16px; }
 .check-result.ok { color: var(--ok); }

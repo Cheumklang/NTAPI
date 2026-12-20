@@ -118,4 +118,89 @@ check('an empty body still names the status', () => {
   assert.strictEqual(gh.describe(500, ''), 'HTTP 500');
 });
 
+check('parseListing keeps files, skips directories, and maps fields', () => {
+  const body = JSON.stringify([
+    { type: 'file', path: 'media/a.webp', name: 'a.webp', sha: 'aaa', size: 100 },
+    { type: 'dir', path: 'media/sub', name: 'sub' },
+    { type: 'file', path: 'media/b.webp', name: 'b.webp', sha: 'bbb', size: 250 },
+  ]);
+  const out = gh.parseListing(200, body);
+  assert.strictEqual(out.ok, true);
+  assert.deepStrictEqual(out.files, [
+    { path: 'media/a.webp', name: 'a.webp', sha: 'aaa', size: 100 },
+    { path: 'media/b.webp', name: 'b.webp', sha: 'bbb', size: 250 },
+  ]);
+});
+
+check('parseListing 404 is an ok empty list (no media folder yet)', () => {
+  const out = gh.parseListing(404, '{"message":"Not Found"}');
+  assert.strictEqual(out.ok, true);
+  assert.deepStrictEqual(out.files, []);
+});
+
+check('parseListing 500 is not ok and carries the reason', () => {
+  const out = gh.parseListing(500, '{"message":"Internal Server Error"}');
+  assert.strictEqual(out.ok, false);
+  assert.ok(out.error.includes('500'));
+  assert.ok(out.error.includes('Internal Server Error'));
+  assert.deepStrictEqual(out.files, []);
+});
+
+check('parseListing non-array body is not ok', () => {
+  assert.deepStrictEqual(gh.parseListing(200, '{"tree":[]}'), { ok: false, files: [], error: 'unexpected response' });
+});
+
+check('orphanScan marks file and poster used and counts the rest', () => {
+  const feed = {
+    version: 1,
+    slots: [
+      { id: 'a', media: { type: 'image', file: 'media/a.webp' } },
+      { id: 'b', media: { type: 'video', file: 'media/b.mp4', poster: '/media/b-poster.webp' } },
+    ],
+  };
+  const files = [
+    { path: 'media/a.webp', name: 'a.webp', sha: '1', size: 50 },
+    { path: 'media/b.mp4', name: 'b.mp4', sha: '2', size: 500 },
+    { path: 'media/b-poster.webp', name: 'b-poster.webp', sha: '3', size: 40 },
+    { path: 'media/orphan.webp', name: 'orphan.webp', sha: '4', size: 900 },
+  ];
+  const scan = gh.orphanScan(feed, files);
+  assert.strictEqual(scan.filesCount, 4);
+  assert.strictEqual(scan.usedCount, 3);
+  assert.strictEqual(scan.unusedCount, 1);
+  assert.strictEqual(scan.totalBytes, 1490);
+  assert.strictEqual(scan.unusedBytes, 900);
+  assert.deepStrictEqual(scan.missing, []);
+  const byPath = Object.fromEntries(scan.files.map((f) => [f.path, f.used]));
+  assert.strictEqual(byPath['media/a.webp'], true);
+  assert.strictEqual(byPath['media/b.mp4'], true);
+  assert.strictEqual(byPath['media/b-poster.webp'], true);
+  assert.strictEqual(byPath['media/orphan.webp'], false);
+});
+
+check('orphanScan handles null feed and missing references', () => {
+  const scan = gh.orphanScan(null, [
+    { path: 'media/a.webp', name: 'a.webp', sha: '1', size: 10 },
+  ]);
+  assert.strictEqual(scan.unusedCount, 1);
+  assert.strictEqual(scan.unusedBytes, 10);
+  assert.deepStrictEqual(scan.files, [{ path: 'media/a.webp', name: 'a.webp', sha: '1', size: 10, used: false }]);
+  const feed = { version: 1, slots: [{ id: 'x', media: { type: 'image', file: 'media/gone.webp' } }] };
+  const scan2 = gh.orphanScan(feed, []);
+  assert.deepStrictEqual(scan2.missing, ['media/gone.webp']);
+  assert.strictEqual(scan2.filesCount, 0);
+});
+
+check('deletePayload always sends sha, message, and optional branch', () => {
+  const withBranch = gh.deletePayload({ sha: 'abc', branch: 'main' });
+  assert.strictEqual(withBranch.sha, 'abc');
+  assert.strictEqual(withBranch.branch, 'main');
+  assert.strictEqual(withBranch.message, 'sponsor: ลบไฟล์ที่ไม่ได้ใช้');
+  const noBranch = gh.deletePayload({ sha: '', message: 'm' });
+  assert.strictEqual('branch' in noBranch, false);
+  assert.strictEqual(noBranch.sha, '');
+  const emptySha = gh.deletePayload({ branch: 'main' });
+  assert.strictEqual(emptySha.sha, '');
+});
+
 console.log(`${pass} checks passed`);

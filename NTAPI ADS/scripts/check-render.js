@@ -68,6 +68,34 @@ ipcMain.handle('feed:load', () => {
     },
   };
 });
+// The media/ inventory: one file the feed still uses, one orphan. Deleting feeds
+// back into the next scan so the checks can see the list shrink.
+const deletedPaths = [];
+const catalogue = [
+  { path: 'media/existing-one.webp', name: 'existing-one.webp', sha: 's1', size: 78000, used: true },
+  { path: 'media/old-ad.webp', name: 'old-ad.webp', sha: 's2', size: 240000, used: false },
+];
+ipcMain.handle('media:scan', () => {
+  const files = catalogue.filter((f) => !deletedPaths.includes(f.path));
+  const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+  const unused = files.filter((f) => !f.used);
+  return {
+    ok: true,
+    feedExists: true,
+    files,
+    missing: [],
+    totalBytes,
+    unusedBytes: unused.reduce((sum, f) => sum + f.size, 0),
+    usedCount: files.length - unused.length,
+    unusedCount: unused.length,
+  };
+});
+ipcMain.handle('media:delete', (_e, paths) => {
+  const wanted = Array.isArray(paths) ? paths : [];
+  deletedPaths.push(...wanted);
+  const deleted = wanted.map((path) => ({ path, size: 240000 }));
+  return { ok: true, deleted, failed: [], freedBytes: deleted.length * 240000 };
+});
 ipcMain.handle('media:pick', () => ({ ok: false, canceled: true }));
 ipcMain.handle('media:fetch', () => ({ ok: false, error: 'not used' }));
 ipcMain.handle('publish', (_e, payload) => {
@@ -494,6 +522,43 @@ async function main() {
   expect('closing the editor stops the preview clip', closedStops.paused === true, JSON.stringify(closedStops));
   expect('closing the editor leaves no media behind', closedStops.gone === true, JSON.stringify(closedStops));
   expect('closing the editor actually hides the drawer', closedStops.drawerHidden === true, JSON.stringify(closedStops));
+
+  // The GitHub media inventory: scan, tick only the unused file, confirm twice.
+  await js(`document.getElementById('btnScanFiles').click()`);
+  const filesShown = await waitFor(async () => {
+    const out = await js(`({
+      rows: document.querySelectorAll('.file-row').length,
+      usedDisabled: Boolean(document.querySelector('.file-row.is-used input[type="checkbox"]')?.disabled),
+      summary: document.querySelector('.files-summary')?.textContent || ''
+    })`);
+    return out.rows === 2 ? out : null;
+  });
+  expect('scan lists every file in media/', Boolean(filesShown), 'no file rows after scan');
+  if (filesShown) {
+    expect('a file the feed still uses cannot be ticked', filesShown.usedDisabled === true);
+    expect('the summary counts used and unused files', filesShown.summary.includes('1') && filesShown.summary.includes('ใช้อยู่'), filesShown.summary);
+  }
+
+  await js(`(() => {
+    const box = document.querySelector('.file-row:not(.is-used) input[type="checkbox"]');
+    box.click();
+  })()`);
+  await wait(120);
+  const beforeConfirm = await js(`({ btn: Boolean(document.getElementById('btnDeleteFiles')), label: document.getElementById('btnDeleteFiles')?.textContent || '' })`);
+  expect('ticking an unused file enables the delete button', beforeConfirm.btn && !beforeConfirm.label.includes('(0)'), beforeConfirm.label);
+
+  await js(`document.getElementById('btnDeleteFiles').click()`);
+  await wait(120);
+  const confirming = await js(`({ confirmBtn: Boolean(document.getElementById('btnConfirmDelete')), text: document.querySelector('.files-confirm')?.textContent || '' })`);
+  expect('pressing delete first asks for confirmation instead of deleting', confirming.confirmBtn === true && deletedPaths.length === 0, JSON.stringify(confirming));
+
+  await js(`document.getElementById('btnConfirmDelete').click()`);
+  const afterDelete = await waitFor(async () => (deletedPaths.includes('media/old-ad.webp') ? true : null));
+  await wait(200);
+  const remaining = await js(`({ rows: document.querySelectorAll('.file-row').length, status: document.getElementById('status').textContent })`);
+  expect('confirming deletes exactly the ticked file', Boolean(afterDelete) && deletedPaths.length === 1 && deletedPaths[0] === 'media/old-ad.webp', JSON.stringify(deletedPaths));
+  expect('the list refreshes after the delete', remaining.rows === 1, JSON.stringify(remaining));
+  expect('the status reports the delete', remaining.status.includes('ลบแล้ว 1 ไฟล์'), remaining.status);
 
   expect('no console errors after interactions', errors.length === 0, errors.join(' | '));
 

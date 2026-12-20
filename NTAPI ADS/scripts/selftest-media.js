@@ -50,10 +50,18 @@ check('images are checked for bytes and for being decodable', () => {
     media.checkFile({ name: 'a.webp', bytes: 1000, width: 1024, height: 512 }).ok,
     true,
   );
+  // The source file is re-encoded into the frame, so it may be much bigger than
+  // the published WebP cap; it is the source ceiling that applies here.
   assert.strictEqual(
-    media.checkFile({ name: 'a.webp', bytes: feed.MAX_IMAGE_BYTES + 1, width: 10, height: 10 }).reason,
+    media.checkFile({ name: 'a.png', bytes: feed.MAX_IMAGE_BYTES + 1, width: 4000, height: 3000 }).ok,
+    true,
+  );
+  assert.strictEqual(
+    media.checkFile({ name: 'a.png', bytes: feed.MAX_IMAGE_SOURCE_BYTES + 1, width: 10, height: 10 }).reason,
     'image-too-big',
   );
+  // The published image must still fit inside what the reader will download (8 MiB).
+  assert.ok(feed.MAX_IMAGE_BYTES < 8 * 1024 * 1024, 'published cap must stay under the reader cap');
   assert.strictEqual(
     media.checkFile({ name: 'a.webp', bytes: 10, width: 0, height: 0 }).reason,
     'image-unreadable',

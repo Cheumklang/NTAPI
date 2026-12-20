@@ -84,6 +84,38 @@ check('readFeed refuses a slot with no https link', () => {
   assert.strictEqual(sponsor.readFeed({ slots: [slot({ url: 'javascript:alert(1)' })] }), null);
 });
 
+check('readFeed keeps a slot with no link', () => {
+  const out = sponsor.readFeed({ slots: [slot({ url: '' })] });
+  assert.ok(out);
+  assert.strictEqual(out.slots.length, 1);
+  assert.strictEqual(out.slots[0].url, '');
+  assert.strictEqual(out.slots[0].id, 'term24hr-2026-11');
+});
+
+check('readFeed keeps a slot with a whitespace-only link', () => {
+  const out = sponsor.readFeed({ slots: [slot({ url: '   ' })] });
+  assert.ok(out);
+  assert.strictEqual(out.slots[0].url, '');
+});
+
+check('normalizeSlot keeps a slot with no link', () => {
+  const s = sponsor.normalizeSlot(slot({ url: '' }));
+  assert.ok(s);
+  assert.strictEqual(s.url, '');
+});
+
+check('normalizeSlot refuses an invalid non-empty link', () => {
+  assert.strictEqual(sponsor.normalizeSlot(slot({ url: 'http://x.com/' })), null);
+  assert.strictEqual(sponsor.normalizeSlot(slot({ url: 'javascript:alert(1)' })), null);
+  assert.strictEqual(sponsor.normalizeSlot(slot({ url: 'https://intranet/' })), null);
+});
+
+check('normalizeSlot treats a non-string url as missing', () => {
+  const s = sponsor.normalizeSlot(slot({ url: 42 }));
+  assert.ok(s);
+  assert.strictEqual(s.url, '');
+});
+
 check('readFeed refuses unknown media types and svg', () => {
   assert.strictEqual(
     sponsor.readFeed({ slots: [slot({ media: { type: 'image', file: 'media/a.svg' } })] }),

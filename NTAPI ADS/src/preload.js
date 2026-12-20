@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('ads', {
   cfgSave: (config) => ipcRenderer.invoke('cfg:save', config),
   repoCheck: () => ipcRenderer.invoke('repo:check'),
   feedLoad: () => ipcRenderer.invoke('feed:load'),
+  mediaScan: () => ipcRenderer.invoke('media:scan'),
+  mediaDelete: (paths) => ipcRenderer.invoke('media:delete', Array.isArray(paths) ? paths.map((p) => String(p || '')) : []),
   pickMedia: () => ipcRenderer.invoke('media:pick'),
   fetchMedia: (url) => ipcRenderer.invoke('media:fetch', String(url || '')),
   publish: (payload) => ipcRenderer.invoke('publish', payload),
@@ -46,6 +48,7 @@ contextBridge.exposeInMainWorld('adsRules', {
   mediaSize: (ratio) => feed.mediaSize(ratio),
   limits: {
     maxImageBytes: feed.MAX_IMAGE_BYTES,
+    maxImageSourceBytes: feed.MAX_IMAGE_SOURCE_BYTES,
     maxVideoBytes: feed.MAX_VIDEO_BYTES,
     maxVideoSeconds: feed.MAX_VIDEO_SECONDS,
     maxSlots: feed.MAX_SLOTS,

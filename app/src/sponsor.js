@@ -49,17 +49,25 @@ function normalize(raw) {
   const id = cleanText(raw.id);
   if (!id || id.length > 64) return null;
 
+  // A missing, empty or whitespace-only url is still a valid entry — the link
+  // is simply absent (`url: ''`). A non-empty url that is not a public https
+  // address (http:, javascript:, a bare host with no dot) is refused, because
+  // it is handed to the real browser one click later.
   const rawUrl = typeof raw.url === 'string' ? raw.url.trim() : '';
-  let parsed;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    return null;
+  let url = '';
+  if (rawUrl !== '') {
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return null;
+    }
+    if (parsed.protocol !== 'https:') return null;
+    // A bare host with no dot would resolve inside whatever network this machine
+    // is on; a sponsor link is never that.
+    if (!parsed.hostname.includes('.')) return null;
+    url = parsed.href;
   }
-  if (parsed.protocol !== 'https:') return null;
-  // A bare host with no dot would resolve inside whatever network this machine
-  // is on; a sponsor link is never that.
-  if (!parsed.hostname.includes('.')) return null;
 
   const text = raw.text && typeof raw.text === 'object' ? raw.text : {};
   const th = cleanSlot(text.th);
@@ -68,7 +76,7 @@ function normalize(raw) {
   return {
     enabled: true,
     id,
-    url: parsed.href,
+    url,
     text: { th, en: cleanSlot(text.en) || th },
   };
 }
@@ -164,8 +172,20 @@ function normalizeSlot(raw) {
   const file = String(media.file || '');
   const ext = file.includes('.') ? file.split('.').pop().toLowerCase() : '';
   if (!(kind === 'video' ? VIDEO_EXT : IMAGE_EXT).includes(ext)) return null;
-  const url = cleanUrl(raw.url);
-  if (!url) return null;
+  // A sponsor with no link is still a sponsor: a missing, empty or
+  // whitespace-only url is kept as `url: ''` so the slot survives. What is
+  // refused is a link that looks like one but is not a public https URL —
+  // http:, javascript:, a bare hostname without a dot — because that address is
+  // handed to the real browser one click later. An empty input and an invalid
+  // input are different: only the empty one is allowed.
+  const rawUrl = typeof raw.url === 'string' ? raw.url.trim() : '';
+  let url;
+  if (rawUrl === '') {
+    url = '';
+  } else {
+    url = cleanUrl(rawUrl);
+    if (!url) return null;
+  }
 
   const th = cleanSlot(raw.text && raw.text.th);
   if (!th) return null;

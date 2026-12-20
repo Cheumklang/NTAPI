@@ -103,8 +103,21 @@ const MEDIA_H = mediaSize(DEFAULT_RATIO).h;
  * GitHub refuses a single file above 100MB and warns above 50MB. These caps are
  * far below that because a sponsor strip is fetched by every user on every
  * refresh: past a few hundred KB the banner costs more than it earns.
+ *
+ * The published image is re-encoded to a WebP frame, so what reaches the feed
+ * is normally a few hundred KB whatever the source was. The 8MB ceiling here
+ * exists only so a feed can never carry a file the reader would refuse to
+ * download (`MAX_MEDIA_BYTES` in NTAPI is 8 MiB — this stays under it).
  */
-const MAX_IMAGE_BYTES = 1_200_000;
+const MAX_IMAGE_BYTES = 8_000_000;
+
+/**
+ * The file the operator drops in is not what gets published: it is decoded and
+ * re-drawn into the frame first, so its own size matters much less than the
+ * published one. 30MB covers a full-resolution phone photo or a big PNG
+ * screenshot; past that the base64 copy in IPC is the real cost.
+ */
+const MAX_IMAGE_SOURCE_BYTES = 30_000_000;
 
 /**
  * A clip goes to GitHub as-is (this tool has no ffmpeg by design), and GitHub
@@ -267,7 +280,8 @@ function buildFeed(slots, now = new Date()) {
   for (const raw of slots) {
     const slot = normalizeSlot(raw);
     if (!slot) continue;
-    if (!slot.url) continue;
+    // A slot without a link is a plain banner: the sidebar shows it and
+    // clicking it does nothing. The link is optional.
     if (seen.has(slot.id)) continue;
     seen.add(slot.id);
     kept.push(slot);
@@ -289,7 +303,7 @@ function buildFeed(slots, now = new Date()) {
 function readFeed(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const slots = Array.isArray(raw.slots) ? raw.slots : [];
-  const kept = slots.map(normalizeSlot).filter((s) => s && s.url);
+  const kept = slots.map(normalizeSlot).filter(Boolean);
   if (!kept.length) return null;
   return {
     version: 1,
@@ -326,6 +340,7 @@ module.exports = {
   frameSize,
   mediaSize,
   MAX_IMAGE_BYTES,
+  MAX_IMAGE_SOURCE_BYTES,
   MAX_VIDEO_BYTES,
   MAX_POSTER_BYTES,
   MAX_VIDEO_SECONDS,

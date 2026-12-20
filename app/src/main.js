@@ -9364,6 +9364,10 @@ ipcMain.handle('sponsor:click', async (_e, rawId) => {
       return bundled && bundled.id === String(rawId || '') ? bundled : null;
     })();
   if (!slot) return { ok: false };
+  // A slot with no link is shown, but it is not a link: a click on it is not
+  // counted and no browser is opened. Applies to feed slots and the bundled
+  // sponsor alike, since both resolve to the same shape above.
+  if (!slot.url) return { ok: false };
 
   const clicks = sponsorClicks(slot.id) + 1;
   try {

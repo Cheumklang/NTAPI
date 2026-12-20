@@ -565,6 +565,11 @@ body {
 .sponsor-card:hover { background: var(--bg-3); border-color: var(--line); }
 .sponsor-card:active { transform: translateY(1px); }
 .sponsor-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* A sponsor with no url is shown but cannot be opened: no pointer cursor, no
+   arrow, no hover surface. */
+.sponsor-card.no-link { cursor: default; }
+.sponsor-card.no-link:hover { background: transparent; border-color: transparent; }
+.sponsor-card.no-link .sponsor-text::after { content: ''; }
 .sponsor-label {
   font-size: 10.5px;
   text-transform: uppercase;

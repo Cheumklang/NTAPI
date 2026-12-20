@@ -11486,10 +11486,14 @@ function paintSponsor() {
   el('sponsorLabel').textContent = text.label;
   el('sponsorText').textContent = text.title;
   const card = el('sponsorCard');
+  const hasUrl = Boolean(slot.url);
   // The arrow after the text is CSS decoration, so the accessible name has to be
-  // spelled out here or it would be announced as "greater than".
+  // spelled out here or it would be announced as "greater than". A sponsor with
+  // no url is shown but is not a link, so the accessible name never promises a
+  // page will open and the tooltip stays empty.
   card.setAttribute('aria-label', `${text.label}: ${text.title}`);
-  card.title = slot.url;
+  card.title = hasUrl ? slot.url : '';
+  card.classList.toggle('no-link', !hasUrl);
   wrap.hidden = false;
   paintSponsorMedia(slot);
   updateSponsorSoundButton(slot);
@@ -11555,7 +11559,7 @@ function scheduleSponsorRotation() {
 
 el('sponsorCard').addEventListener('click', () => {
   const slot = sponsor && sponsor.slots ? sponsor.slots[sponsorSlotIndex] : null;
-  if (!slot) return;
+  if (!slot || !slot.url) return;
   api.sponsorClick(slot.id).catch(() => {});
 });
 

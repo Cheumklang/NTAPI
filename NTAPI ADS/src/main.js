@@ -295,6 +295,111 @@ ipcMain.handle('feed:load', async () => {
   }
 });
 
+/** What the media/ folder holds, what the feed still points at, and what is orphaned. */
+ipcMain.handle('media:scan', async () => {
+  const config = readConfig();
+  if (!cfgLib.tokenLooksReal(config.token)) return { ok: false, error: 'ยังไม่ได้ใส่ token ที่ถูกต้อง' };
+  try {
+    const res = await apiFetch(config, gh.contentsUrl(config, 'sponsor.json'));
+    const parsed = gh.parseContents(res.status, res.text);
+    if (parsed.error) return { ok: false, error: parsed.error };
+    let feed = null;
+    if (parsed.exists) {
+      let raw = null;
+      try {
+        raw = JSON.parse(parsed.text);
+      } catch {
+        return { ok: false, error: 'sponsor.json ใน repo อ่านไม่ได้ (JSON พัง)' };
+      }
+      feed = feedLib.readFeed(raw);
+    }
+    const listRes = await apiFetch(config, gh.contentsUrl(config, 'media'));
+    const listing = gh.parseListing(listRes.status, listRes.text);
+    if (!listing.ok) return { ok: false, error: listing.error };
+    const scan = gh.orphanScan(feed, listing.files);
+    return {
+      ok: true,
+      feedExists: Boolean(feed),
+      files: scan.files,
+      missing: scan.missing,
+      totalBytes: scan.totalBytes,
+      unusedBytes: scan.unusedBytes,
+      usedCount: scan.usedCount,
+      unusedCount: scan.unusedCount,
+    };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+/** Delete orphan media files from the repo; never touch a file the live feed still references. */
+ipcMain.handle('media:delete', async (_e, rawPaths) => {
+  const config = readConfig();
+  if (!cfgLib.tokenLooksReal(config.token)) return { ok: false, error: 'ยังไม่ได้ใส่ token ที่ถูกต้อง' };
+  const deleted = [];
+  const failed = [];
+  let freedBytes = 0;
+  try {
+    const paths = Array.from(
+      new Set((Array.isArray(rawPaths) ? rawPaths : []).map((p) => String(p || '')).filter((p) => p)),
+    );
+    if (!paths.length) return { ok: false, error: 'ไม่ได้เลือกไฟล์', deleted: [], failed: [] };
+    for (const p of paths) {
+      // Only plain media/ file names: no `..`, no absolute paths, no subfolders.
+      if (!/^media\/[A-Za-z0-9._-]+$/.test(p) || p.includes('..')) {
+        return { ok: false, error: 'path ไม่ถูกต้อง', deleted: [], failed: [] };
+      }
+    }
+    // Re-read sponsor.json so a file re-published seconds ago is not deleted.
+    let feed = null;
+    const res = await apiFetch(config, gh.contentsUrl(config, 'sponsor.json'));
+    const parsed = gh.parseContents(res.status, res.text);
+    if (!parsed.error && parsed.exists) {
+      let raw = null;
+      try {
+        raw = JSON.parse(parsed.text);
+      } catch {
+        raw = null;
+      }
+      feed = feedLib.readFeed(raw);
+    }
+    const referenced = new Set();
+    if (feed) {
+      // With no files on disk, every referenced path is reported as missing.
+      for (const ref of gh.orphanScan(feed, []).missing) referenced.add(ref);
+    }
+    const listRes = await apiFetch(config, gh.contentsUrl(config, 'media'));
+    const listing = gh.parseListing(listRes.status, listRes.text);
+    if (!listing.ok) return { ok: false, error: listing.error, deleted, failed };
+    const byPath = new Map();
+    for (const f of listing.files) byPath.set(f.path, f);
+    for (const p of paths) {
+      if (referenced.has(p)) {
+        failed.push({ path: p, error: 'ไฟล์นี้ยังถูกใช้อยู่' });
+        continue;
+      }
+      const cur = byPath.get(p);
+      if (!cur) {
+        failed.push({ path: p, error: 'ไม่พบไฟล์ใน repo' });
+        continue;
+      }
+      const delRes = await apiFetch(config, gh.contentsUrl(config, p), {
+        method: 'DELETE',
+        body: JSON.stringify(gh.deletePayload({ sha: cur.sha, branch: config.branch, message: `sponsor: ลบไฟล์ที่ไม่ได้ใช้ ${p}` })),
+      });
+      if (delRes.ok) {
+        deleted.push({ path: p, size: cur.size });
+        freedBytes += Number(cur.size) || 0;
+      } else {
+        failed.push({ path: p, error: gh.describe(delRes.status, delRes.text) });
+      }
+    }
+    return { ok: failed.length === 0, deleted, failed, freedBytes };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err), deleted, failed };
+  }
+});
+
 ipcMain.handle('media:pick', async () => {
   const res = await dialog.showOpenDialog(win, {
     title: 'เลือกรูปหรือวิดีโอ',

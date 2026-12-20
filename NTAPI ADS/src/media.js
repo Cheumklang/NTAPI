@@ -8,7 +8,7 @@
  */
 
 const {
-  MAX_IMAGE_BYTES,
+  MAX_IMAGE_SOURCE_BYTES,
   MAX_VIDEO_BYTES,
   MAX_VIDEO_SECONDS,
   MAX_POSTER_BYTES,
@@ -66,9 +66,10 @@ function checkFile({ name, bytes, width, height, seconds }) {
   if (!mime) return { ok: false, reason: 'unsupported-type' };
 
   if (kind === 'image') {
-    // An image is re-encoded to 1024x512 WebP before upload, so the source size
-    // only has to survive being decoded into a canvas once.
-    if (Number(bytes) > MAX_IMAGE_BYTES) return { ok: false, reason: 'image-too-big' };
+    // An image is re-encoded to a WebP frame before upload, so the source size
+    // only has to survive being decoded into a canvas once. The published
+    // WebP has its own cap (`MAX_IMAGE_BYTES`), checked after encoding.
+    if (Number(bytes) > MAX_IMAGE_SOURCE_BYTES) return { ok: false, reason: 'image-too-big' };
     if (Number(width) <= 0 || Number(height) <= 0) return { ok: false, reason: 'image-unreadable' };
     return { ok: true, kind, mime };
   }

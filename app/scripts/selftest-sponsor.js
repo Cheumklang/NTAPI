@@ -53,6 +53,16 @@ check('the shipped sponsor config is valid', normalize(config) !== null);
 const ok = normalize(good());
 check('a valid entry survives', ok && ok.enabled === true && ok.id === 'term24hr');
 check('the url is normalised through URL()', ok && ok.url === 'https://www.term24hr.in.th/');
+const noUrl = normalize({ ...good(), url: '' });
+check('an empty url survives as url: ""', noUrl && noUrl.url === '');
+check('a whitespace-only url survives as url: ""', (() => {
+  const n = normalize({ ...good(), url: '   ' });
+  return n && n.url === '';
+})());
+check('a non-string url is treated as missing', (() => {
+  const n = normalize({ ...good(), url: 42 });
+  return n && n.url === '';
+})());
 check('english falls back to thai when absent', ok && ok.text.en.label === ok.text.th.label);
 
 // Anything we cannot vouch for has to disappear, not be guessed at.
@@ -62,7 +72,6 @@ check('http is rejected', normalize({ ...good(), url: 'http://www.term24hr.in.th
 check('javascript: is rejected', normalize({ ...good(), url: 'javascript:alert(1)' }) === null);
 check('file: is rejected', normalize({ ...good(), url: 'file:///C:/Windows' }) === null);
 check('a bare host with no dot is rejected', normalize({ ...good(), url: 'https://intranet/' }) === null);
-check('garbage instead of a url is rejected', normalize({ ...good(), url: 42 }) === null);
 check('no id means no strip', normalize({ ...good(), id: '   ' }) === null);
 check('an over-long id is rejected', normalize({ ...good(), id: 'x'.repeat(65) }) === null);
 check('thai text is required', normalize({ ...good(), text: {} }) === null);

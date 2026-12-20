@@ -76,6 +76,19 @@ check('http and javascript links are refused', () => {
   assert.strictEqual(feed.normalizeSlot(slot({ url: 'https://localhost/' })).url, '');
 });
 
+check('a slot without a link is kept: a plain banner, url empty', () => {
+  for (const blank of ['', '   ', undefined, null]) {
+    const out = feed.normalizeSlot(slot({ url: blank }));
+    assert.ok(out, `slot with url=${JSON.stringify(blank)} must survive normalizeSlot`);
+    assert.strictEqual(out.url, '');
+  }
+  const built = feed.buildFeed([slot({ url: '' })]);
+  assert.ok(built && built.slots.length === 1, 'buildFeed must publish a slot with no link');
+  const read = feed.readFeed({ slots: [slot({ url: '' })] });
+  assert.ok(read && read.slots.length === 1, 'readFeed must keep a slot with no link');
+  assert.strictEqual(read.slots[0].url, '');
+});
+
 check('unknown media extension is refused outright', () => {
   assert.strictEqual(feed.normalizeSlot(slot({ media: { type: 'image', file: 'media/a.svg' } })), null);
   assert.strictEqual(feed.normalizeSlot(slot({ media: { type: 'image', file: 'media/a.exe' } })), null);

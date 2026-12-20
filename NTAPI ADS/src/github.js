@@ -109,6 +109,88 @@ function publishPlan(feed, files) {
   return steps;
 }
 
+function parseListing(status, body) {
+  // The Contents API answers a directory with an array of entries; a missing
+  // folder (no media/ yet) is 404, which is fine — there is nothing to scan.
+  if (status === 404) return { ok: true, files: [] };
+  if (status < 200 || status >= 300) return { ok: false, files: [], error: describe(status, body) };
+  const data = typeof body === 'string' ? safeJson(body) : body;
+  if (!Array.isArray(data)) return { ok: false, files: [], error: 'unexpected response' };
+  const files = [];
+  for (const entry of data) {
+    if (!entry || entry.type !== 'file') continue;
+    // Submodules and symlinks can look like files but have no downloadable sha.
+    files.push({
+      path: String(entry.path || ''),
+      name: String(entry.name || ''),
+      sha: String(entry.sha || ''),
+      size: Number(entry.size) || 0,
+    });
+  }
+  return { ok: true, files };
+}
+
+/** Strips a leading slash so `/media/a.webp` and `media/a.webp` match the same file. */
+function stripRef(ref) {
+  return String(ref || '').replace(/^\/+/, '');
+}
+
+/**
+ * Flags every file in `media/` that no slot still references. A feed may be
+ * absent (nothing published yet) and slots may lack media entirely.
+ *
+ * `missing` is the flip side: paths the feed points at that no longer exist in
+ * the repo, so an operator can see dangling references alongside orphans.
+ */
+function orphanScan(feed, files) {
+  const byPath = new Map();
+  let totalBytes = 0;
+  for (const file of (files || [])) {
+    if (!file || !file.path) continue;
+    const size = Number(file.size) || 0;
+    byPath.set(file.path, { path: file.path, name: file.name || '', sha: file.sha || '', size, used: false });
+    totalBytes += size;
+  }
+  const referenced = new Set();
+  const slots = (feed && Array.isArray(feed.slots) ? feed.slots : []);
+  for (const slot of slots) {
+    if (!slot || !slot.media) continue;
+    for (const key of ['file', 'poster']) {
+      const ref = stripRef(slot.media && slot.media[key]);
+      if (!ref) continue;
+      referenced.add(ref);
+      const hit = byPath.get(ref);
+      if (hit) hit.used = true;
+    }
+  }
+  const missing = [...referenced].filter((ref) => !byPath.has(ref));
+  const outFiles = [];
+  let usedCount = 0;
+  let unusedCount = 0;
+  let unusedBytes = 0;
+  for (const f of byPath.values()) {
+    outFiles.push(f);
+    if (f.used) {
+      usedCount += 1;
+    } else {
+      unusedCount += 1;
+      unusedBytes += f.size;
+    }
+  }
+  return { files: outFiles, missing, totalBytes, unusedBytes, usedCount, unusedCount, filesCount: outFiles.length };
+}
+
+function deletePayload({ sha, message, branch }) {
+  // Deleting requires the current sha; it is always sent (unlike putPayload,
+  // which omits it for brand-new files).
+  const body = {
+    message: message || 'sponsor: ลบไฟล์ที่ไม่ได้ใช้',
+    sha: String(sha || ''),
+    ...(branch ? { branch } : {}),
+  };
+  return body;
+}
+
 module.exports = {
   API,
   encodeBase64,
@@ -117,7 +199,10 @@ module.exports = {
   repoUrl,
   headers,
   parseContents,
+  parseListing,
+  orphanScan,
   putPayload,
+  deletePayload,
   describe,
   safeJson,
   publishPlan,

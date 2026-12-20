@@ -123,6 +123,14 @@
       <section class="tools-group grow">
         <h2 class="tools-head">คลังบน GitHub</h2>
         <button type="button" class="btn wide" id="btnLoad">ดึงโฆษณาที่เผยแพร่แล้ว</button>
+        <!--
+          Files sitting in the repo's media/ folder that sponsor.json no longer
+          mentions are dead weight on GitHub. The list is filled after pressing
+          the button; deleting is only offered for files the live feed does not
+          reference, and always asks for a second click.
+        -->
+        <button type="button" class="btn wide" id="btnScanFiles">ตรวจไฟล์ใน GitHub</button>
+        <div class="files" id="mediaFiles" hidden></div>
         <p class="tools-hint" id="repoSummary">—</p>
       </section>
 

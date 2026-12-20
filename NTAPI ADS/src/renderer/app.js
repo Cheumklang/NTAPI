@@ -30,6 +30,13 @@ const state = {
   slots: [],
   openId: '',
   busy: false,
+  // Files on GitHub: the last scan, the paths ticked for deletion, and the two
+  // gates that keep a delete from firing by accident (confirm click, busy lock).
+  mediaScan: null,
+  selectedPaths: new Set(),
+  scanBusy: false,
+  deleteBusy: false,
+  confirmDelete: false,
 };
 
 /* -------------------------------- small utils ------------------------------ */
@@ -69,7 +76,8 @@ function setStatus(kind, text, detail = '') {
 
 const REASONS = {
   'unsupported-type': 'ชนิดไฟล์ไม่รองรับ (รับ webp/png/jpg/gif หรือ mp4/webm)',
-  'image-too-big': `รูปใหญ่เกิน ${bytesLabel(LIMITS.maxImageBytes)}`,
+  'image-too-big': `รูปใหญ่เกิน ${bytesLabel(LIMITS.maxImageSourceBytes)}`,
+  'image-encode-too-big': `แปลงเป็น WebP แล้วยังใหญ่เกิน ${bytesLabel(LIMITS.maxImageBytes)}`,
   'image-unreadable': 'เปิดรูปไม่ได้',
   'video-too-big': `วิดีโอใหญ่เกิน ${bytesLabel(LIMITS.maxVideoBytes)}`,
   'video-too-long': `วิดีโอยาวเกิน ${LIMITS.maxVideoSeconds} วินาที`,
@@ -243,6 +251,9 @@ async function ingestImage(slot, name, base64) {
     [0.92, 0.85, 0.75, 0.62],
     ratio,
   );
+  // The last quality step is a floor, not a promise: a draft whose final WebP
+  // is still over the reader's download cap would be refused after upload.
+  if (encoded.bytes > LIMITS.maxImageBytes) throw new Error(reasonText('image-encode-too-big'));
 
   slot.media = {
     ...slot.media,
@@ -341,6 +352,14 @@ function fileToBase64(file) {
     reader.onerror = () => reject(new Error('อ่านไฟล์ไม่ได้'));
     reader.readAsDataURL(file);
   });
+}
+
+/** Clears the GitHub file list (used when the repo/token changes). */
+function resetMediaScan() {
+  state.mediaScan = null;
+  state.selectedPaths = new Set();
+  state.confirmDelete = false;
+  if ($('mediaFiles')) renderMediaFiles();
 }
 
 /** After any ingest the media is new: repaint exactly the parts that show it. */
@@ -481,7 +500,7 @@ function paintCard(slot) {
   meta.replaceChildren();
   meta.appendChild(el('span', { class: 'badge muted', text: R.ratioOf(slot.media.ratio) }));
   if (!slot.media.previewUrl) meta.appendChild(el('span', { class: 'badge warn', text: 'ยังไม่มีไฟล์' }));
-  if (!slot.url) meta.appendChild(el('span', { class: 'badge warn', text: 'ยังไม่มีลิงก์' }));
+  if (!slot.url) meta.appendChild(el('span', { class: 'badge muted', text: 'ไม่ใส่ลิงก์' }));
   paintCardThumb(card, slot);
 }
 
@@ -810,12 +829,12 @@ function buildFields(slot) {
     ]),
   );
 
-  // --- 2 · where a click goes. Cannot be published without it.
+  // --- 2 · where a click goes. Optional: an empty link is a banner with no click.
   const urlInput = textInput(slot.url, (v) => {
     slot.url = v.trim();
     paintCard(slot);
   }, { field: 'url', placeholder: 'https://...' });
-  fields.appendChild(section('2 · ลิงก์ปลายทาง', [urlInput], 'ต้องเป็น https เท่านั้น'));
+  fields.appendChild(section('2 · ลิงก์ปลายทาง', [urlInput], 'ไม่ใส่ก็ได้ · ถ้าใส่ต้องเป็น https เท่านั้น'));
 
   // --- 3 · the frame. Height in the sidebar follows from this.
   fields.appendChild(section('อัตราส่วนกรอบ', [ratioRow(slot)], 'NTAPI สูงตามกรอบที่สูงที่สุดในชุดนี้'));
@@ -942,6 +961,9 @@ async function saveConfig() {
     ? `บันทึก token ไว้แล้ว (${masked.tokenHint}) — เว้นว่างถ้าไม่เปลี่ยน`
     : 'ยังไม่มี token';
   $('repoSummary').textContent = `${masked.owner}/${masked.repo} · ${masked.branch}`;
+  // A different repo or branch is a different folder: the old file list and any
+  // tick on it would point at the wrong place.
+  resetMediaScan();
   setStatus('ok', 'บันทึกการตั้งค่าแล้ว');
 }
 
@@ -991,12 +1013,200 @@ async function loadFeed() {
   setStatus('ok', `โหลดแล้ว ${state.slots.length} ใบ`, res.feed.updated ? `แก้ล่าสุด ${res.feed.updated}` : '');
 }
 
+/* ---------------------------- files on GitHub ----------------------------- */
+
+/**
+ * Draws the media/ inventory. Used files are shown but cannot be ticked: the
+ * live sponsor.json points at them, and removing one would break that banner on
+ * every machine. Only unreferenced files get a checkbox.
+ */
+function renderMediaFiles() {
+  const host = $('mediaFiles');
+  const scan = state.mediaScan;
+  host.replaceChildren();
+  if (!scan) {
+    host.hidden = true;
+    return;
+  }
+  host.hidden = false;
+
+  const files = Array.isArray(scan.files) ? scan.files : [];
+  if (!files.length) {
+    host.appendChild(
+      el('p', {
+        class: 'files-empty',
+        text: scan.feedExists ? 'ยังไม่มีไฟล์มีเดียใน repo' : 'ยังไม่มี sponsor.json ใน repo',
+      }),
+    );
+  } else {
+    host.appendChild(
+      el('p', {
+        class: 'files-summary',
+        text: `ใช้อยู่ ${scan.usedCount} ไฟล์ · ไม่ได้ใช้ ${scan.unusedCount} ไฟล์ (${bytesLabel(scan.unusedBytes)})`,
+      }),
+    );
+    const list = el('div', { class: 'files-list', role: 'group', 'aria-label': 'ไฟล์ใน media/' });
+    for (const file of files) {
+      const row = el('label', { class: `file-row${file.used ? ' is-used' : ''}` });
+      const box = el('input', { type: 'checkbox' });
+      box.disabled = Boolean(file.used);
+      box.checked = !file.used && state.selectedPaths.has(file.path);
+      box.addEventListener('change', () => {
+        if (box.checked) state.selectedPaths.add(file.path);
+        else state.selectedPaths.delete(file.path);
+        // Changing the selection cancels a pending confirmation: the count the
+        // user was about to agree to is no longer the count on screen.
+        state.confirmDelete = false;
+        paintFileActions();
+      });
+      row.appendChild(box);
+      row.appendChild(el('span', { class: 'file-name', text: file.name || file.path, title: file.path }));
+      row.appendChild(el('span', { class: 'file-size', text: bytesLabel(file.size) }));
+      row.appendChild(
+        el('span', { class: `badge ${file.used ? 'muted' : 'warn'}`, text: file.used ? 'ใช้อยู่' : 'ไม่ได้ใช้' }),
+      );
+      list.appendChild(row);
+    }
+    host.appendChild(list);
+  }
+
+  const missing = Array.isArray(scan.missing) ? scan.missing : [];
+  if (missing.length) {
+    host.appendChild(
+      el('p', { class: 'files-warn', text: `sponsor.json อ้างถึงไฟล์ที่ไม่มีใน repo: ${missing.join(', ')}` }),
+    );
+  }
+
+  host.appendChild(el('div', { class: 'files-actions', id: 'fileActions' }));
+  paintFileActions();
+}
+
+/** The delete button, or the two-click confirmation once it has been pressed. */
+function paintFileActions() {
+  const actions = $('fileActions');
+  if (!actions || !state.mediaScan) return;
+  actions.replaceChildren();
+  const files = Array.isArray(state.mediaScan.files) ? state.mediaScan.files : [];
+  const unused = files.filter((f) => !f.used);
+  const chosen = unused.filter((f) => state.selectedPaths.has(f.path));
+  if (!unused.length) return;
+
+  if (state.confirmDelete && chosen.length) {
+    const total = chosen.reduce((sum, f) => sum + (Number(f.size) || 0), 0);
+    actions.appendChild(
+      el('p', { class: 'files-confirm', text: `ลบถาวร ${chosen.length} ไฟล์ (${bytesLabel(total)})? กู้คืนไม่ได้` }),
+    );
+    const row = el('div', { class: 'files-confirm-row' });
+    const yes = el('button', { type: 'button', class: 'btn danger', id: 'btnConfirmDelete', text: 'ยืนยันลบ' });
+    yes.disabled = state.deleteBusy;
+    const no = el('button', { type: 'button', class: 'btn ghost', text: 'ยกเลิก' });
+    yes.addEventListener('click', () => deleteSelectedFiles());
+    no.addEventListener('click', () => {
+      state.confirmDelete = false;
+      paintFileActions();
+    });
+    row.appendChild(yes);
+    row.appendChild(no);
+    actions.appendChild(row);
+    return;
+  }
+
+  const del = el('button', {
+    type: 'button',
+    class: 'btn wide danger-text',
+    id: 'btnDeleteFiles',
+    text: `ลบไฟล์ที่เลือก (${chosen.length})`,
+  });
+  del.disabled = !chosen.length || state.deleteBusy;
+  del.addEventListener('click', () => {
+    if (!chosen.length) return;
+    state.confirmDelete = true;
+    paintFileActions();
+  });
+  actions.appendChild(del);
+}
+
+/**
+ * Asks the repo what is in media/ and which of those files sponsor.json still
+ * points at. `quiet` keeps the status line alone (used after a delete, where the
+ * delete's own result is the message the user needs to read).
+ */
+async function scanMedia({ quiet = false } = {}) {
+  if (state.scanBusy) return;
+  state.scanBusy = true;
+  state.confirmDelete = false;
+  $('btnScanFiles').disabled = true;
+  if (!quiet) setStatus('busy', 'กำลังตรวจไฟล์ใน GitHub...');
+  try {
+    const res = await api.mediaScan();
+    if (!res || !res.ok) {
+      resetMediaScan();
+      if (!quiet) setStatus('bad', 'ตรวจไฟล์ไม่ได้', (res && res.error) || '');
+      return;
+    }
+    state.mediaScan = res;
+    // A tick survives a rescan only if the file is still there and still unused.
+    const allowed = new Set((res.files || []).filter((f) => !f.used).map((f) => f.path));
+    state.selectedPaths = new Set([...state.selectedPaths].filter((p) => allowed.has(p)));
+    renderMediaFiles();
+    if (!quiet) {
+      setStatus(
+        'ok',
+        `ใช้อยู่ ${res.usedCount} ไฟล์ · ไม่ได้ใช้ ${res.unusedCount} ไฟล์`,
+        `รวม ${bytesLabel(res.totalBytes)} · ลบได้ ${bytesLabel(res.unusedBytes)}`,
+      );
+    }
+  } catch (err) {
+    if (!quiet) setStatus('bad', 'ตรวจไฟล์ไม่ได้', err instanceof Error ? err.message : String(err));
+  } finally {
+    state.scanBusy = false;
+    $('btnScanFiles').disabled = false;
+  }
+}
+
+/** Deletes the ticked (unused) files, one by one, then rescans the folder. */
+async function deleteSelectedFiles() {
+  if (state.deleteBusy) return;
+  const paths = [...state.selectedPaths];
+  if (!paths.length) return;
+  state.deleteBusy = true;
+  paintFileActions();
+  setStatus('busy', 'กำลังลบไฟล์บน GitHub...', `${paths.length} ไฟล์`);
+  let kind = 'ok';
+  let text = '';
+  let detail = '';
+  try {
+    const res = await api.mediaDelete(paths);
+    const deleted = (res && res.deleted) || [];
+    const failed = (res && res.failed) || [];
+    state.confirmDelete = false;
+    if (res && res.ok) {
+      text = `ลบแล้ว ${deleted.length} ไฟล์`;
+      detail = `คืนพื้นที่ ${bytesLabel(res.freedBytes || 0)}`;
+    } else {
+      kind = 'bad';
+      const firstFail = failed[0] ? `${failed[0].path}: ${failed[0].error}` : '';
+      text = deleted.length ? `ลบได้ ${deleted.length} ไฟล์ · ล้มเหลว ${failed.length}` : 'ลบไม่สำเร็จ';
+      detail = (res && res.error) || firstFail;
+    }
+    for (const file of deleted) state.selectedPaths.delete(file.path);
+  } catch (err) {
+    kind = 'bad';
+    text = 'ลบไม่สำเร็จ';
+    detail = err instanceof Error ? err.message : String(err);
+  } finally {
+    state.deleteBusy = false;
+  }
+  await scanMedia({ quiet: true });
+  setStatus(kind, text, detail);
+}
+
 function publishPayload() {
   const usable = usableSlots();
   if (!usable.length) throw new Error('ยังไม่มีโฆษณาที่เปิดใช้');
   for (const slot of usable) {
     if (!slot.id) throw new Error('ทุกใบต้องมี id');
-    if (!/^https:\/\/[^\s]+\.[^\s]+/i.test(slot.url)) throw new Error(`ลิงก์ของ "${slot.id}" ต้องเป็น https`);
+    if (slot.url && !/^https:\/\/[^\s]+\.[^\s]+/i.test(slot.url)) throw new Error(`ลิงก์ของ "${slot.id}" ต้องเป็น https`);
     if (!slot.text.th.title) throw new Error(`"${slot.id}" ยังไม่มีชื่อ TH`);
     const m = slot.media;
     if (!m.file && !m.base64 && !m.sourcePath && !m.sourceBase64) {
@@ -1049,6 +1259,9 @@ async function publish() {
     // The published media is now the source of truth; reload so the previews
     // point at the CDN copy instead of the bytes in this window's memory.
     await loadFeed();
+    // A publish can orphan the previous creative; refresh the file list if the
+    // operator had it open. `await` so the publish status still lands last.
+    if (state.mediaScan) await scanMedia({ quiet: true });
   } catch (err) {
     setStatus('bad', 'อัปโหลดไม่สำเร็จ', err instanceof Error ? err.message : String(err));
   } finally {
@@ -1075,6 +1288,7 @@ $('tokenLink').addEventListener('click', () => {
 $('btnSaveCfg').addEventListener('click', saveConfig);
 $('btnCheckRepo').addEventListener('click', checkRepo);
 $('btnLoad').addEventListener('click', loadFeed);
+$('btnScanFiles').addEventListener('click', () => scanMedia());
 $('btnPublish').addEventListener('click', publish);
 
 $('muteSwitch').addEventListener('click', () => {
