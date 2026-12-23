@@ -5908,3 +5908,9 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 ## 2026-12-23 (Ubuntu 26.04) — FreePi key ใช้งานได้แล้ว
 - แถวโมเดลตามรายการที่อ่านได้ ไม่ตามแผนตอนเริ่ม · ✕ เก่าจากผลตรวจแบบไม่มีคีย์ถูกซ่อน · ผู้ใช้ตรวจ deepseek-v4.1-flash ได้ ✓
 - ยังไม่ commit
+
+## 2026-12-23 (Ubuntu 26.04) — ปล่อย v0.9.42 รวมงาน session อื่นหลายจุด
+- รวมการแก้ไขจาก session อื่นเข้ารุ่น 0.9.42
+- bump 0.9.41 → 0.9.42 · tag v0.9.42 (b003239) · push HEAD v0.9.42 · Release run 51252668907 success
+- NTAPI-releases: v0.9.42 published · latest.yml=0.9.42 · exe 230,479,048 b · prune success → เหลือ v0.9.42 เดียว
+- provenance: record-release 0.9.42 (seq 782) + anchor + verify OK

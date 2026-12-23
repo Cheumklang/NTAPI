@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-23T01:48:37.604Z
-entries 774
-head_hash b04696855c9c811aca8254ddc4b18a2ad5f56e5290917ccd9b716e4a4f55e8fc
-git aa918c4c771a9a92e0cec097995ac8a050797332
+updated 2026-12-23T05:08:00.129Z
+entries 782
+head_hash 2990caf0f96dcd4435d65e373ba8a4b2217dafd2ccf36e6a95a725ce79f75f01
+git b0032395b1370db8d2d52e20a631c24e955a00a2
 
 latest entries:
-  #767 2026-12-20T19:53:08.193Z commit — สปอนเซอร์แบบไม่มีลิงก์แสดงได้แต่กดแล้วไม่เปิดอะไร · NTAPI ADS ตรวจไฟล์ media ใน GitHub และลบไฟล์ที่ไม่ได้ใช้ได้ · เพดานรูปต้นฉบับ 30 MB และวิดีโอ 100 MB
-  #768 2026-12-20T19:53:08.542Z commit — internal: ขยับเวอร์ชันเป็น 0.9.40
-  #769 2026-12-20T19:56:13.554Z release — Released version 0.9.40
-  #770 2026-12-20T19:56:13.921Z session — ปล่อย v0.9.40: commit สปอนเซอร์ไม่มีลิงก์+ADS media inventory · bump · tag · Release success · แก้ release body · prune เหลือรุ่นเดียว
-  #771 2026-12-20T19:56:14.109Z commit — internal: บันทึกผลปล่อยรุ่น 0.9.40 และ PROVENANCE
-  #772 2026-12-23T01:43:56.295Z commit — แก้ free-pi ตรวจสอบและอัปเดตเวอร์ชันไคลเอนต์เองเมื่อเซิร์ฟเวอร์ยกขั้นต่ำ แก้ 426 upgrade_required โดยไม่ต้องรอ build ใหม่
-  #773 2026-12-23T01:43:56.686Z commit — internal: ขยับเวอร์ชันเป็น 0.9.41
-  #774 2026-12-23T01:48:37.491Z release — Released version 0.9.41
+  #775 2026-12-23T01:48:38.034Z session — แก้ 426 free-pi ให้โปรแกรมเช็ค+ซ่อมเวอร์ชันเอง (polling + เอาเงื่อนไข plan.freePi ออก) · ปล่อย v0.9.41 · ตรวจ release/prune/sha512 ตรงหมด
+  #776 2026-12-23T01:48:38.393Z commit — internal: บันทึกผลปล่อยรุ่น 0.9.41 และ PROVENANCE
+  #777 2026-12-23T03:24:52.230Z session — แก้ undo ไม่ให้ข้อความกลับหลังเปิดใหม่ (ntapi-undo), ล้าง limitFailure หลังย้อน, ตรวจ 426 FreePi และ session 2131
+  #778 2026-12-23T03:45:21.975Z session — FreePi: ลบ login เปลี่ยนเป็น API key (inference.freepi.ai, ตรวจผ่าน chat), ลบ ads/meter/client-version, การ์ดคีย์แบบ Zro, selftest-freepi-api 10 PASS
+  #779 2026-12-23T05:00:11.790Z session — FreePi: แถวโมเดลตามคีย์ที่ใส่ระหว่างเปิดแอป, แก้ ✕ จากผลตรวจเก่า, ผู้ใช้ยืนยัน deepseek-v4.1-flash ใช้ได้
+  #780 2026-12-23T05:04:05.096Z commit — ปล่อย v0.9.42: รวมงาน session อื่นหลายจุด
+  #781 2026-12-23T05:04:09.394Z commit — internal: ขยับเวอร์ชันเป็น 0.9.42
+  #782 2026-12-23T05:08:00.068Z release — Released version 0.9.42
