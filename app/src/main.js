@@ -267,7 +267,7 @@ const userProfile = require('./user-profile');
 const chatFolder = require('./chat-folder');
 const chatHistory = require('./chat-history');
 const { createChatGuard } = require('./chat-guard');
-const { isUpgradeRequired: isUpgradeRequiredText, resolveClientVersionFloor, shouldAttemptUpgradeRetry } = require('./client-version');
+const { detectClientVersion, isUpgradeRequired: isUpgradeRequiredText, resolveClientVersionFloor, shouldAttemptUpgradeRetry, upgradedClientVersion } = require('./client-version');
 let clientVersionReady = Promise.resolve();
 const { normalize: normalizeSponsor } = require('./sponsor');
 const sponsorFeed = require('./sponsor-feed');
@@ -10203,6 +10203,22 @@ app.whenReady().then(async () => {
   clientVersionReady = resolveClientVersionFloor({
     baseUrl: process.env.FREEPI_BASE_URL || 'https://api.freepi.ai',
   }).catch(() => {});
+
+  // Re-adopt the client version the backend accepts at intervals, so a build
+  // cut months ago never keeps sending a version the backend has started
+  // rejecting after it raises `min`. Users never see 426 upgrade_required and
+  // never have to wait for a new build. Best effort: silent failures, and the
+  // adopted version only ever moves up.
+  setInterval(async () => {
+    try {
+      const baseUrl = process.env.FREEPI_BASE_URL || 'https://api.freepi.ai';
+      const next = await upgradedClientVersion({
+        baseUrl,
+        sent: detectClientVersion({ env: process.env }),
+      });
+      if (next) process.env.FREEPI_CLIENT_VERSION = next;
+    } catch {}
+  }, 5 * 60 * 1000).unref?.();
 
   /*
    * The window comes before the SDK, and before anything that can be slow.

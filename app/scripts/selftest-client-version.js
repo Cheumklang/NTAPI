@@ -236,6 +236,24 @@ function fakeFetch(body, { status = 200 } = {}) {
     check('an undefined attempt time is treated as never', shouldAttemptUpgradeRetry(undefined, now) === true);
   }
 
+  /* ------------------------------------------------------- background polling ----------------------------- */
+
+  {
+    const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
+    check('main polls the backend client version in the background', /setInterval[\s\S]{0,500}?upgradedClientVersion/.test(main));
+    check('the background poll never keeps the process alive', /setInterval[\s\S]{0,500}?\.unref\?\.\(\)/.test(main));
+  }
+
+  {
+    const bridge = fs.readFileSync(path.join(__dirname, '..', 'src', 'ntapi-bridge.js'), 'utf8');
+    const section = bridge.slice(
+      bridge.indexOf('async function refreshClientVersion()'),
+      bridge.indexOf('async function refreshFreePiCatalog()')
+    );
+    check('free-pi client-version refresh is not gated on the free plan', !/!plan\.freePi/.test(section));
+    check('free-pi client-version refresh still requires auth and piApi', /!auth \|\| !piApi/.test(section));
+  }
+
   if (failed) {
     console.error(`\n${failed} check(s) failed`);
     process.exit(1);

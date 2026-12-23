@@ -3850,10 +3850,14 @@ const providerApiExtension = providerApiAccess.length
    * so this exists for the case where a *newer* CLI appeared on disk while the
    * app was open, and for re-reading what the backend just published.
    *
+   * Gated on `auth` (we have credentials to send), not on the free plan: the
+   * client version is a protocol issue, so it must be fixable even when the
+   * free-pi catalog row is not currently selected.
+   *
    * Returns the version now in use, or null when nothing changed.
    */
   async function refreshClientVersion() {
-    if (!plan.freePi || !piApi) return null;
+    if (!auth || !piApi) return null;
     const before = currentClientVersion();
     const next = await upgradedClientVersion({ baseUrl, sent: before });
     if (!next) return before;
