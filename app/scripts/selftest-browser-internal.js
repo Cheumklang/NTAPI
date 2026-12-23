@@ -325,6 +325,48 @@ function makeExtension() {
   check('key dispatches named key and reports pressed', keyRes.pressed === 'Enter' && keyRes.tabId === 1, JSON.stringify(keyRes));
   check('key sends keyDown and keyUp', state.commands.filter((c) => c.method === 'Input.dispatchKeyEvent').length >= 2);
 
+  // --- agent pointer overlay (the built-in browser draws where the agent acts,
+  // the same feedback the Chrome extension gives) -----------------------------
+  {
+    const exprOf = (c) => String((c.params && c.params.expression) || '');
+    const pointerAt = (from) => state.commands.slice(from).filter((c) => c.method === 'Runtime.evaluate' && /__point\s*\(/.test(exprOf(c)));
+    const overlayAt = (from) => state.commands.slice(from).filter((c) => c.method === 'Runtime.evaluate' && /const ID = '__ntapi_overlay'/.test(exprOf(c)));
+    const shown = (pts, kind) => pts.length > 0 && new RegExp(`__point\\(\\s*50\\s*,\\s*60\\s*,\\s*["']${kind}["']`).test(exprOf(pts[pts.length - 1]));
+
+    const hoverMark = state.commands.length;
+    await router.call('hover', { tab: 1, selector: '#send' });
+    const hoverPts = pointerAt(hoverMark);
+    check('hover draws the agent pointer at the target', shown(hoverPts, 'hover'), JSON.stringify(hoverPts.map(exprOf)));
+    const hoverOverlay = overlayAt(hoverMark);
+    check('the overlay is installed before the pointer moves', hoverOverlay.length > 0 && hoverPts.length > 0 && state.commands.indexOf(hoverOverlay[0]) < state.commands.indexOf(hoverPts[0]));
+    check('the pointer overlay is not moved by the real mouse API', !state.commands.slice(hoverMark).some((c) => c.method === 'Runtime.evaluate' && /__point\s*\(/.test(exprOf(c)) && /Input\.dispatchMouseEvent/.test(exprOf(c))));
+
+    const clickMark = state.commands.length;
+    await router.call('click', { tab: 1, selector: '#send' });
+    check('click draws the agent pointer before pressing', shown(pointerAt(clickMark), 'click'), JSON.stringify(pointerAt(clickMark).map(exprOf)));
+    const firstPress = state.commands.slice(clickMark).find((c) => c.method === 'Input.dispatchMouseEvent' && c.params && c.params.type === 'mousePressed');
+    const clickPoint = pointerAt(clickMark)[0];
+    check('the pointer is drawn before the real click lands', Boolean(firstPress && clickPoint) && state.commands.indexOf(clickPoint) < state.commands.indexOf(firstPress));
+
+    const doubleMark = state.commands.length;
+    await router.call('click', { tab: 1, selector: '#send', clickCount: 2 });
+    check('double-click labels the pointer as double', shown(pointerAt(doubleMark), 'double'), JSON.stringify(pointerAt(doubleMark).map(exprOf)));
+
+    const rightMark = state.commands.length;
+    await router.call('click', { tab: 1, selector: '#send', button: 'right' });
+    check('right-click labels the pointer as right', shown(pointerAt(rightMark), 'right'), JSON.stringify(pointerAt(rightMark).map(exprOf)));
+
+    const dragMark = state.commands.length;
+    await router.call('drag', { tab: 1, selector: '#send', toSelector: '#send' });
+    const dragPts = pointerAt(dragMark);
+    const dragExpr = dragPts.length ? exprOf(dragPts[dragPts.length - 1]) : '';
+    check('drag draws the pointer and its destination', shown(dragPts, 'drag') && /__point\(\s*50\s*,\s*60\s*,\s*["']drag["'][^)]*,\s*50\s*,\s*60\s*\)/.test(dragExpr), dragExpr);
+
+    const fillMark = state.commands.length;
+    await router.call('fill', { tab: 1, fields: [{ selector: '#name', value: 'abc' }] });
+    check('typing in a field shows the pointer there', shown(pointerAt(fillMark), 'type'), JSON.stringify(pointerAt(fillMark).map(exprOf)));
+  }
+
   // --- console, network, userStop events ---
   const win = windows[0];
   win.pageView.webContents.debugger.emit('Runtime.consoleAPICalled', { type: 'error', args: [{ value: 'boom' }] });

@@ -141,6 +141,9 @@ const answer = (stopReason = 'stop') => async () => ({ role: 'assistant', stopRe
   const status = store.status(keyNow);
   check('the saved results come back for the same key', status['google||gemini-a']?.ok === true && status['google||gemini-b']?.error === 'no access', JSON.stringify(status));
   check('a changed key sees none of them', Object.keys(store.status((p) => (p === 'google' ? KEY_B : ''))).length === 0);
+  // A result saved with no key has an empty fingerprint: it must not show as the status of a provider with no key.
+  store.record([{ provider: 'free-pi', id: 'old-426', fp: '', ok: false, at: 500, error: '426 unofficial client' }]);
+  check('a result saved with no key is never shown', store.status((p) => (p === 'free-pi' ? '' : '')).hasOwnProperty('free-pi||old-426') === false);
   const onDisk = fs.readFileSync(file, 'utf8');
   check('the key itself is never written to the file', !onDisk.includes(KEY_A) && !onDisk.includes(KEY_B));
   const reopened = createProbeStore(file).status(keyNow);

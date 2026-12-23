@@ -1,6 +1,5 @@
 'use strict';
 
-
 const { app, BrowserWindow, WebContentsView, ipcMain, dialog, nativeTheme, shell, clipboard, safeStorage: electronSafeStorage, Notification, globalShortcut, Menu, screen, session } = require('electron');
 
 /*
@@ -73,7 +72,6 @@ if (process.argv.includes('--ntapi-splash')) {
 }
 
 const { migrateUserDataDir } = require('./user-data-migration');
-const freepiPaths = require('./freepi-paths');
 
 app.setName('NTAPI');
 // The profile folder is named after the app, and it holds the key that
@@ -267,7 +265,8 @@ const userProfile = require('./user-profile');
 const chatFolder = require('./chat-folder');
 const chatHistory = require('./chat-history');
 const { createChatGuard } = require('./chat-guard');
-const { detectClientVersion, isUpgradeRequired: isUpgradeRequiredText, resolveClientVersionFloor, shouldAttemptUpgradeRetry, upgradedClientVersion } = require('./client-version');
+const { isUpgradeRequired: isUpgradeRequiredText } = require('./client-version');
+const { checkFreePiKey } = require('./freepi-api');
 let clientVersionReady = Promise.resolve();
 const { normalize: normalizeSponsor } = require('./sponsor');
 const sponsorFeed = require('./sponsor-feed');
@@ -643,20 +642,6 @@ function resolveDataRoot() {
 
 const DATA_ROOT = resolveDataRoot();
 
-// FreePi login belongs to the profile, not the machine: every profile keeps
-// its own token and guest session under its data root instead of reading the
-// CLI's shared ~/.free-pi/agent/credentials.json.
-bridge.setAgentDir(freepiPaths.appAgentDir(DATA_ROOT));
-// Installs that already had profiles before this change must not be signed out
-// by the upgrade: copy the old machine-wide token into every existing profile
-// once, then delete the shared copy. Each profile is independent from then on.
-if (ACTIVE_PROFILE_ID && ACCOUNTS_ROOT) {
-  try {
-    profileAccounts.migrateLegacyFreePiLoginToProfiles(ACCOUNTS_ROOT, os.homedir());
-  } catch {}
-}
-
-
 /**
  * The Coarena key is per-machine state, never part of prefs.json: it is
  * encrypted by the OS through safeStorage and stays in the main process. The
@@ -664,6 +649,7 @@ if (ACTIVE_PROFILE_ID && ACCOUNTS_ROOT) {
  */
 const coarenaKeys = createProviderKeyStore({ dir: DATA_ROOT, safeStorage, fileName: 'coarena.json' });
 const zroKeys = createProviderKeyStore({ dir: DATA_ROOT, safeStorage, fileName: 'zro.json' });
+const freePiKeys = createProviderKeyStore({ dir: DATA_ROOT, safeStorage, fileName: 'freepi.json' });
 const nvidiaKeys = createProviderKeyStore({ dir: DATA_ROOT, safeStorage, fileName: 'nvidia.json' });
 const tokenharborKeys = createProviderKeyStore({
   dir: DATA_ROOT,
@@ -1308,7 +1294,6 @@ function externalBrowserMode() {
   return typeof prefs.external === 'string' ? prefs.external : 'read-only';
 }
 
-
 // Other programs may change a page or move a file, but every such action asks the
 // person first. Nothing is remembered: a yes covers that one action and no other.
 let externalWritePending = false;
@@ -1913,7 +1898,6 @@ function appendBrowserStopAudit(browserTabId, chatTabId) {
   } catch {}
 }
 
-
 /** Path of the app's own MCP config, next to the rest of the data. */
 function mcpConfigPath() {
   return path.join(DATA_ROOT, 'mcp.json');
@@ -2344,7 +2328,6 @@ function localWorkspaceFor(dir, fallback = null) {
   return fallback;
 }
 
-
 /** Move every file from one history folder into another, never overwriting. */
 function mergeSessionDir(from, to) {
   fs.mkdirSync(to, { recursive: true });
@@ -2531,19 +2514,6 @@ async function listSessions(cwd) {
 }
 
 /**
- * Ask the bridge to move to a client version the backend will accept, after it
- * answered 426 `upgrade_required`. Best effort: a failure here must never mask
- * the original error the user is about to read.
- */
-async function refreshFreePiClientVersion(tabId, tab) {
-  const handle = tab && tab.handle;
-  if (!handle || typeof handle.refreshClientVersion !== 'function') return;
-  const next = await handle.refreshClientVersion();
-  if (!next) return;
-  sendTab(tabId, 'agent:clientVersion', { version: next });
-}
-
-/**
  * Store the free-tier names a Coarena 402 named. Returns the merged list when
  * something new was learned, null when it was already known — so the caller can
  * skip a repaint that would change nothing.
@@ -2592,21 +2562,7 @@ function reportTabError(tabId, raw) {
   // turn" only when it was reported while this same prompt was running.
   if (tab) tab.lastError = { key: dedupe, at: now, seq: tab.promptSeq || 0 };
 
-  // A 426 `upgrade_required` is the backend rejecting our version header, not a
-  // problem with the user's message. When the installed CLI — or the `min` the
-  // backend just published — is newer than what we sent, re-register the
-  // provider with the refreshed header and let the user press Send once. This
-  // is only attempted once per tab so a genuine mismatch cannot loop.
   const upgrade = isUpgradeRequiredText(raw);
-  // Remembered so the Retry button can refresh the version before it sends:
-  // pressing it must fix the cause, not repeat the rejected request. Set outside
-  // the cooldown too — a 426 that lands before the next refresh is still the
-  // reason that attempt has to refresh first.
-  if (upgrade && tab) tab.upgradeFailure = true;
-  if (upgrade && tab && shouldAttemptUpgradeRetry(tab.upgradeRetryAt)) {
-    tab.upgradeRetryAt = now;
-    refreshFreePiClientVersion(tabId, tab).catch(() => {});
-  }
   // `key` is the translatable version of `text`: the renderer shows the message
   // in the language the user picked, and falls back to `text` when it has no
   // translation for a raw provider sentence.
@@ -4137,6 +4093,8 @@ async function attachTab(tabId, manager, cwd) {
     // Provider folders the model picker was left closed, so a folded Coarena
     // stays folded after a restart.
     collapsedProviders: Array.isArray(readPrefs().collapsedProviders) ? readPrefs().collapsedProviders : null,
+    // FreePi's API key (freepi.ai/dashboard/api): the whole sign-in now.
+    freePiKey: freePiKeys.read(),
     // Zro's key works the same way; its catalog is static and DeepSeek-only.
     zroKey: zroKeys.read(),
     // NVIDIA's catalog is text-only and re-resolved against /v1/models.
@@ -4550,7 +4508,6 @@ function syncSkillsToTabs(found, roots) {
     }, null);
   }
 }
-
 
 function deriveName(messages, cwd) {
   for (const m of messages || []) {
@@ -5586,6 +5543,7 @@ function summarizeTarget(tabId) {
     tokenharbor: tokenharborKeys,
     tokenrouter: tokenrouterKeys,
     zro: zroKeys,
+    freepi: freePiKeys,
     anthropic: anthropicKeys,
     google: googleKeys,
     openai: openaiKeys,
@@ -5701,6 +5659,15 @@ function applyCoarenaKeyToTabs(key) {
     label: 'Coarena',
     key,
     apply: (handle, next) => handle.applyCoarenaKey(next),
+  });
+}
+
+function applyFreePiKeyToTabs(key) {
+  return applyKeyToTabs({
+    provider: 'freepi',
+    label: 'FreePi',
+    key,
+    apply: (handle, next) => handle.applyFreePiKey(next),
   });
 }
 
@@ -5861,6 +5828,7 @@ function keyHealth() {
   return unreadableProviders([
     { provider: 'coarena', status: coarenaKeys.status() },
     { provider: 'zro', status: zroKeys.status() },
+    { provider: 'freepi', status: freePiKeys.status() },
     { provider: 'nvidia', status: nvidiaKeys.status() },
     { provider: 'tokenharbor', status: tokenharborKeys.status() },
     { provider: 'tokenrouter', status: tokenrouterKeys.status() },
@@ -5967,6 +5935,37 @@ ipcMain.handle('zro:clearKey', async () => {
   }
   const applied = await applyZroKeyToTabs(null);
   return { ok: true, status: zroKeys.status(), applied };
+});
+
+/** FreePi: the API key from freepi.ai/dashboard/api is the sign-in. */
+ipcMain.handle('freepi:status', () => freePiKeys.status());
+
+ipcMain.handle('freepi:setKey', async (_e, { key } = {}) => {
+  const raw = String(key || '').trim();
+  if (!raw) return { ok: false, status: freePiKeys.status(), error: 'Enter a FreePi API key first.' };
+  // A refused key is rejected before anything touches the disk. An unreachable API is
+  // not a wrong key: save it and mark it unverified.
+  const check = await checkFreePiKey(raw);
+  if (!check.ok && !check.offline) {
+    return { ok: false, status: freePiKeys.status(), error: check.error };
+  }
+  try {
+    freePiKeys.save(raw);
+    const applied = await applyFreePiKeyToTabs(raw);
+    return { ok: true, status: freePiKeys.status(), unverified: Boolean(check.offline || check.unverified), applied };
+  } catch (err) {
+    return { ok: false, status: freePiKeys.status(), error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+ipcMain.handle('freepi:clearKey', async () => {
+  try {
+    freePiKeys.clear();
+  } catch (err) {
+    return { ok: false, status: freePiKeys.status(), error: err instanceof Error ? err.message : String(err) };
+  }
+  const applied = await applyFreePiKeyToTabs(null);
+  return { ok: true, status: freePiKeys.status(), applied };
 });
 
 /**
@@ -6908,6 +6907,7 @@ ipcMain.handle('google:clearKey', async () => {
 const PROVIDER_REFRESH = {
   coarena: { store: coarenaKeys, apply: applyCoarenaKeyToTabs, label: 'Coarena' },
   zro: { store: zroKeys, apply: applyZroKeyToTabs, label: 'Zro' },
+  freepi: { store: freePiKeys, apply: applyFreePiKeyToTabs, label: 'FreePi' },
   nvidia: { store: nvidiaKeys, apply: applyNvidiaKeyToTabs, label: 'NVIDIA' },
   tokenharbor: { store: tokenharborKeys, apply: applyTokenHarborKeyToTabs, label: 'Token Harbor' },
   tokenrouter: { store: tokenrouterKeys, apply: applyTokenRouterKeyToTabs, label: 'TokenRouter' },
@@ -8323,14 +8323,7 @@ async function retryTurn(id, tab, automatic = false) {
   tab.busy = true;
   sendTab(id, 'agent:busy', { busy: true });
 
-  // A 426 is a client-version problem, not a spent allowance: refresh the
-  // version the backend now demands before the retry goes out, so pressing the
-  // button fixes the cause instead of repeating the same rejected request.
-  if (tab.upgradeFailure) {
-    await refreshFreePiClientVersion(id, tab).catch(() => {});
-    tab.upgradeFailure = false;
-    tab.upgradeRetryAt = 0;
-  }
+
 
   // Retrying a turn that spent its whole budget thinking must not re-send the
   // same doomed request: make room first, so the retry has an answer to give.
@@ -8392,14 +8385,21 @@ ipcMain.handle('session:undo', async (_e, tabId) => {
     ok: false,
     reason: err instanceof Error ? err.message : String(err),
   }));
-  if (res.ok) afterHistoryChange(tid);
+  // The failure the undone turn drew must not be drawn again: it is no longer in the chat.
+  if (res.ok) {
+    tab.limitFailure = null;
+    afterHistoryChange(tid);
+  }
   return res;
 });
 
 ipcMain.handle('session:redo', async (_e, { tabId, entryId } = {}) => {
   const { tabId: tid, tab } = tabFor(tabId);
   const res = await tab.handle.redo(entryId).catch(() => ({ ok: false, reason: 'error' }));
-  if (res.ok) afterHistoryChange(tid);
+  if (res.ok) {
+    tab.limitFailure = null;
+    afterHistoryChange(tid);
+  }
   return res;
 });
 
@@ -8862,35 +8862,7 @@ ipcMain.handle('ads:open', async (_e, url) => {
  * instead. Every rotation asks the backend for a fresh ad and reports the
  * impression, because that is what displaying a new creative means.
  */
-ipcMain.handle('ads:rotate', async (_e, { tabId, auto = false } = {}) => {
-  const tab = tabs.get(tabId || activeTabId);
-  if (!tab || typeof tab.handle.rotateAd !== 'function') return { ok: false, reason: 'no-tab' };
-  // The ads backend is a FreePi endpoint; asking it while a Coarena model is
-  // active would fetch a banner that can never be attached to a turn.
-  if (!tabIsFreePi(tab)) return { ok: false, reason: 'provider' };
-  if (tab.busy) return { ok: false, reason: 'busy' };
-  if (!win || win.isDestroyed() || !win.isFocused() || win.isMinimized()) {
-    return { ok: false, reason: 'not-focused' };
-  }
-  if (tab.adRotating) return { ok: false, reason: 'rotating' };
-
-  const now = Date.now();
-  if (auto && tab.adAt && now - tab.adAt < 58_000) return { ok: false, reason: 'fresh' };
-  if (!auto && tab.adManualAt && now - tab.adManualAt < 8_000) {
-    return { ok: false, reason: 'cooldown' };
-  }
-
-  tab.adRotating = true;
-  if (!auto) tab.adManualAt = now;
-  try {
-    const shown = await tab.handle.rotateAd();
-    return { ok: Boolean(shown) };
-  } catch (err) {
-    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
-  } finally {
-    tab.adRotating = false;
-  }
-});
+ipcMain.handle('ads:rotate', async () => ({ ok: false, reason: 'no-ads' }));
 
 /*
  * USD → THB for the cost line. Asked for only when a paid figure is about to be
@@ -8899,377 +8871,11 @@ ipcMain.handle('ads:rotate', async (_e, { tabId, auto = false } = {}) => {
  */
 ipcMain.handle('fx:usdThb', async () => fetchUsdThb());
 
-ipcMain.handle('usage:fetch', async () => {
-  // Same endpoint free-pi-cli's own usage tool calls: GET /me/stats
-  try {
-    const baseUrl = bridge.resolveBaseUrl();
-    const jwt = await fs.promises
-      .readFile(bridge.getCredentialsPath(), 'utf8')
-      .then((r) => JSON.parse(r).token);
-    const res = await fetch(`${baseUrl}/me/stats`, {
-      headers: { authorization: `Bearer ${jwt}` },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
-    return { ok: true, data: await res.json() };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-});
+ipcMain.handle('usage:fetch', async () => ({
+  ok: false,
+  error: 'FreePi usage is not shown with an API key.',
+}));
 
-/**
- * Who this profile is signed in as. Each local profile keeps its own token in
- * `<data root>/freepi-agent/credentials.json`, so another person signing in on
- * the same computer never shares or replaces this login.
- */
-ipcMain.handle('account:status', async () => {
-  const credPath = bridge.getCredentialsPath();
-  let jwt = '';
-  try {
-    jwt = JSON.parse(await fs.promises.readFile(credPath, 'utf8')).token || '';
-  } catch {}
-
-  const result = {
-    credentialsPath: credPath,
-    credentialsDir: path.dirname(credPath),
-    home: os.homedir(),
-    hasToken: Boolean(jwt),
-    guest: null,
-    lane: null,
-    credits: null,
-    email: null,
-    error: null,
-  };
-
-  if (!jwt) return result;
-
-  try {
-    const baseUrl = bridge.resolveBaseUrl();
-    const res = await fetch(`${baseUrl}/me/stats`, {
-      headers: { authorization: `Bearer ${jwt}` },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) {
-      result.error = `HTTP ${res.status}`;
-      return result;
-    }
-    const data = await res.json();
-    result.guest = Boolean(data.guest);
-    result.lane = data.lane ?? null;
-    result.credits = data.remaining_credits_today ?? null;
-    result.email = data.email ?? data.user?.email ?? null;
-    result.allowance = data.allowance_credits ?? null;
-    result.bonus = data.bonus_wallet_credits ?? data.premium_credits ?? null;
-  } catch (err) {
-    result.error = err instanceof Error ? err.message : String(err);
-  }
-  return result;
-});
-
-/**
- * Free a stale session on the free-pi account — the same endpoint the CLI's
- * /close-other-session calls. Lets a user escape `concurrent_session` (the
- * account allows 4 running sessions; closed tabs still count server-side).
- */
-ipcMain.handle('account:resetSession', async () =>
-  resetNtapiSession({
-    credentialsPath: bridge.getCredentialsPath(),
-    baseUrl: bridge.resolveBaseUrl(),
-  })
-);
-
-/** Open a terminal so the user can run free-pi-cli's own sign-in flow. */
-ipcMain.handle('account:signIn', async () => {
-  // Already signed in? Refresh instead of opening a second terminal window.
-  try {
-    const jwt = JSON.parse(
-      await fs.promises.readFile(bridge.getCredentialsPath(), 'utf8')
-    ).token;
-    if (jwt) {
-      const res = await fetch(`${bridge.resolveBaseUrl()}/me`, {
-        headers: { authorization: `Bearer ${jwt}` },
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.ok) return { ok: true, alreadySignedIn: true };
-    }
-  } catch {}
-
-  try {
-    const cli = await findFreePiCli();
-    if (!cli) {
-      return {
-        ok: false,
-        error:
-          'free-pi-cli is not installed. Run: npm i -g free-pi-cli',
-      };
-    }
-    // Give the CLI its own home under this profile's data root, so the token
-    // it writes there cannot land in the shared ~/.free-pi or another profile.
-    const cliHome = path.join(DATA_ROOT, 'freepi-cli-home');
-    const cliTokenPath = freepiPaths.legacyCredentialsPath(cliHome);
-    fs.mkdirSync(cliHome, { recursive: true });
-    await fs.promises.rm(cliTokenPath, { force: true });
-    const cliEnv = { ...process.env, HOME: cliHome, USERPROFILE: cliHome };
-    // Launch in a real terminal: the CLI needs a TTY for its login flow.
-    // Run it with node explicitly. Handing a .js file to `start` lets Windows
-    // open it with Windows Script Host, which fails with "Invalid character".
-    // `/c` (not `/k`) closes the console as soon as the CLI exits.
-    const cmd =
-      process.platform === 'win32'
-        ? `start "free-pi login" cmd /c node "${cli}"`
-        : `x-terminal-emulator -e node ${cli} || gnome-terminal -- node ${cli}`;
-    require('node:child_process').exec(cmd, { windowsHide: false, env: cliEnv }, () => {});
-    watchCliLogin(bridge.getCredentialsPath(), cliTokenPath);
-    return { ok: true, cli };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-});
-
-/** Copy the token the terminal CLI wrote for this profile into our store. */
-function watchCliLogin(credentialsPath, cliTokenPath) {
-  const startedAt = Date.now();
-  const timer = setInterval(async () => {
-    let token = '';
-    try {
-      token = JSON.parse(fs.readFileSync(cliTokenPath, 'utf8')).token || '';
-    } catch {}
-    if (token) {
-      clearInterval(timer);
-      try {
-        await bridge.saveJwt(credentialsPath, token);
-        sendAuthStatus({ status: 'done' });
-      } catch {
-        sendAuthStatus({ status: 'error', message: 'Signed in, but the token could not be saved.', code: 'save' });
-      }
-      return;
-    }
-    if (Date.now() - startedAt > 15 * 60 * 1000) clearInterval(timer);
-  }, 1000);
-  if (typeof timer.unref === 'function') timer.unref();
-}
-
-/** Delete this profile's stored token so the next start signs in fresh. */
-ipcMain.handle('account:signOut', async () => {
-  const credPath = bridge.getCredentialsPath();
-  try {
-    await fs.promises.rm(credPath, { force: true });
-    await fs.promises.rm(freepiPaths.legacyCredentialsPath(path.join(DATA_ROOT, 'freepi-cli-home')), { force: true });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-});
-
-/* --------------------------- browser sign-in ---------------------------
- * Same GitHub connect flow free-pi-cli uses, but rendered inside the window:
- *   POST /auth/connect/start -> confirm code + browser link
- *   POST /auth/connect/poll  -> pending / token
- * The token is saved straight to credentials.json and never sent to the
- * renderer. If this flow fails, "Use terminal instead" still works.
- */
-
-const AUTH_TIMEOUT_MS = 15000;
-const AUTH_CONSENT_VERSION = '4';
-let loginFlow = null;
-
-function sendAuthStatus(payload) {
-  send('auth:status', payload);
-}
-
-function clientReport() {
-  try {
-    const o = Intl.DateTimeFormat().resolvedOptions();
-    return {
-      ...(o.timeZone ? { timezone: o.timeZone } : {}),
-      ...(o.locale ? { locale: o.locale } : {}),
-    };
-  } catch {
-    return {};
-  }
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function authFailure(message, code = null) {
-  if (loginFlow) loginFlow = null;
-  sendAuthStatus({ status: 'error', message, code });
-}
-
-async function pollLoginFlow(flow) {
-  const baseUrl = bridge.resolveBaseUrl();
-  const credentialsPath = bridge.getCredentialsPath();
-  let waitSeconds = flow.interval;
-  let networkFailures = 0;
-
-  while (!flow.cancelled && Date.now() < flow.expiresAt) {
-    if (loginFlow !== flow) return;
-    let res;
-    try {
-      res = await fetch(`${baseUrl}/auth/connect/poll`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          session_id: flow.sessionId,
-          poll_secret: flow.pollSecret,
-          ...clientReport(),
-        }),
-        signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-      });
-      networkFailures = 0;
-    } catch {
-      networkFailures += 1;
-      if (networkFailures >= 6) {
-        authFailure('Could not reach free-pi. Check your connection.', 'network');
-        return;
-      }
-      await sleep(Math.max(waitSeconds, 5) * 1000);
-      continue;
-    }
-
-    if (loginFlow !== flow) return;
-    const body = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      if (res.status === 403 && body.code === 'denied') {
-        authFailure('Sign-in was denied in the browser.', 'denied');
-        return;
-      }
-      if (res.status === 410 && body.code === 'expired') {
-        authFailure('The sign-in code expired. Try again.', 'expired');
-        return;
-      }
-      if (body.code === 'consent_required') {
-        authFailure('free-pi needs consent. Use “Use terminal” once to finish signing in.', 'consent');
-        return;
-      }
-      authFailure(body.message || `Sign-in failed (HTTP ${res.status}).`);
-      return;
-    }
-
-    if (typeof body.token === 'string' && body.token) {
-      try {
-        await bridge.saveJwt(credentialsPath, body.token);
-      } catch {
-        authFailure('Signed in, but the token could not be saved.', 'save');
-        return;
-      }
-      if (loginFlow === flow) loginFlow = null;
-      sendAuthStatus({ status: 'done' });
-      return;
-    }
-
-    if (body.code === 'consent_required') {
-      authFailure('free-pi needs consent. Use “Use terminal” once to finish signing in.', 'consent');
-      return;
-    }
-
-    if (body.status === 'pending') {
-      sendAuthStatus({ status: 'pending', opened: body.opened === true });
-      if (typeof body.retry_after === 'number' && body.retry_after > waitSeconds) {
-        waitSeconds = body.retry_after;
-      }
-    }
-    await sleep(waitSeconds * 1000);
-  }
-
-  if (!flow.cancelled && loginFlow === flow) {
-    authFailure('The sign-in code expired. Try again.', 'expired');
-  }
-}
-
-ipcMain.handle('auth:start', async () => {
-  // Already signed in? Never start a second login.
-  try {
-    const jwt = JSON.parse(await fs.promises.readFile(bridge.getCredentialsPath(), 'utf8')).token;
-    if (jwt) {
-      const res = await fetch(`${bridge.resolveBaseUrl()}/me`, {
-        headers: { authorization: `Bearer ${jwt}` },
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.ok) return { ok: true, alreadySignedIn: true };
-    }
-  } catch {}
-
-  if (loginFlow) {
-    loginFlow.cancelled = true;
-    loginFlow = null;
-  }
-
-  let body;
-  try {
-    const res = await fetch(`${bridge.resolveBaseUrl()}/auth/connect/start`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-freepi-signin-exp': '1',
-      },
-      body: JSON.stringify({
-        consent_version: AUTH_CONSENT_VERSION,
-        client: { os: process.platform, cli_version: bridge.CLIENT_VERSION },
-      }),
-      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-    });
-    body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      return { ok: false, error: body.message || `Sign-in failed (HTTP ${res.status}).` };
-    }
-  } catch (err) {
-    return {
-      ok: false,
-      error: `Could not reach free-pi: ${err instanceof Error ? err.message : String(err)}`,
-    };
-  }
-
-  let connectUrl;
-  try {
-    connectUrl = new URL(String(body.connect_url || ''));
-  } catch {
-    return { ok: false, error: 'The sign-in service returned an invalid link.' };
-  }
-  if (connectUrl.protocol !== 'https:' || !body.session_id || !body.poll_secret || !body.confirm_code) {
-    return { ok: false, error: 'The sign-in service returned an incomplete response.' };
-  }
-
-  loginFlow = {
-    sessionId: String(body.session_id),
-    pollSecret: String(body.poll_secret),
-    confirmCode: String(body.confirm_code).slice(0, 32),
-    connectUrl: connectUrl.toString(),
-    interval: Math.max(2, Math.min(30, Number(body.interval) || 2)),
-    expiresAt: Date.now() + Math.max(60, Math.min(1800, Number(body.expires_in) || 600)) * 1000,
-    cancelled: false,
-  };
-
-  let browserOpened = false;
-  const opened = await openInSystemBrowser(loginFlow.connectUrl);
-  browserOpened = opened.ok === true;
-
-  pollLoginFlow(loginFlow).catch(() => {});
-
-  return {
-    ok: true,
-    confirmCode: loginFlow.confirmCode,
-    expiresIn: Math.max(0, Math.round((loginFlow.expiresAt - Date.now()) / 1000)),
-    browserOpened,
-  };
-});
-
-ipcMain.handle('auth:openBrowser', async () => {
-  if (!loginFlow) return { ok: false, error: 'No sign-in is in progress.' };
-  const res = await openInSystemBrowser(loginFlow.connectUrl);
-  return res.ok ? { ok: true } : { ok: false, error: res.error };
-});
-
-ipcMain.handle('auth:copyCode', async () => {
-  if (!loginFlow) return { ok: false };
-  clipboard.writeText(loginFlow.confirmCode);
-  return { ok: true };
-});
-
-/** Open a link from a reply in the user's browser. http(s) and mailto only. */
 /**
  * Read the bundled `sponsor.json`, or null if anything about it is wrong.
  *
@@ -10196,29 +9802,6 @@ app.whenReady().then(async () => {
     await migrateSessionDirs();
   } catch {}
   bootTrace('session dirs migrated');
-
-  // Adopt whatever client version the backend currently accepts, so a build cut
-  // months ago never pins a machine without free-pi-cli to a number the backend
-  // will reject. Failure is silent: the hardcoded floor stays in force.
-  clientVersionReady = resolveClientVersionFloor({
-    baseUrl: process.env.FREEPI_BASE_URL || 'https://api.freepi.ai',
-  }).catch(() => {});
-
-  // Re-adopt the client version the backend accepts at intervals, so a build
-  // cut months ago never keeps sending a version the backend has started
-  // rejecting after it raises `min`. Users never see 426 upgrade_required and
-  // never have to wait for a new build. Best effort: silent failures, and the
-  // adopted version only ever moves up.
-  setInterval(async () => {
-    try {
-      const baseUrl = process.env.FREEPI_BASE_URL || 'https://api.freepi.ai';
-      const next = await upgradedClientVersion({
-        baseUrl,
-        sent: detectClientVersion({ env: process.env }),
-      });
-      if (next) process.env.FREEPI_CLIENT_VERSION = next;
-    } catch {}
-  }, 5 * 60 * 1000).unref?.();
 
   /*
    * The window comes before the SDK, and before anything that can be slow.

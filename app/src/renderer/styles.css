@@ -109,7 +109,7 @@ html, body {
   margin: 0;
   height: 100%;
   color: var(--text);
-  font: 14px/1.55 -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+  font: 14px/1.55 "Noto Sans Thai", -apple-system, "Segoe UI", Roboto, sans-serif;
   overflow: hidden;
 }
 
@@ -7775,7 +7775,7 @@ html[data-theme='light'] {
 }
 
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", "Noto Sans", Roboto, sans-serif;
+  font-family: "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", "Noto Sans", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

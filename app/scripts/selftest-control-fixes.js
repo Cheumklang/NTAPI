@@ -90,6 +90,37 @@ check('click, hover, drag and type show where they act', ['click', 'double', 'ri
 check('the real mouse is never moved for the pointer', !/showPointer[\s\S]{0,1200}Input\.dispatchMouseEvent/.test(ext.slice(ext.indexOf('async function showPointer('), ext.indexOf('async function fieldPoint('))));
 check('Stop in the page ends the turn', /event\.event === 'userStop'[\s\S]{0,600}abortTabTurn\(running\)/.test(main));
 
+// The built-in NTAPI browser has to show the agent's pointer the same way the
+// extension does — the user should see where the agent is about to act in both
+// engines, not only in Chrome.
+const internal = read('src/browser-internal.js');
+check('the built-in browser has a pointer of its own in the page', /host\.__point = /.test(internal) && /async function showPointer\(/.test(internal));
+check('built-in overlay draws the cursor, label and ripple', /class="c"/.test(internal) && /@keyframes rp/.test(internal) && /\.t\{/.test(internal));
+check('built-in click, hover, drag and type show where they act', ['click', 'double', 'right', 'hover', 'drag', 'type'].every((k) => internal.includes(`'${k}'`)) && (internal.match(/await showPointer\(/g) || []).length >= 5);
+check('built-in pointer labels are Thai when the UI is Thai', ['คลิก', 'ดับเบิลคลิก', 'คลิกขวา', 'ชี้', 'พิมพ์', 'ลาก'].every((w) => internal.includes(w)));
+{
+  const at = internal.indexOf('async function showPointer(');
+  const body = at >= 0 ? internal.slice(at, at + 1400) : '';
+  check('the real mouse is never moved for the built-in pointer', Boolean(body) && !/Input\.dispatchMouseEvent/.test(body));
+  // The guard sits at the top of the body: `if (frameId || !Number.isFinite(x) ||
+  // !Number.isFinite(y)) return;` — parentheses inside the condition mean the
+  // regex has to look at the first line, not at a balanced group.
+  const guard = body.split('\n').find((line) => /frameId/.test(line) && /Number\.isFinite\(x\)/.test(line)) || '';
+  check('the built-in pointer is skipped for iframe coordinates', /^\s*if \(/.test(guard) && /\)\s*return\b/.test(guard), guard.trim());
+}
+
+// The built-in browser's Thai font override must not clobber icon fonts: on
+// Google Search Console, <i class="google-symbols">trending_up</i> rendered the
+// literal word instead of the icon (reported 2026-12-22).
+{
+  const css = (internal.match(/const BROWSER_THAI_FONT_CSS = `([\s\S]*?)`;/) || [])[1] || '';
+  const rule = (css.match(/body, body \*([^{]*)\{/) || [])[1] || '';
+  check('the Thai font rule skips Google/Material Symbols icons', rule.includes(':not([class*="symbols"])') && rule.includes(':not([class*="material-icon"])'), rule.trim().slice(0, 120));
+  check('the Thai font rule skips Font Awesome and Bootstrap icons', [':not(.fa)', ':not(.fas)', ':not([class*="fa-"])', ':not([class*="bi-"])', ':not([class*="codicon"])', ':not([class*="octicon"])', ':not([class*="lucide"])'].every((s) => rule.includes(s)));
+  check('the Thai font rule still covers ordinary elements', /^:not\(/.test(rule.trim()) && /body, body \*:not\(/.test(css) && /font-family: "NTAPI Thai"/.test(css));
+  check('the Thai font is injected into every tab when it loads', /wc\.insertCSS\(BROWSER_THAI_FONT_CSS\)/.test(internal) && /on\('dom-ready', \(\) => insertBrowserFont\(tab\)\)/.test(internal) && /on\('did-finish-load', \(\) => \{\s*insertBrowserFont\(tab\)/.test(internal));
+}
+
 // ntfy rooms survive a long history of chats without rooms.
 const { createNtfyService } = require('../src/ntfy-service.js');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntfy-rooms-'));

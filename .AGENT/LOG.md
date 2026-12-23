@@ -5890,3 +5890,21 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - prune run 51221637660 success → เหลือ v0.9.41 เดียวทั้ง 2 รีโป
 - provenance: record-release 0.9.41 (seq ต่อท้าย) + anchor + verify (ดูผลท้าย)
 - ยังไม่ได้: ทดสอบบน Windows · ntapi-ads-launch.sh untracked · .pyc ไม่แตะ · ไฟล์ session อื่นไม่ commit
+
+## 2026-12-23 (Ubuntu 26.04) — ย้อนกลับแล้วข้อความกลับ + FreePi 426 + session 2131
+- undo ใน pi เก็บตำแหน่ง leaf ในความจำ ไฟล์ยังจบด้วยข้อความที่ย้อน → หลังเปิดใหม่กลับมา · แก้ด้วย entry `ntapi-undo` (src/session-leaf.js) · selftest-session-undo 11 PASS
+- error ของ turn ที่ย้อนถูกวาดซ้ำจาก limitFailure ค้าง · แก้: ล้างในทั้ง undo และ redo
+- FreePi 426 "unofficial client": ปฏิเสธการเคลมเป็น free-pi-cli · รอตัดสินใจ ไม่เลี่ยง
+- session 2131: 39× 429, 6× 426, มี pending-turn ค้าง
+- ยังไม่ commit
+
+## 2026-12-23 (Ubuntu 26.04) — FreePi: ลบ login เปลี่ยนเป็น API key
+- เอกสารจริง: `inference.freepi.ai/v1` + Bearer key · /models ไม่ตรวจคีย์ → ตรวจผ่าน chat (max_tokens 1)
+- ลบ login/guest/JWT/ads/meter/client-version ของ FreePi จาก main, bridge, renderer, preload
+- เพิ่มการ์ด FreePi แบบ Zro + key store `freepi.json` + IPC freepi:*
+- เทสต์: selftest-freepi-api 10 PASS · ลบ 3 ไฟล์ที่ทดสอบพฤติกรรมที่ถูกลบ · แก้ 4 ไฟล์ · ดูผลชุดเต็มใน HANDOFF
+- ค้าง: ยืนยันเงื่อนไขข้อความแรกของ FreePi · ลบโค้ดเครื่องมือ backend ตาย · ยังไม่ commit
+
+## 2026-12-23 (Ubuntu 26.04) — FreePi key ใช้งานได้แล้ว
+- แถวโมเดลตามรายการที่อ่านได้ ไม่ตามแผนตอนเริ่ม · ✕ เก่าจากผลตรวจแบบไม่มีคีย์ถูกซ่อน · ผู้ใช้ตรวจ deepseek-v4.1-flash ได้ ✓
+- ยังไม่ commit

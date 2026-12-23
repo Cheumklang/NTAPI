@@ -47,15 +47,6 @@ setTimeout(hideSkeleton, 2500);
 const attachBar = el('attachments');
 const adSlot = el('adSlot');
 const slashMenu = el('slashMenu');
-const loginOverlay = el('loginOverlay');
-const loginCodeEl = el('loginCode');
-const loginStatus = el('loginStatus');
-const loginStatusText = el('loginStatusText');
-const loginError = el('loginError');
-const loginOpen = el('loginOpen');
-const loginCopy = el('loginCopy');
-const loginCancel = el('loginCancel');
-const loginTerminal = el('loginTerminal');
 
 /** free-pi allows 4 running sessions per account; restoring more just breaks sends. */
 const MAX_RESTORED_TABS = 4;
@@ -215,6 +206,17 @@ const STRINGS = {
     zroUnverified: 'Zro could not be reached — the key was saved unverified.',
     zroSaveFailed: 'Could not save the key:',
     zroRemoved: 'Zro key removed.',
+    freepiSave: 'Save',
+    freepiRemove: 'Remove',
+    freepiRemoveTitle: 'Remove the FreePi key?',
+    freepiRemoveSub: 'FreePi models leave the list. A model already answering finishes its turn.',
+    freepiConfigured: 'Key saved',
+    freepiNotConfigured: 'No key yet',
+    freepiUnreadable: 'The saved key cannot be read on this computer. Enter it again.',
+    freepiSaved: 'FreePi key saved.',
+    freepiSaveFailed: 'Could not save the key:',
+    freepiRemoved: 'FreePi key removed.',
+    freepiUnverified: 'FreePi key saved, but FreePi could not be reached to check it.',
     nvidiaSection: 'NVIDIA',
     nvidiaKeyLabel: 'API key',
     nvidiaSave: 'Save',
@@ -533,7 +535,7 @@ const STRINGS = {
     accountsKeys: 'Accounts & API keys',
     providersIntro: 'One card per company. Each key is only used by the service named on its card.',
     freepiSection: 'FreePi',
-    freepiGetKey: 'Sign in at freepi.ai',
+    freepiGetKey: 'Get a key at freepi.ai',
     resetOtherSession: 'Clear stuck session',
     resetSessionDone: 'Cleared the other session — start a new chat now.',
     resetSessionNone: 'No other session was running.',
@@ -559,23 +561,7 @@ const STRINGS = {
     signIn: 'Sign in…',
     refreshAccount: 'Refresh',
     signedIn: 'Signed in — opening your chat…',
-    loginTitle: 'Sign in to FreePi',
-    loginSub: 'Use your GitHub account. The browser opens automatically — confirm the code below.',
-    loginStepOpen: 'Open the GitHub sign-in page',
-    loginOpen: 'Open GitHub',
-    loginOpenHint: 'Click “Open GitHub” to continue.',
-    loginStepCode: 'Confirm this code',
-    loginCopy: 'Copy',
-    loginCopied: 'Copied',
-    loginWaiting: 'Waiting for you to approve in the browser…',
-    loginOpened: 'Browser opened — waiting for approval…',
-    loginSuccess: 'Signed in — opening your chat…',
-    loginRetry: 'Try again',
-    loginError: 'Sign-in failed. Try again.',
-    loginTerminal: 'Use terminal instead',
     signOut: 'Sign out',
-    signInOpened:
-      'A terminal window opened. Sign in with GitHub (type /login if it does not start by itself), then type /exit to close the window. Back here, press Sign in again to refresh.',
     signOutConfirm: 'Sign out on this computer? The next start will create a new guest session.',
     defaultTag: 'default',
     chooseFolder: 'Choose…',
@@ -1159,6 +1145,17 @@ const STRINGS = {
     zroUnverified: 'ติดต่อ Zro ไม่ได้ — บันทึกคีย์แบบยังไม่ยืนยัน',
     zroSaveFailed: 'บันทึกคีย์ไม่สำเร็จ:',
     zroRemoved: 'ลบคีย์ Zro แล้ว',
+    freepiSave: 'บันทึก',
+    freepiRemove: 'ลบออก',
+    freepiRemoveTitle: 'ลบคีย์ FreePi?',
+    freepiRemoveSub: 'โมเดลของ FreePi จะหายจากรายการ โมเดลที่กำลังทำงานอยู่จะใช้ต่อจนจบเทิร์น',
+    freepiConfigured: 'บันทึกคีย์แล้ว',
+    freepiNotConfigured: 'ยังไม่มีคีย์',
+    freepiUnreadable: 'อ่านคีย์ที่บันทึกไว้บนเครื่องนี้ไม่ได้ กรุณาใส่ใหม่',
+    freepiSaved: 'บันทึกคีย์ FreePi แล้ว',
+    freepiSaveFailed: 'บันทึกคีย์ไม่สำเร็จ:',
+    freepiRemoved: 'ลบคีย์ FreePi แล้ว',
+    freepiUnverified: 'บันทึกคีย์ FreePi แล้ว แต่เชื่อมต่อ FreePi เพื่อตรวจไม่ได้',
     nvidiaSection: 'NVIDIA',
     nvidiaKeyLabel: 'คีย์ API',
     nvidiaSave: 'บันทึก',
@@ -1471,7 +1468,7 @@ const STRINGS = {
     accountsKeys: 'บัญชีและคีย์ API',
     providersIntro: 'หนึ่งการ์ดต่อหนึ่งบริษัท คีย์แต่ละอันใช้กับบริการบนการ์ดนั้นเท่านั้น',
     freepiSection: 'FreePi',
-    freepiGetKey: 'สมัคร/เข้าสู่ระบบที่ freepi.ai',
+    freepiGetKey: 'ขอคีย์ที่ freepi.ai',
     accountSettings: 'บัญชี',
     ntapiSection: 'NTAPI',
     ntapiHint: 'ใช้บัญชี NTAPI (เข้าสู่ระบบด้วย GitHub) แทน API key',
@@ -1497,23 +1494,7 @@ const STRINGS = {
     resetSessionFailed: 'ปิดเซสชันค้างไม่สำเร็จ — เช็คการเชื่อมต่อแล้วลองใหม่',
     resetSessionSignedOut: 'เข้าสู่ระบบ free-pi ก่อน — การตั้งค่า → เข้าสู่ระบบ…',
     signedIn: 'ล็อกอินแล้ว — กำลังเปิดแชทให้…',
-    loginTitle: 'เข้าสู่ระบบ FreePi',
-    loginSub: 'ใช้บัญชี GitHub ของคุณ — เบราว์เซอร์จะเปิดขึ้นอัตโนมัติ ยืนยันรหัสด้านล่าง',
-    loginStepOpen: 'เปิดหน้าเข้าสู่ระบบ GitHub',
-    loginOpen: 'เปิด GitHub',
-    loginOpenHint: 'กด “เปิด GitHub” เพื่อดำเนินการต่อ',
-    loginStepCode: 'ยืนยันรหัสนี้',
-    loginCopy: 'คัดลอก',
-    loginCopied: 'คัดลอกแล้ว',
-    loginWaiting: 'กำลังรอการยืนยันในเบราว์เซอร์…',
-    loginOpened: 'เปิดเบราว์เซอร์แล้ว — กำลังรอการยืนยัน…',
-    loginSuccess: 'เข้าสู่ระบบแล้ว — กำลังเปิดแชท…',
-    loginRetry: 'ลองใหม่',
-    loginError: 'เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง',
-    loginTerminal: 'ใช้ terminal แทน',
     signOut: 'ออกจากระบบ',
-    signInOpened:
-      'เปิดหน้าต่าง terminal แล้ว ล็อกอิน GitHub (ถ้าไม่ขึ้นเองให้พิมพ์ /login) เสร็จแล้วพิมพ์ /exit เพื่อปิดหน้าต่าง กลับมากดปุ่มนี้อีกครั้งเพื่อรีเฟรช',
     signOutConfirm: 'ออกจากระบบบนเครื่องนี้? ครั้งถัดไปจะสร้าง guest session ใหม่',
     defaultTag: 'ค่าเริ่มต้น',
     chooseFolder: 'เลือกโฟลเดอร์…',
@@ -1948,7 +1929,6 @@ let appPrefs = {};
 // Title-bar identity (brand / owner / subtitle), loaded from prefs.
 let profile = {};
 // Last account snapshot shown in Settings.
-let accountData = null;
 // Sponsor strip config, as handed over by the main process. Null = no strip.
 let sponsor = null;
 
@@ -6028,6 +6008,41 @@ async function refreshCoarenaStatus() {
   return coarenaStatus;
 }
 
+/* FreePi's key is checked when it is saved; its status is the store's own state. */
+let freepiStatus = null;
+
+function paintFreePiSettings() {
+  const node = el('freepiStatus');
+  const remove = el('freepiRemove');
+  if (!node) return;
+
+  const s = freepiStatus;
+  let text = t('freepiNotConfigured');
+  if (s?.configured && s.readable) {
+    const how = s.encrypted ? t('coarenaEncrypted') : t('coarenaPlaintext');
+    text = `${t('freepiConfigured')} · ${how}`;
+    if (s.hint) text += ` · …${s.hint}`;
+  } else if (s?.configured) {
+    text = t('freepiUnreadable');
+  }
+  text = appendCatalogInfo(text, 'freepi');
+
+  node.textContent = text;
+  node.classList.toggle('warn', Boolean(s?.configured && !s.readable));
+  if (remove) remove.disabled = !s?.configured;
+  paintProviderGrid();
+}
+
+async function refreshFreePiStatus() {
+  try {
+    freepiStatus = await api.freepiStatus();
+  } catch {
+    freepiStatus = null;
+  }
+  paintFreePiSettings();
+  return freepiStatus;
+}
+
 /* Zro keeps no remote metadata: its status is the store's own state. */
 let zroStatus = null;
 
@@ -7468,11 +7483,7 @@ function appendCatalogInfo(text, id) {
 function providerStatusOf(id) {
   const base =
     ({
-      // FreePi has a session rather than a key: signed in is what "usable" means,
-      // the same thing the tile tick says for a readable key.
-      freepi: accountData
-        ? { configured: Boolean(accountData.hasToken), readable: Boolean(accountData.hasToken) }
-        : null,
+      freepi: freepiStatus,
       coarena: coarenaStatus,
       zro: zroStatus,
       nvidia: nvidiaStatus,
@@ -8741,16 +8752,6 @@ function showConfirmDeleteProfile() {
   });
 }
 
-/** Themed replacement for window.confirm on Sign out. */
-function showConfirmSignOut() {
-  showConfirmDialog({
-    kind: 'signOut',
-    title: t('signOutTitle'),
-    sub: t('signOutSub'),
-    target: t('signOutMeta'),
-    action: t('signOut'),
-  });
-}
 
 async function clearSession(tabId) {
   const view = views.get(tabId);
@@ -8908,7 +8909,6 @@ async function openSettings() {
   paintMcpSettings();
   paintProviderMeter(activeView());
   renderSettings();
-  renderAccount();
 
   // Add a per-provider "test connection / refresh catalog" button to every detail card.
   for (const id of PROVIDER_TILE_ORDER) ensureProviderRefreshButton(id);
@@ -9538,6 +9538,45 @@ el('coarenaBuy')?.addEventListener('click', () => {
 });
 
 /* ----------------------------- Zro key ----------------------------- */
+
+el('freepiSave')?.addEventListener('click', async () => {
+  const inputEl = el('freepiKeyInput');
+  const button = el('freepiSave');
+  const key = (inputEl?.value || '').trim();
+  if (!key) return;
+
+  button.disabled = true;
+  try {
+    const res = await api.freepiSetKey(key);
+    if (res?.ok) {
+      if (inputEl) inputEl.value = '';
+      freepiStatus = res.status || null;
+      paintFreePiSettings();
+      paintProviderMeter(activeView());
+      showNotice(res.unverified ? t('freepiUnverified') : t('freepiSaved'));
+    } else {
+      showNotice(`${t('freepiSaveFailed')} ${res?.error || ''}`.trim());
+    }
+  } catch (err) {
+    showNotice(`${t('freepiSaveFailed')} ${err instanceof Error ? err.message : String(err)}`.trim());
+  } finally {
+    button.disabled = false;
+  }
+});
+
+el('freepiRemove')?.addEventListener('click', () => {
+  showConfirmDialog({
+    kind: 'freepiRemove',
+    title: t('freepiRemoveTitle'),
+    sub: t('freepiRemoveSub'),
+    action: t('freepiRemove'),
+  });
+});
+
+// The owner's referral link: signing up through it credits the owner.
+el('freepiGetKey')?.addEventListener('click', () => {
+  api.openExternal('https://freepi.ai/?ref=3tygm5kd').catch(() => {});
+});
 
 el('zroSave')?.addEventListener('click', async () => {
   const inputEl = el('zroKeyInput');
@@ -10477,224 +10516,6 @@ function paintPresence(s) {
  * grid (kind, credits, lane, token path) are folded into that one line, so the
  * free lane stops looking more important than the paid ones.
  */
-async function renderAccount() {
-  const status = el('accountStatus');
-  if (!status) return;
-  const note = el('accountNote');
-  note.hidden = true;
-
-  const st = await api.accountStatus();
-  accountData = st;
-  // FreePi's tick comes from this answer, so the grid has to be painted again
-  // once it arrives — otherwise it stays wrong until the next repaint.
-  paintProviderGrid();
-
-  // Reset sessions needs a sign-in: with no token it has nothing to clear.
-  const resetBtn = el('accountResetSession');
-  if (resetBtn) resetBtn.hidden = !st.hasToken;
-
-  const kind = !st.hasToken ? 'none' : st.guest ? 'guest' : 'member';
-  status.replaceChildren();
-  const kindSpan = document.createElement('span');
-  kindSpan.className = `acct-${kind}`;
-  kindSpan.textContent = t(kind === 'none' ? 'acctNone' : kind === 'guest' ? 'acctGuest' : 'acctMember');
-  status.appendChild(kindSpan);
-  if (st.credits !== null) status.append(` · ${t('accountCredits')} ${st.credits}`);
-  if (st.lane) status.append(` · ${t('accountLane')} ${st.lane}`);
-
-  const tokenDisplay = st.hasToken
-    ? st.credentialsPath.startsWith(st.home)
-      ? `%USERPROFILE%${st.credentialsPath.slice(st.home.length)}`
-      : st.credentialsPath
-    : t('accountTokenMissing');
-
-  // The token path keeps its place, just as a muted footnote with the full path
-  // in the tooltip instead of a row of its own.
-  const tokenNote = el('accountTokenNote');
-  tokenNote.textContent = t('accountTokenNote');
-  tokenNote.title = `${t('accountFile')}: ${tokenDisplay}`;
-
-  const folder = el('accountFolder');
-  folder.hidden = !(st.hasToken && st.credentialsDir);
-
-  el('accountSignOut').disabled = !st.hasToken;
-
-  const signInBtn = el('accountSignIn');
-  if (signInBtn) signInBtn.textContent = st.hasToken ? t('refreshAccount') : t('signIn');
-
-  if (st.error) {
-    note.hidden = false;
-    note.textContent = `${t('accountError')}: ${st.error}`;
-  }
-}
-
-/** After a sign-in, open the most recent chat if the window has no tab yet. */
-async function ensureSessionOpen() {
-  if (views.size > 0) {
-    showNotice(null);
-    return true;
-  }
-  const boot = await api.boot();
-  if (!boot.lastCwd) return false;
-  try {
-    const resumed = await api.resumeRecent(boot.lastCwd);
-    applyTabState(resumed.state);
-    showNotice(null);
-    return true;
-  } catch (err) {
-    showNotice(errorText(err));
-    return false;
-  }
-}
-
-/** Refresh the account panel and open the most recent chat. */
-async function refreshAccountAndOpen() {
-  await renderAccount();
-  const note = el('accountNote');
-  if (note) {
-    note.hidden = false;
-    note.textContent = t('signedIn');
-  }
-  const opened = await ensureSessionOpen();
-  if (opened) closeSettings();
-}
-
-let loginActive = false;
-
-function closeLoginModal() {
-  if (loginOverlay) loginOverlay.hidden = true;
-  loginActive = false;
-}
-
-async function startInAppLogin() {
-  if (loginActive) return;
-  const res = await api.authStart();
-  if (res?.alreadySignedIn) {
-    await refreshAccountAndOpen();
-    return;
-  }
-  if (!res?.ok) {
-    showNotice(res?.error || t('loginError'));
-    return;
-  }
-
-  loginActive = true;
-  if (loginError) {
-    loginError.hidden = true;
-    loginError.textContent = '';
-  }
-  if (loginStatus) loginStatus.hidden = false;
-  if (loginStatusText) {
-    loginStatusText.textContent = res.browserOpened ? t('loginWaiting') : t('loginOpenHint');
-  }
-  if (loginCodeEl) loginCodeEl.textContent = res.confirmCode || '----';
-  if (loginCopy) loginCopy.textContent = t('loginCopy');
-  if (loginOpen) {
-    loginOpen.textContent = t('loginOpen');
-    loginOpen.disabled = false;
-  }
-  loginOverlay.hidden = false;
-  // Keep the focus on the primary action; focusing Copy gives it a warning-like
-  // ring that reads as an error.
-  loginOpen?.focus();
-}
-
-el('accountSignIn').addEventListener('click', async () => {
-  const st = await api.accountStatus();
-  if (st.hasToken) {
-    await refreshAccountAndOpen();
-    return;
-  }
-  await startInAppLogin();
-});
-
-el('accountResetSession')?.addEventListener('click', async () => {
-  const res = await api.resetNtapiSession();
-  if (!res?.ok) {
-    showNotice(t(res?.code === 'signed_out' ? 'resetSessionSignedOut' : 'resetSessionFailed'), 5000);
-    return;
-  }
-  showNotice(t(res.released ? 'resetSessionDone' : 'resetSessionNone'), 5000);
-});
-
-loginOpen?.addEventListener('click', async () => {
-  if (!loginActive) {
-    await startInAppLogin();
-    return;
-  }
-  const res = await api.authOpenBrowser();
-  if (res?.ok && loginStatusText) loginStatusText.textContent = t('loginOpened');
-});
-
-loginCopy?.addEventListener('click', async () => {
-  const res = await api.authCopyCode();
-  if (res?.ok) {
-    loginCopy.textContent = t('loginCopied');
-    setTimeout(() => {
-      if (loginCopy) loginCopy.textContent = t('loginCopy');
-    }, 1500);
-  }
-});
-
-loginCancel?.addEventListener('click', async () => {
-  await api.authCancel();
-  closeLoginModal();
-});
-
-loginTerminal?.addEventListener('click', async () => {
-  await api.authCancel();
-  closeLoginModal();
-  const res = await api.accountSignIn();
-  if (res?.ok && res.alreadySignedIn) {
-    await refreshAccountAndOpen();
-    return;
-  }
-  const note = el('accountNote');
-  if (note) {
-    note.hidden = false;
-    note.textContent = res?.ok ? t('signInOpened') : res?.error || t('loginError');
-  }
-});
-
-api.onAuthStatus(async (p) => {
-  if (!p) return;
-  if (p.status === 'pending') {
-    if (loginStatusText) {
-      loginStatusText.textContent = p.opened ? t('loginOpened') : t('loginWaiting');
-    }
-    return;
-  }
-  if (p.status === 'done') {
-    closeLoginModal();
-    await refreshAccountAndOpen();
-    showNotice(t('loginSuccess'));
-    return;
-  }
-  if (p.status === 'error') {
-    loginActive = false;
-    if (loginStatus) loginStatus.hidden = true;
-    if (loginError) {
-      loginError.hidden = false;
-      loginError.textContent = p.message || t('loginError');
-    }
-    if (loginOpen) loginOpen.textContent = t('loginRetry');
-  }
-});
-
-el('accountSignOut').addEventListener('click', () => {
-  showConfirmSignOut();
-});
-
-// "Open" reveals the folder holding the login token; "Sign in at freepi.ai" is
-// the link-style row the other providers use for their key pages.
-el('accountFolder')?.addEventListener('click', () => {
-  const dir = accountData?.credentialsDir;
-  if (dir) api.revealPath(dir);
-});
-el('accountGetKey')?.addEventListener('click', () => {
-  api.openExternal('https://freepi.ai/?ref=3tygm5kd').catch(() => {});
-});
-
 el('confirmCancel').addEventListener('click', hideConfirm);
 
 el('confirmDelete').addEventListener('click', async () => {
@@ -10750,12 +10571,6 @@ el('confirmDelete').addEventListener('click', async () => {
     return;
   }
 
-  if (state.kind === 'signOut') {
-    await api.accountSignOut();
-    await renderAccount();
-    return;
-  }
-
   if (state.kind === 'coarenaRemove') {
     const res = await api.coarenaClearKey();
     if (res?.ok) {
@@ -10765,6 +10580,19 @@ el('confirmDelete').addEventListener('click', async () => {
       showNotice(t('coarenaRemoved'));
     } else {
       showNotice(`${t('coarenaSaveFailed')} ${res?.error || ''}`.trim());
+    }
+    return;
+  }
+
+  if (state.kind === 'freepiRemove') {
+    const res = await api.freepiClearKey();
+    if (res?.ok) {
+      freepiStatus = res.status || null;
+      paintFreePiSettings();
+      paintProviderMeter(activeView());
+      showNotice(t('freepiRemoved'));
+    } else {
+      showNotice(res?.error || t('freepiSaveFailed'));
     }
     return;
   }
@@ -11692,6 +11520,7 @@ async function clearChatBackground() {
 function paintProviderStatuses() {
   refreshCoarenaStatus().catch(() => {});
   refreshZroStatus().catch(() => {});
+  refreshFreePiStatus().catch(() => {});
   refreshNvidiaStatus().catch(() => {});
   refreshTokenharborStatus().catch(() => {});
   refreshLlm7Status().catch(() => {});
@@ -16271,14 +16100,6 @@ for (const radio of approvalRadios()) {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (!el('loginOverlay').hidden) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      api.authCancel().catch(() => {});
-      closeLoginModal();
-    }
-    return;
-  }
   if (!el('settingsOverlay').hidden) {
     if (e.key === 'Escape') closeSettings();
     return;

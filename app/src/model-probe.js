@@ -178,7 +178,9 @@ function createProbeStore(file) {
     status(keyFor) {
       const out = {};
       for (const [provider, entry] of Object.entries(load())) {
-        if (!entry || entry.fp !== fingerprint(keyFor(provider))) continue;
+        // An empty fingerprint is a result saved with no key: it matches every missing key, so it is never shown.
+        const now = fingerprint(keyFor(provider));
+        if (!entry || !now || entry.fp !== now) continue;
         for (const [id, result] of Object.entries(entry.models || {})) {
           out[`${provider}||${id}`] = result;
         }

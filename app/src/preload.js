@@ -308,21 +308,10 @@ contextBridge.exposeInMainWorld('ntapi', {
   onSystemStopped: on('system:stopped'),
   onLog: on('app:log'),
 
-  // Account on this machine (each computer signs in with its own allowance).
-  accountStatus: () => ipcRenderer.invoke('account:status'),
-  accountSignIn: () => ipcRenderer.invoke('account:signIn'),
-  accountSignOut: () => ipcRenderer.invoke('account:signOut'),
-  resetNtapiSession: () => ipcRenderer.invoke('account:resetSession'),
-
-  // In-app GitHub sign-in (browser connect flow).
-  authStart: () => ipcRenderer.invoke('auth:start'),
-  authCancel: () => ipcRenderer.invoke('auth:cancel'),
-  authOpenBrowser: () => ipcRenderer.invoke('auth:openBrowser'),
-  authCopyCode: () => ipcRenderer.invoke('auth:copyCode'),
-  copyText: (text) => ipcRenderer.invoke('app:copyText', String(text ?? '')),
-  // `/reload`: a fresh process, so new skills and pulled code are read.
-  relaunch: () => ipcRenderer.invoke('app:relaunch'),
-  onAuthStatus: on('auth:status'),
+  // FreePi: the API key from freepi.ai/dashboard/api is the sign-in.
+  freepiStatus: () => ipcRenderer.invoke('freepi:status'),
+  freepiSetKey: (key) => ipcRenderer.invoke('freepi:setKey', { key }),
+  freepiClearKey: () => ipcRenderer.invoke('freepi:clearKey'),
 
   // Custom frameless window controls.
   minimize: () => ipcRenderer.send('win:minimize'),

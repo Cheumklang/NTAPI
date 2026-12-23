@@ -51,6 +51,39 @@
 > **ผลข้างเคียง:** git push ผ่าน HTTPS จากเครื่องนี้จะไม่ได้ credential จาก gh อีก (ต้องใส่ token/로그อินใหม่ถ้าจะ push)
 > **ยังไม่ commit:** ไม่มีไฟล์ repo เปลี่ยน (`.pyc` ค้างเดิม)
 
+> ## 2026-12-23 (Ubuntu 26.04) — FreePi key ใช้งานได้แล้ว (ผู้ใช้ยืนยัน ✓ ขึ้น)
+> - แถวโมเดล FreePi ไม่ขึ้นเมื่อใส่คีย์ตอนแอปเปิดอยู่ → แถวตาม list แทน plan ตอนเริ่ม · `applyFreePiKey` คืน `{ok, models}` · ลบคีย์ล้างแถว
+> - ✕ "ใช้ไม่ได้" มาจากผลตรวจเก่า (426) ที่บันทึกโดยไม่มีคีย์ → `providerApiKeysNow` มี `free-pi` · `probeStore.status` ไม่แสดงผลที่ fingerprint ว่าง
+> - ผู้ใช้กด/ตรวจ deepseek-v4.1-flash ด้วยคีย์ 1 ครั้ง → ใช้ได้
+> - เทสต์: selftest-freepi-api, model-refresh-freepi, model-filter, model-probe ผ่าน · suite ชุดเต็มก่อนรอบนี้ 161/162 (browser-internal ค้างจากงานฟอนต์ที่ยังไม่ commit)
+> - ค้าง: ยังไม่ commit · selftest-provider-ui ล้มที่โลโก้ Google (gemini.webp vs google.svg, ไม่ได้แก้) · selftest-model-picker ใช้ electron.exe (Windows) · เงื่อนไขข้อความแรกของ FreePi ยังไม่จัดการ · โค้ดเครื่องมือ backend ตายยังไม่ลบ
+
+> ## 2026-12-23 (Ubuntu 26.04) — FreePi: ลบ login เปลี่ยนเป็น API key (แก้แล้ว · เทสต์ทั้งชุดรอผล · ยังไม่ commit)
+> **ผู้ใช้สั่ง:** ลบระบบ login ของ FreePi แล้วใช้ API key (ตอบ: ปิดโฆษณาและตัวนับ FreePi ไปด้วย)
+> **เอกสาร FreePi:** `https://inference.freepi.ai/v1`, `Authorization: Bearer <key>`, คีย์จาก freepi.ai/dashboard/api · `/v1/models` ตอบ 200 ทั้งคีย์ผิดและไม่มีคีย์ (ใช้ตรวจคีย์ไม่ได้) · `/v1/chat/completions` ตอบ 401 "Invalid API key" กับคีย์ผิด → ใช้เส้นนี้ตรวจตอนบันทึก (max_tokens 1)
+> **ทำแล้ว:**
+> - `src/freepi-api.js` (ใหม่): ฐาน URL, รายการโมเดลจาก /models, `checkFreePiKey` (401 = ปฏิเสธ · 2xx = ใช้ได้ · อื่น ๆ = บันทึกแบบยังไม่ยืนยัน · เชื่อมไม่ได้ = offline)
+> - main: `freePiKeys` (ไฟล์ `freepi.json`, เข้ารหัสด้วย safeStorage เหมือน zro) · IPC `freepi:status/setKey/clearKey` · `applyFreePiKeyToTabs` · ลง PROVIDER_REFRESH และ keyHealth · ลบ account:status/signIn/signOut/resetSession, auth:* (GitHub connect), terminal login, client-version (426) wiring และ freepi-paths/setAgentDir/migrate
+> - bridge: option `freePiKey` · `auth` = คีย์ · รายการโมเดลผ่าน `readNow`/`cachedCatalog` · `applyFreePiKey` (ลงในรายการ refresh และ handle) · ads ถูกปิด (stub) · `freePiReady()` = false ทำให้เครื่องมือที่พึ่ง backend ของ FreePi (search, docs, image, vision, usage) ใช้ทางสำรองของผู้ให้บริการอื่น · ลบ guest/JWT/ads client/refreshClientVersion
+> - renderer/html/preload: การ์ด FreePi แบบเดียวกับ Zro (ช่องคีย์ + บันทึก + ลบ + ลิงก์ `https://freepi.ai/?ref=3tygm5kd`) · ลบ modal login, account row, showConfirmSignOut · i18n freepi* ใหม่ (TH/EN)
+> - client-version.js เหลือ `isUpgradeRequired` เท่านั้น
+> - เทสต์: ลบ selftest-client-version, selftest-freepi-profile, selftest-ads (ไม่อยู่ในรายการรัน) · แก้ model-filter, model-refresh-freepi, error-ux (ลบเช็ค 426), catalog-cache · เพิ่ม selftest-freepi-api (10 PASS กับเซิร์ฟเวอร์จำลอง)
+> **ยังไม่ได้ทำ / ต้องรู้:**
+> - **ข้อความแรกของ session ต้องยืนยันเงื่อนไข FreePi** (พิมพ์ "I agree to continue") ยังไม่ได้จัดการในแอป ยังไม่รู้รูปแบบการตอบจริงเพราะยังไม่มีคีย์จริง
+> - โค้ดเครื่องมือที่พึ่ง backend ของ FreePi (backendTool, สาขา vision/search/image ที่ไม่ถึงแล้ว, free_pi_usage) ยังค้างเป็นโค้ดตาย ควรลบในรอบถัดไป
+> - ไฟล์ credential เก่า (`~/.free-pi/agent/credentials.json`, `freepi-agent/credentials.json`) ยังอยู่บนเครื่อง ไม่ได้ลบ
+> - ไม่ได้ทดสอบ UI ในแอปจริง (สำเนาข้อมูลถูกลบไปแล้ว) · ไม่ได้ทดสอบด้วยคีย์จริง
+> - selftest-browser-internal ล้มจากงานฝังฟอนต์ที่ยังไม่ commit (ไม่ใช่งานนี้)
+
+> ## 2026-12-23 (Ubuntu 26.04) — ข้อความเด้งหลังย้อนกลับ + FreePi 426 + session 2131 (แก้ undo แล้ว · FreePi รอตัดสินใจ · ยังไม่ commit)
+> **ย้อนกลับแล้วข้อความกลับมา (สองสาเหตุ แก้แล้ว):**
+> - หลังเปิดโปรแกรมใหม่: pi เก็บตำแหน่งแชท (leaf) ไว้ในความจำอย่างเดียว `branch()`/`resetLeaf()` ไม่เขียนลงไฟล์ ตอนโหลด `_buildIndex` ใช้รายการสุดท้ายในไฟล์เป็นตำแหน่ง → ข้อความที่ย้อนไปกลับมา · แก้: `src/session-leaf.js` `persistLeaf` เขียน entry `ntapi-undo` (custom ไม่ใช่ข้อความ) หลัง undo/redo · `ntapi-bridge.js` ใช้
+> - ทันทีหลังย้อน: `tab.limitFailure` ค้างไว้ `tabMessages` เลยวาด error ของ turn ที่ถูกย้อนซ้ำ · แก้: `session:undo` / `session:redo` ล้าง `tab.limitFailure`
+> - ทดสอบ: `selftest-session-undo.js` 11 PASS (รวม control ที่ทำให้บั๊กเกิดซ้ำ และเช็คว่าหลังเปิดใหม่ยังหาย)
+> **FreePi HTTP 426 "unofficial Freepi client":** แอปเคลมตัวเองเป็น free-pi-cli (`client-version.js`) เซิร์ฟเวอร์ FreePi ปฏิเสธว่าไม่ใช่ client ทางการ ข้อความแนะนำให้ใช้ API key จาก freepi.ai/dashboard สำหรับเครื่องมืออื่น · การกู้ version ใช้ไม่ได้กับกรณีนี้ · **ยังไม่แก้ ต้องให้เจ้าของเลือก** (ไม่ควรเลี่ยงการตรวจของผู้ให้บริการ)
+> **session 2131 (`…01a293dc…`):** 1,216 รายการ 7MB · 39 ครั้งโดน 429 จาก provider (เก็บเป็น error ในไฟล์) · 6 ครั้ง FreePi 426 · 4 compaction · มี `.pending-turn.json` ค้าง (FreePi `deepseek-v4.1-flash` prompt "โพสต์วิดีโอ…") ซึ่งจะลองส่งซ้ำตอนเปิดใหม่
+> **ค้าง:** ยังไม่ commit · session 2131 ที่ย้อนไปแล้วยังไม่ถูก undo ใหม่ (ตำแหน่งค้างในไฟล์เดิม) · pending-turn ค้างควรตรวจก่อนเปิด
+
 > ## 2026-12-21 (Ubuntu 26.04) — ลบแชทแล้วกลับมาหลังเปิดโปรแกรมใหม่ (แก้แล้ว · ทดสอบ selftest แล้ว · ยังไม่ commit)
 > **อาการ:** ลบแชทในแถบข้าง แล้วปิดเปิดแอปใหม่ แชทกลับมา ทั้งที่โฟลเดอร์แชทดูว่างเปล่า
 > **สาเหตุ:** โฟลเดอร์แชท `chat-…/.ntapi-history/` เก็บสำเนา transcript (ไฟล์ซ่อน) · `session:delete` ลบแค่ไฟล์ใน sessions ของโปรไฟล์ ไม่ลบสำเนานี้ · ตอนเปิดรายการแชทของโฟลเดอร์ `restoreChatsOnce` → `restoreChatHistories` เขียนสำเนาที่ขาดกลับเข้า sessions → แชทกลับมา

@@ -237,17 +237,6 @@ check(
     /sendTab\(tabId, 'agent:error', \{[\s\S]{0,260}?upgrade\s*[,}]/.test(mainSource) &&
     /const limit = isLimitError\(\{ text: raw, code \}\)/.test(mainSource)
 );
-check(
-  'a 426 recovery may be attempted again instead of once per tab',
-  /shouldAttemptUpgradeRetry\(tab\.upgradeRetryAt\)/.test(mainSource) &&
-    /tab\.upgradeFailure = true/.test(mainSource)
-);
-check(
-  'the retry refreshes the client version before it sends',
-  /if \(tab\.upgradeFailure\)[\s\S]{0,160}?refreshFreePiClientVersion/.test(
-    mainSource.slice(mainSource.indexOf("ipcMain.handle('prompt:retry'"))
-  )
-);
 const retryHandler = mainSource.slice(mainSource.indexOf("ipcMain.handle('prompt:retry'"));
 check('the main process can retry a turn', retryHandler.length > 0);
 check(
@@ -287,11 +276,6 @@ check(
   'a replayed upgrade failure keeps its retry too',
   /upgrade: isUpgradeRequiredText\(m\.errorMessage\)/.test(mainSource) &&
     /upgrade: isUpgradeRequiredText\(failure\.text\)/.test(mainSource)
-);
-check(
-  'the retry flag is set even when the 426 lands inside the cooldown',
-  /if \(upgrade && tab\) tab\.upgradeFailure = true;/.test(mainSource) &&
-    !/shouldAttemptUpgradeRetry\(tab\.upgradeRetryAt\)\) \{[\s\S]{0,160}?upgradeFailure = true/.test(mainSource)
 );
 
 const crashNotice = bodyOf('showCrashNotice');

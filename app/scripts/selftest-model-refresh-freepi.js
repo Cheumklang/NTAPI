@@ -31,18 +31,17 @@ function check(name, ok, detail) {
 /* ------------------------------------------------------- the missing step */
 
 check(
-  'a manual refresh re-reads the FreePi catalog',
-  /const steps = \[\s*\n\s*\['free-pi', auth, \(\) => refreshFreePiCatalog\(\)\]/.test(bridge)
+  'a manual refresh re-reads the FreePi key list',
+  /\['free-pi', activeFreePiKey, \(\) => applyFreePiKey\(activeFreePiKey\)\]/.test(bridge)
 );
-check('the step re-registers the provider with the new list', /async function refreshFreePiCatalog\(\)[\s\S]{0,900}?piApi\.registerProvider\(\s*PROVIDER_NAME/.test(bridge));
+check(
+  'the step re-registers the provider with the new list',
+  /async function applyFreePiKey\([\s\S]{0,1200}?piApi\.registerProvider\(\s*PROVIDER_NAME/.test(bridge)
+);
 check('it rebuilds the picker rows', /freePiEntries = freePiEntriesFor\(next\)/.test(bridge));
 check(
   'a read that comes back empty keeps the old rows',
-  /const next = tagPlans\(catalogModelsFor\(catalog\.models, catalog\.model\)\);\s*\n\s*if \(!next\.length\) return 0;/.test(bridge)
-);
-check(
-  'a re-register after a version upgrade uses the current list, not the first one',
-  /buildProviderConfig\(baseUrl, auth\.jwt, sessionId, freePiModels, PROVIDER_NAME\)/.test(bridge)
+  /if \(!next\.length\) \{[\s\S]{0,160}return \{ ok: false, models: rebuildModelList\(\) \};/.test(bridge)
 );
 check('the rows are owned by one builder', /const freePiEntriesFor = \(list\) =>/.test(bridge));
 

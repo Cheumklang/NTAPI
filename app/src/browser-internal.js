@@ -74,6 +74,54 @@ const ALERT_SILENCER = `(() => {
   };
 })();`;
 
+// The built-in browser ships on machines without a good Thai default, where
+// Thai text can fall back to a font with broken shaping/metrics. We bundle
+// Noto Sans Thai with the app and embed it as a data URI so the browser uses
+// the exact same faces everywhere. Monospace stays separate so code blocks
+// keep their usual look.
+function fontDataUri(fileName) {
+  try {
+    const buf = fs.readFileSync(path.join(__dirname, 'renderer', 'assets', fileName));
+    return `data:font/ttf;base64,${buf.toString('base64')}`;
+  } catch {
+    return '';
+  }
+}
+
+const THAI_FONT_REGULAR_URI = fontDataUri('NotoSansThai-Regular.ttf');
+const THAI_FONT_BOLD_URI = fontDataUri('NotoSansThai-Bold.ttf');
+const thaiFontSrc = (uri, family) => (uri ? `url("${uri}"), local("${family}")` : `local("${family}")`);
+
+const BROWSER_THAI_FONT_CSS = `
+  @font-face {
+    font-family: "NTAPI Thai";
+    src: ${thaiFontSrc(THAI_FONT_REGULAR_URI, 'Noto Sans Thai')};
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: "NTAPI Thai";
+    src: ${thaiFontSrc(THAI_FONT_BOLD_URI, 'Noto Sans Thai')};
+    font-weight: 700;
+  }
+  /* Icon fonts draw their glyph from the element's text: Material Symbols and
+     Google Symbols render the word "trending_up" as an arrow, Font Awesome and
+     Bootstrap Icons map a class to a private-use code point in their own font.
+     Forcing the Thai face on those elements turns every icon into a long
+     overlapping word, so elements that use an icon font keep their own. */
+  body, body *:not([class*="symbols"]):not([class*="material-icon"]):not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not([class*="bi-"]):not([class*="codicon"]):not([class*="octicon"]):not([class*="lucide"]):not([class*="iconfont"]) {
+    font-family: "NTAPI Thai", "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  }
+  code, pre, kbd, samp, var, .mono, .file-name, .usage-row .mono, .tool-name, .model-section-count {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  }
+`;
+
+const TOOLBAR_FONT_CSS = `
+  html, body, input, button, textarea, select {
+    font-family: "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+`;
+
 function overlaySource(thai) {
   const working = thai ? 'NTAPI กำลังทำงานในแท็บนี้' : 'NTAPI is working in this tab';
   const stop = thai ? 'หยุด' : 'Stop';
@@ -83,14 +131,60 @@ function overlaySource(thai) {
     if (!host) {
       host = document.createElement('div');
       host.id = ID;
+      host.setAttribute('aria-hidden', 'true');
       host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483646;';
       const root = host.attachShadow({ mode: 'closed' });
-      root.innerHTML = '<style>.f{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 2px rgba(150,128,255,.95),inset 0 0 28px rgba(150,128,255,.45)}.p{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:999px;background:rgba(28,28,32,.92);color:#f2f2f5;font:500 13px/1.2 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);pointer-events:auto}button{all:unset;cursor:pointer;padding:5px 12px;border-radius:999px;background:#fff;color:#1d1d20;font-weight:600}</style><div class="f"></div><div class="p"><span>${working}</span><button type="button">${stop}</button></div>';
+      root.innerHTML = '<style>' +
+        '.f{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 2px rgba(150,128,255,.95),inset 0 0 28px rgba(150,128,255,.45);border-radius:2px}' +
+        '.p{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:999px;background:rgba(28,28,32,.92);color:#f2f2f5;font:500 13px/1.2 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);pointer-events:auto}' +
+        '.d{width:8px;height:8px;border-radius:50%;background:#a090ff;animation:k 1.2s ease-in-out infinite}' +
+        '@keyframes k{50%{opacity:.35}}' +
+        'button{all:unset;cursor:pointer;padding:5px 12px;border-radius:999px;background:#fff;color:#1d1d20;font-weight:600}' +
+        'button:hover{background:#e9e6ff}' +
+        '.c{position:fixed;left:0;top:0;width:24px;height:24px;pointer-events:none;opacity:0;transition:transform .45s cubic-bezier(.2,.7,.2,1),opacity .2s;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));will-change:transform}' +
+        '.c svg{display:block}' +
+        '.t{position:absolute;left:20px;top:20px;padding:2px 8px;border-radius:999px;background:#6c58f0;color:#fff;font:600 11px/1.5 system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)}' +
+        '.r{position:fixed;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;border:2.5px solid rgba(124,102,245,.95);background:rgba(124,102,245,.18);pointer-events:none;animation:rp .55s ease-out forwards}' +
+        '@keyframes rp{from{transform:var(--at) scale(.25);opacity:1}to{transform:var(--at) scale(1.5);opacity:0}}' +
+        '</style><div class="f"></div>' +
+        '<div class="c"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M3 2.5 L3 19 L7.6 14.8 L10.9 21.6 L14 20.2 L10.8 13.6 L17 13.4 Z" fill="#6c58f0" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="t">NTAPI</span></div>' +
+        '<div class="p"><span class="d"></span><span>${working}</span><button type="button">${stop}</button></div>';
       root.querySelector('button').addEventListener('click', (e) => {
         e.stopPropagation();
         try { window.__ntapiStop && window.__ntapiStop('stop'); } catch {}
         host.remove();
       });
+      // The agent's own pointer, drawn in the page exactly like the extension's:
+      // it never moves the person's real mouse, it travels to where the agent is
+      // about to act, and it pulses on a click.
+      const c = root.querySelector('.c');
+      const start = window.__ntapiPtr || { x: innerWidth / 2, y: innerHeight - 90 };
+      c.style.transition = 'none';
+      c.style.transform = 'translate(' + start.x + 'px,' + start.y + 'px)';
+      void c.offsetWidth;
+      c.style.transition = '';
+      const ripple = (x, y) => {
+        const r = document.createElement('div');
+        r.className = 'r';
+        r.style.setProperty('--at', 'translate(' + x + 'px,' + y + 'px)');
+        r.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+        root.appendChild(r);
+        setTimeout(() => r.remove(), 600);
+      };
+      const go = (x, y) => {
+        // The arrow's tip sits 3px into its box; aim the tip, not the corner.
+        c.style.transform = 'translate(' + (x - 3) + 'px,' + (y - 2.5) + 'px)';
+        window.__ntapiPtr = { x, y };
+      };
+      host.__point = (x, y, kind, label, tx, ty) => {
+        c.style.opacity = '1';
+        c.querySelector('.t').textContent = label || 'NTAPI';
+        go(x, y);
+        if (kind === 'click' || kind === 'right') setTimeout(() => ripple(x, y), 430);
+        if (kind === 'double') { setTimeout(() => ripple(x, y), 430); setTimeout(() => ripple(x, y), 600); }
+        if (kind === 'drag' && Number.isFinite(tx)) { setTimeout(() => go(tx, ty), 480); setTimeout(() => ripple(tx, ty), 950); }
+      };
+      host.__root = root;
       (document.documentElement || document.body).appendChild(host);
     }
     host.style.display = '';
@@ -121,12 +215,12 @@ function toolbarHtml(thai, theme) {
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: ${TOOLBAR_HEIGHT}px; overflow: hidden; background: ${bg}; color: ${text}; font: 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  html, body { margin: 0; height: ${TOOLBAR_HEIGHT}px; overflow: hidden; background: ${bg}; color: ${text}; font: 13px/1.2 "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif; }
   form { display: flex; align-items: center; gap: 6px; height: ${TOOLBAR_HEIGHT}px; padding: 0 8px; border-bottom: 1px solid ${line}; }
-  button { appearance: none; border: 0; background: transparent; color: ${text}; width: 30px; height: 30px; padding: 0; border-radius: 9px; cursor: pointer; font: 17px/1 system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+  button { appearance: none; border: 0; background: transparent; color: ${text}; width: 30px; height: 30px; padding: 0; border-radius: 9px; cursor: pointer; font: 17px/1 "Noto Sans Thai", system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
   button:hover:not(:disabled) { background: ${hover}; }
   button:disabled { opacity: .32; cursor: default; }
-  #addr { flex: 1 1 auto; min-width: 80px; height: 30px; padding: 0 12px; border-radius: 10px; border: 1px solid ${line}; background: ${field}; color: ${text}; font: 13px/1.2 system-ui, sans-serif; outline: none; }
+  #addr { flex: 1 1 auto; min-width: 80px; height: 30px; padding: 0 12px; border-radius: 10px; border: 1px solid ${line}; background: ${field}; color: ${text}; font: 13px/1.2 "Noto Sans Thai", system-ui, sans-serif; outline: none; }
   #addr:focus { border-color: ${accent}; box-shadow: 0 0 0 2px color-mix(in srgb, ${accent} 30%, transparent); }
   #addr.bad { border-color: #e05264; }
   #addr::placeholder { color: ${muted}; }
@@ -332,10 +426,11 @@ function parseKey(name) {
     const upper = ch.toUpperCase();
     const isLetter = /[a-z]/i.test(ch);
     const isDigit = /[0-9]/.test(ch);
+    const isThai = /[\u0E00-\u0E7F]/.test(ch);
     spec = {
       key: modifiers & 8 && isLetter ? upper : ch,
       code: isLetter ? `Key${upper}` : isDigit ? `Digit${ch}` : '',
-      vk: isLetter || isDigit ? upper.charCodeAt(0) : 0,
+      vk: isLetter || isDigit ? upper.charCodeAt(0) : (isThai ? ch.charCodeAt(0) : 0),
       text: ch,
     };
   } else {
@@ -751,6 +846,35 @@ function createInternalBrowser(options = {}) {
     try { await evalInFrame(tab, '', overlaySource(Boolean(thai && thai()))); } catch {}
   }
 
+  const POINTER_LABELS = {
+    en: { click: 'Click', double: 'Double-click', right: 'Right-click', hover: 'Hover', type: 'Type', drag: 'Drag' },
+    th: { click: 'คลิก', double: 'ดับเบิลคลิก', right: 'คลิกขวา', hover: 'ชี้', type: 'พิมพ์', drag: 'ลาก' },
+  };
+
+  /**
+   * Shows where the agent is about to act, with a pointer drawn in the page —
+   * the person's real mouse is never moved. Same overlay and labels as the
+   * Chrome extension; when the tab is on screen the action waits for the arrow
+   * to arrive so the move can be followed by eye, while a hidden tab skips the
+   * wait because nobody is watching.
+   */
+  async function showPointer(tab, frameId, x, y, kind, to) {
+    // Frame coordinates are not page coordinates; a pointer in the wrong place
+    // is worse than none.
+    if (frameId || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    try {
+      await showWorking(tab);
+      const label = (thai && thai() ? POINTER_LABELS.th : POINTER_LABELS.en)[kind] || 'NTAPI';
+      const tx = to && Number.isFinite(to.x) ? to.x : 'undefined';
+      const ty = to && Number.isFinite(to.y) ? to.y : 'undefined';
+      await cdp(tab, 'Runtime.evaluate', {
+        expression: `(() => { const h = document.getElementById('__ntapi_overlay'); if (h && h.__point) h.__point(${x}, ${y}, ${JSON.stringify(kind)}, ${JSON.stringify(label)}, ${tx}, ${ty}); })()`,
+        returnByValue: true,
+      });
+      if (!(await pageHidden(tab))) await sleep(kind === 'drag' ? 950 : 460);
+    } catch {}
+  }
+
   async function beginActionProbe(tab, frameId = '') {
     try {
       const res = await evalInFrame(tab, frameId, `(() => { try {
@@ -845,9 +969,20 @@ function createInternalBrowser(options = {}) {
 
   /* ------------------------------------------------------------- tabs ---- */
 
+function insertBrowserFont(tab) {
+  const wc = tab && tab.wc;
+  if (!wc || typeof wc.insertCSS !== 'function') return;
+  try { wc.insertCSS(BROWSER_THAI_FONT_CSS); } catch (err) { log(`browser font css failed: ${(err && err.message) || err}`); }
+  const toolbar = tab.toolbarWc;
+  if (toolbar && typeof toolbar.insertCSS === 'function') {
+    try { toolbar.insertCSS(TOOLBAR_FONT_CSS); } catch {}
+  }
+}
+
   function wireTab(tab) {
     const wc = tab.wc;
     const on = (name, fn) => { if (typeof wc.on === 'function') wc.on(name, fn); };
+    on('dom-ready', () => insertBrowserFont(tab));
     on('did-start-loading', () => { tab.loading = true; updateToolbar(tab); });
     on('did-stop-loading', () => {
       tab.loading = false;
@@ -858,6 +993,7 @@ function createInternalBrowser(options = {}) {
       tab.loadWaiters.clear();
     });
     on('did-finish-load', () => {
+      insertBrowserFont(tab);
       tab.url = currentUrl(tab);
       try { tab.title = wc.getTitle ? wc.getTitle() : tab.title; } catch {}
       updateToolbar(tab);
@@ -1523,6 +1659,7 @@ function createInternalBrowser(options = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw errorWith('BAD_ARGS', 'Give a selector, text, or x/y coordinates.');
     const clickCount = Math.max(1, Math.min(3, Number(args.clickCount) || (args.double ? 2 : 1)));
     const button = args.button === 'right' || args.button === 'middle' ? args.button : 'left';
+    await showPointer(tab, args.frameId, x, y, button === 'right' ? 'right' : clickCount > 1 ? 'double' : 'click');
     const beforeUrl = currentUrl(tab);
     await beginActionProbe(tab, args.frameId);
     let via = 'mouse';
@@ -1548,14 +1685,6 @@ function createInternalBrowser(options = {}) {
         }
         if ((await mouse({ type: 'mouseReleased', x, y, button, buttons: 0, clickCount: i })).dialog) return stoppedAtDialog();
       }
-      if (probed && !(await inputLanded(tab, args.frameId, beforeUrl))) {
-        const found = await untilDialog(tab, () => domClickAt(tab, args.frameId, x, y, { clickCount, button }));
-        if (found.dialog) return stoppedAtDialog();
-        if (found.value === null) throw errorWith('NO_ELEMENT', 'Nothing on the page at that point could be clicked.');
-        domTarget = found.value;
-        if (!label) label = domTarget;
-        via = 'dom';
-      }
     }
     let mayNavigate = button === 'left';
     if (mayNavigate) {
@@ -1566,7 +1695,22 @@ function createInternalBrowser(options = {}) {
         mayNavigate = res.result ? res.result.value !== false : true;
       } catch { mayNavigate = true; }
     }
-    const settled = await settleAfterAction(tab, beforeUrl, mayNavigate, args.frameId);
+    let settled = await settleAfterAction(tab, beforeUrl, mayNavigate, args.frameId);
+    if (via === 'mouse' && !settled.changed) {
+      // Some controls ignore a trusted mouse click that lands on an overlay or
+      // a wrapper (TikTok's Save button, Facebook's cover tile), or need the
+      // element's own click() handler. When the trusted click changed nothing,
+      // try a DOM click at the same spot before reporting no change.
+      await beginActionProbe(tab, args.frameId);
+      const found = await untilDialog(tab, () => domClickAt(tab, args.frameId, x, y, { clickCount, button }));
+      if (found.dialog) return stoppedAtDialog();
+      if (found.value !== null) {
+        domTarget = found.value;
+        if (!label) label = domTarget;
+        via = 'dom';
+        settled = await settleAfterAction(tab, beforeUrl, mayNavigate, args.frameId);
+      }
+    }
     const result = { clicked: label, via, clickCount, button, changed: settled.changed, urlChanged: settled.urlChanged, mutations: settled.mutations, waitedMs: settled.waitedMs };
     if (via === 'dom') {
       result.actualTarget = domTarget;
@@ -1603,6 +1747,7 @@ function createInternalBrowser(options = {}) {
       label = spot.label;
     }
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw errorWith('BAD_ARGS', 'Give a ref, selector, text, or x/y coordinates.');
+    await showPointer(tab, args.frameId, x, y, 'hover');
     if (!(await pageHidden(tab))) await cdp(tab, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }).catch(() => {});
     await evalInFrame(tab, args.frameId, `(() => { const el = document.elementFromPoint(${x}, ${y}); if (!el) return false;
       const o = { bubbles: true, composed: true, clientX: ${x}, clientY: ${y}, view: window };
@@ -1635,6 +1780,7 @@ function createInternalBrowser(options = {}) {
     const from = await locate(tab, { selector: args.selector, text: args.text, frameId: args.frameId });
     const to = await locate(tab, { selector: args.toSelector, text: args.toText, frameId: args.frameId });
     if (!from.found || !to.found) throw errorWith('NO_ELEMENT', `Could not find the ${from.found ? 'drop target' : 'thing to drag'}.`);
+    await showPointer(tab, args.frameId, from.x, from.y, 'drag', { x: to.x, y: to.y });
     const res = await evalInFrame(tab, args.frameId, `(() => {
       const a = document.elementFromPoint(${from.x}, ${from.y});
       const b = document.elementFromPoint(${to.x}, ${to.y});
@@ -1731,32 +1877,103 @@ function createInternalBrowser(options = {}) {
     if (prep.kind === 'check') return { checked: await setChecked(tab, selector, text, frameId) };
     const value = String(text ?? '');
     if (!value) return {};
-    if (prep.focused !== false) await cdp(tab, 'Input.insertText', { text: value });
     const clean = frameSelector(selector, frameId);
-    const check = await evalInFrame(tab, frameId, `(() => { const el = document.querySelector(${JSON.stringify(clean)}); if (!el) return null;
-      return 'value' in el ? String(el.value) : String(el.textContent || ''); })()`);
-    const after = check.result ? check.result.value : null;
-    const landed = typeof after === 'string' && after.includes(value) && after !== prep.before;
-    if (!landed) {
-      await evalInFrame(tab, frameId, `(() => { const el = document.querySelector(${JSON.stringify(clean)}); if (!el) return;
-        const text = ${JSON.stringify(value)};
+    const esc = (s) => JSON.stringify(s);
+
+    await evalInFrame(tab, frameId, `(() => {
+      const el = document.querySelector(${clean});
+      if (!el) return false;
+      el.focus();
+      const setText = ${esc(value)};
+      const clear = ${clearFirst};
+      if ('value' in el) {
+        const nextValue = clear ? setText : String(el.value || '') + setText;
+        // React/Vue keep their own value tracker on the element. Assigning
+        // el.value directly goes through that tracker, so the framework never
+        // sees a change and resets the field on its next render. Calling the
+        // prototype setter bypasses the tracker, then the input event is what
+        // the framework listens to.
+        const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, 'value') && Object.getOwnPropertyDescriptor(proto, 'value').set;
+        if (setter) setter.call(el, nextValue); else el.value = nextValue;
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: clear ? 'insertFromPaste' : 'insertText', data: setText }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (el.isContentEditable) {
+        if (clear) {
+          const r = document.createRange(); r.selectNodeContents(el);
+          const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+          document.execCommand('delete');
+        }
+        const lines = setText.split('\\n');
+        for (let i = 0; i < lines.length; i += 1) {
+          if (i > 0) { document.execCommand('insertLineBreak'); }
+          if (lines[i]) { document.execCommand('insertText', false, lines[i]); }
+        }
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: setText }));
+      }
+      return true;
+    })()`);
+
+    // Some editors commit async (or clear the draft when a dialog closes). Wait
+    // briefly and make sure the text is still there before telling the caller
+    // it worked. If it vanished and we were allowed to clear, insert once more.
+    await sleep(250);
+    const readText = `(() => { const el = document.querySelector(${clean}); if (!el) return null;
+      return 'value' in el ? String(el.value) : String(el.textContent || ''); })()`;
+    const readNow = async () => {
+      const res = await evalInFrame(tab, frameId, readText);
+      return res.result ? res.result.value : null;
+    };
+    let after = await readNow();
+    let stable = typeof after === 'string' && after.includes(value);
+    if (!stable && (!prep.before || clearFirst)) {
+      await evalInFrame(tab, frameId, `(() => {
+        const el = document.querySelector(${clean}); if (!el) return;
         el.focus();
         if ('value' in el) {
-          const next = ${clearFirst ? 'text' : 'String(el.value || "") + text'};
           const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set;
-          if (setter) setter.call(el, next); else el.value = next;
-          el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+          if (setter) setter.call(el, ''); else el.value = '';
+          el.dispatchEvent(new Event('input', { bubbles: true }));
         } else if (el.isContentEditable) {
-          if (!document.execCommand('insertText', false, text)) { el.textContent += text; el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text })); }
-        } })()`);
+          const r = document.createRange(); r.selectNodeContents(el);
+          const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+          document.execCommand('delete');
+        }
+      })()`);
+      await evalInFrame(tab, frameId, `(() => {
+        const el = document.querySelector(${clean}); if (!el) return;
+        el.focus();
+        const setText = ${esc(value)};
+        if ('value' in el) {
+          const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          const setter = Object.getOwnPropertyDescriptor(proto, 'value') && Object.getOwnPropertyDescriptor(proto, 'value').set;
+          if (setter) setter.call(el, setText); else el.value = setText;
+          el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: setText }));
+        } else if (el.isContentEditable) {
+          const lines = setText.split('\\n');
+          for (let i = 0; i < lines.length; i += 1) {
+            if (i > 0) { document.execCommand('insertLineBreak'); }
+            if (lines[i]) { document.execCommand('insertText', false, lines[i]); }
+          }
+          el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: setText }));
+        }
+      })()`);
+      await sleep(250);
+      after = await readNow();
+      stable = typeof after === 'string' && after.includes(value);
     }
-    await evalInFrame(tab, frameId, `(() => { const el = document.querySelector(${JSON.stringify(clean)}); if (el && 'value' in el) el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    return { typed: value.length, via: landed ? 'keyboard' : 'dom' };
+    if (!stable) throw errorWith('TYPE_NOT_STABLE', 'The text did not stay in the field after typing. The page may have reset the form; try again when it is idle.');
+    await evalInFrame(tab, frameId, `(() => { const el = document.querySelector(${clean}); if (el && 'value' in el) el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    return { typed: value.length, via: 'dom', stable };
   }
 
   async function typeText(args = {}) {
     if (typeof args.selector !== 'string' || !args.selector) throw errorWith('BAD_ARGS', '`selector` is required.');
     const tab = resolveTab(args.tab);
+    try {
+      const spot = await locate(tab, { selector: args.selector, frameId: args.frameId });
+      if (spot && spot.found) await showPointer(tab, args.frameId, spot.x, spot.y, 'type');
+    } catch {}
     const done = await focusAndInsert(tab, args.selector, args.text, Boolean(args.clear), args.frameId);
     if (args.submit) await pressKey({ tab: tab.id, key: 'Enter', frameId: args.frameId });
     return Object.assign({}, done, tabSummary(tab));
@@ -1769,6 +1986,10 @@ function createInternalBrowser(options = {}) {
     const results = [];
     for (const field of fields) {
       if (!field || typeof field.selector !== 'string') continue;
+      try {
+        const spot = await locate(tab, { selector: field.selector, frameId: field.frameId });
+        if (spot && spot.found) await showPointer(tab, field.frameId, spot.x, spot.y, 'type');
+      } catch {}
       const done = await focusAndInsert(tab, field.selector, field.value, true, field.frameId);
       results.push(done.chosen ? `chose "${done.chosen}"` : done.checked !== undefined ? `checked=${done.checked}` : `typed ${done.typed || 0}`);
     }
@@ -1806,6 +2027,11 @@ function createInternalBrowser(options = {}) {
       if (key === 'Delete' && (tag === 'input' || tag === 'textarea' || el.isContentEditable)) { document.execCommand('forwardDelete'); return 'deleted'; }
       if (init.ctrlKey && key.toLowerCase() === 'a' && (tag === 'input' || tag === 'textarea')) { el.select(); return 'selected'; }
       if (init.ctrlKey && key.toLowerCase() === 'a') { document.execCommand('selectAll'); return 'selected'; }
+      // Clipboard: Copy / Paste / Cut work on inputs, textareas, contenteditable, and textbox roles.
+      // They require a user gesture (a real key press) which this provides via dispatchKeyEvent.
+      if (init.ctrlKey && key.toLowerCase() === 'c' && (tag === 'input' || tag === 'textarea' || el.isContentEditable || role === 'textbox')) { document.execCommand('copy'); return 'copied'; }
+      if (init.ctrlKey && key.toLowerCase() === 'v' && (tag === 'input' || tag === 'textarea' || el.isContentEditable || role === 'textbox')) { document.execCommand('paste'); return 'pasted'; }
+      if (init.ctrlKey && key.toLowerCase() === 'x' && (tag === 'input' || tag === 'textarea' || el.isContentEditable || role === 'textbox')) { document.execCommand('cut'); return 'cut'; }
       if (key === 'PageDown' || key === 'PageUp' || key === 'Home' || key === 'End') {
         const h = innerHeight * 0.85;
         if (key === 'PageDown') scrollBy(0, h); else if (key === 'PageUp') scrollBy(0, -h); else if (key === 'Home') scrollTo(0, 0); else scrollTo(0, document.body.scrollHeight);
@@ -1881,7 +2107,40 @@ function createInternalBrowser(options = {}) {
     return Boolean(res.result && res.result.value);
   }
 
-  async function fileInputNodes(tab) {
+  const MIME_BY_EXT = {
+    '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif',
+    '.webp': 'image/webp', '.heic': 'image/heic', '.heif': 'image/heif', '.bmp': 'image/bmp',
+    '.mp4': 'video/mp4', '.m4v': 'video/x-m4v', '.mov': 'video/quicktime', '.webm': 'video/webm',
+    '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo', '.mp3': 'audio/mpeg', '.wav': 'audio/wav',
+    '.pdf': 'application/pdf', '.txt': 'text/plain', '.csv': 'text/csv', '.json': 'application/json',
+  };
+
+  // When a page has several file inputs (Facebook's composer has a general
+  // media input plus a cover-only input), the generic "first input" pick can
+  // attach the file to the wrong control. Rank inputs by how specifically
+  // their accept attribute matches the files being uploaded: an exact
+  // extension or MIME match beats a type wildcard (image/*), which beats none.
+  function scoreAcceptForFiles(accept, files) {
+    const tokens = String(accept || '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+    if (!tokens.length) return 1;
+    let score = 0;
+    for (const file of files) {
+      const ext = path.extname(file).toLowerCase();
+      const mime = (MIME_BY_EXT[ext] || '').toLowerCase();
+      const family = mime ? mime.split('/')[0] : '';
+      let best = 0;
+      for (const token of tokens) {
+        if (token === ext) best = Math.max(best, 100);
+        else if (mime && token === mime) best = Math.max(best, 90);
+        else if (family && token === `${family}/*`) best = Math.max(best, 10);
+        else if (token.startsWith('.') && ext && token === ext) best = Math.max(best, 100);
+      }
+      score += best;
+    }
+    return score;
+  }
+
+  async function fileInputNodes(tab, files = []) {
     try { await cdp(tab, 'DOM.enable'); } catch {}
     const doc = await cdp(tab, 'DOM.getDocument', { depth: -1, pierce: true });
     const root = doc && doc.root;
@@ -1896,14 +2155,20 @@ function createInternalBrowser(options = {}) {
       if (!node || found.length > 8) return;
       const name = String(node.nodeName || '').toLowerCase();
       if (name === 'input' && attrOf(node, 'type').toLowerCase() === 'file') {
-        if (Number.isInteger(node.backendNodeId)) found.push(node.backendNodeId);
+        if (Number.isInteger(node.backendNodeId)) found.push({ id: node.backendNodeId, accept: attrOf(node, 'accept'), multiple: attrOf(node, 'multiple') !== '' });
       }
       for (const child of node.children || []) walk(child);
       for (const shadow of node.shadowRoots || []) walk(shadow);
       if (node.contentDocument) walk(node.contentDocument);
     };
     walk(root);
-    return found;
+    if (!found.length) return [];
+    const list = files && files.length ? found : found.map((f, i) => Object.assign(f, { acceptScore: 0, order: i }));
+    if (files && files.length) {
+      list.forEach((f, i) => { f.acceptScore = scoreAcceptForFiles(f.accept, files); f.order = i; });
+      list.sort((a, b) => (b.acceptScore - a.acceptScore) || (a.order - b.order));
+    }
+    return list.map((f) => f.id);
   }
 
   async function namedFileInput(tab, selector) {
@@ -1942,6 +2207,59 @@ function createInternalBrowser(options = {}) {
     return names;
   }
 
+const UPLOAD_LABELS = [
+  'Select video', 'Upload video', 'Add video', 'Upload', 'Browse', 'Choose file',
+  'เลือกวิดีโอ', 'อัปโหลดวิดีโอ', 'เพิ่มวิดีโอ', 'อัปโหลด', 'เลือกไฟล์',
+];
+
+  async function readInputFiles(tab, backendNodeId) {
+    try {
+      const resolved = await cdp(tab, 'DOM.resolveNode', { backendNodeId });
+      const objectId = resolved && resolved.object && resolved.object.objectId;
+      if (!objectId) return [];
+      const read = await cdp(tab, 'Runtime.callFunctionOn', {
+        objectId,
+        functionDeclaration: 'function () { return this.files ? Array.from(this.files, (f) => f.name) : []; }',
+        returnByValue: true,
+      });
+      const value = read && read.result && read.result.value;
+      return Array.isArray(value) ? value : [];
+    } catch {}
+    return [];
+  }
+
+  async function setFilesOnNode(tab, backendNodeId, files, attempts = 4) {
+    let last = null;
+    for (let i = 0; i < attempts; i += 1) {
+      try {
+        await cdp(tab, 'DOM.setFileInputFiles', { files, backendNodeId });
+        const names = await readInputFiles(tab, backendNodeId);
+        if (names.length) return names;
+        last = errorWith('NOT_ATTACHED', 'The file input did not keep the files.');
+      } catch (err) { last = err; }
+      await sleep(200);
+    }
+    throw last || errorWith('NOT_ATTACHED', 'Could not attach the file.');
+  }
+
+  async function attachFiles(tab, files, preferredNodeId) {
+    const seen = new Set();
+    if (Number.isInteger(preferredNodeId)) seen.add(preferredNodeId);
+    let last = null;
+    for (let round = 0; round < 3; round += 1) {
+      const nodes = await fileInputNodes(tab, files).catch(() => []);
+      for (const id of nodes) seen.add(id);
+      for (const id of [...seen]) {
+        try {
+          const names = await setFilesOnNode(tab, id, files);
+          return { attached: names, backendNodeId: id };
+        } catch (err) { last = err; }
+      }
+      await sleep(250);
+    }
+    throw last || errorWith('NOT_ATTACHED', `None of the ${files.length} file(s) is on the file input: the page dropped them, or the input could not be read back. Pass the selector of the file input the page really uses.`);
+  }
+
   async function uploadFiles(args = {}) {
     const files = Array.isArray(args.files) ? args.files.filter((f) => typeof f === 'string' && f) : [];
     if (!files.length) throw errorWith('BAD_ARGS', '`files` is required.');
@@ -1950,62 +2268,60 @@ function createInternalBrowser(options = {}) {
     const held = takePendingChooser(tab.id);
     if (held && Number.isInteger(held.backendNodeId)) {
       try {
-        await cdp(tab, 'DOM.setFileInputFiles', { files, backendNodeId: held.backendNodeId });
-        const attached = await confirmAttached(tab, held.backendNodeId, files);
+        const attached = await attachFiles(tab, files, held.backendNodeId);
         await settleAfterAction(tab, currentUrl(tab), false);
-        return Object.assign({ uploaded: files, attached, count: files.length, via: 'pending-chooser' }, tabSummary(tab));
+        return Object.assign({ uploaded: files, attached: attached.attached, count: files.length, via: 'pending-chooser' }, tabSummary(tab));
       } catch {}
     }
     if (named) {
       const target = await namedFileInput(tab, named).catch(() => null);
       if (target) {
-        await cdp(tab, 'DOM.setFileInputFiles', { files, backendNodeId: target });
-        const attached = await confirmAttached(tab, target, files);
+        const attached = await attachFiles(tab, files, target);
         await settleAfterAction(tab, currentUrl(tab), false);
-        return Object.assign({ uploaded: files, attached, count: files.length, via: 'named-input' }, tabSummary(tab));
+        return Object.assign({ uploaded: files, attached: attached.attached, count: files.length, via: 'named-input' }, tabSummary(tab));
       }
     }
-    const nodes = await fileInputNodes(tab).catch(() => []);
+    const nodes = await fileInputNodes(tab, files).catch(() => []);
     if (nodes.length) {
-      await cdp(tab, 'DOM.setFileInputFiles', { files, backendNodeId: nodes[0] });
-      const attached = await confirmAttached(tab, nodes[0], files);
+      const attached = await attachFiles(tab, files, nodes[0]);
       await settleAfterAction(tab, currentUrl(tab), false);
-      return Object.assign({ uploaded: files, attached, count: files.length, via: 'input' }, tabSummary(tab));
+      return Object.assign({ uploaded: files, attached: attached.attached, count: files.length, via: 'input' }, tabSummary(tab));
     }
     const text = typeof args.text === 'string' && args.text ? args.text : null;
     if (!named && !text) {
       throw errorWith('NO_FILE_INPUT', 'This page has no file input until its upload button is pressed. Call upload again with the `text` or `selector` of that button.');
     }
+    const candidates = [];
+    if (named) candidates.push({ selector: named });
+    else if (text) candidates.push({ text });
+    else for (const label of UPLOAD_LABELS) candidates.push({ text: label });
     return withChooserIntercept(tab, async () => {
-      let chooser = null;
-      try {
-        const trusted = nextFileChooser(tab.id);
-        trusted.catch(() => {});
-        try { await (named ? click({ tab: tab.id, selector: named }) : click({ tab: tab.id, text })); } catch {}
-        chooser = await trusted.catch(() => null);
-        if (!chooser) {
-          const gestured = nextFileChooser(tab.id);
-          gestured.catch(() => {});
-          await pressWithGesture(tab, { selector: named, text, frameId: args.frameId }).catch(() => false);
-          chooser = await gestured.catch(() => null);
+      let chooser = takePendingChooser(tab.id);
+      if (!chooser || !Number.isInteger(chooser.backendNodeId)) {
+        for (const candidate of candidates) {
+          const waiter = nextFileChooser(tab.id, 2500);
+          waiter.catch(() => {});
+          try {
+            if (candidate.selector) await click({ tab: tab.id, selector: candidate.selector });
+            else await click({ tab: tab.id, text: candidate.text });
+          } catch {}
+          chooser = await waiter.catch(() => null);
+          if (chooser && Number.isInteger(chooser.backendNodeId)) break;
+          chooser = null;
         }
-        if (!chooser) {
-          const late = await fileInputNodes(tab).catch(() => []);
-          if (!late.length) {
-            throw errorWith('NO_FILE_CHOOSER', 'The upload control did not open a file picker. Pass the `text` of a different button on the page, or a `selector` for the file input itself.');
-          }
-          await cdp(tab, 'DOM.setFileInputFiles', { files, backendNodeId: late[0] });
-          const attached = await confirmAttached(tab, late[0], files);
-          await settleAfterAction(tab, currentUrl(tab), false);
-          return Object.assign({ uploaded: files, attached, count: files.length, via: 'input' }, tabSummary(tab));
-        }
-        await cdp(tab, 'DOM.setFileInputFiles', { files, backendNodeId: chooser.backendNodeId });
-        const attached = await confirmAttached(tab, chooser.backendNodeId, files);
-        await settleAfterAction(tab, currentUrl(tab), false);
-        return Object.assign({ uploaded: files, attached, count: files.length, via: 'file-chooser' }, tabSummary(tab));
-      } finally {
-        pendingChoosers.delete(tab.id);
       }
+      if (!chooser || !Number.isInteger(chooser.backendNodeId)) {
+        const late = await fileInputNodes(tab).catch(() => []);
+        if (late.length) {
+          const attached = await attachFiles(tab, files, late[0]);
+          await settleAfterAction(tab, currentUrl(tab), false);
+          return Object.assign({ uploaded: files, attached: attached.attached, count: files.length, via: 'input' }, tabSummary(tab));
+        }
+        throw errorWith('NO_FILE_CHOOSER', 'The upload control did not open a file picker. Pass the `text` of a different button on the page, or a `selector` for the file input itself.');
+      }
+      const attached = await attachFiles(tab, files, chooser.backendNodeId);
+      await settleAfterAction(tab, currentUrl(tab), false);
+      return Object.assign({ uploaded: files, attached: attached.attached, count: files.length, via: 'file-chooser' }, tabSummary(tab));
     });
   }
 
