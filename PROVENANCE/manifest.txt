@@ -1,15 +1,15 @@
 NTAPI — authorship ledger
-updated 2026-12-20T19:56:13.612Z
-entries 769
-head_hash e32499644d01a1696846a297f78ed6651d85250e2c7ab2d70a7117aa80f9afff
-git c5342a6ed6bc3baa79c892ccea64d235db8a0dee
+updated 2026-12-23T01:48:37.604Z
+entries 774
+head_hash b04696855c9c811aca8254ddc4b18a2ad5f56e5290917ccd9b716e4a4f55e8fc
+git aa918c4c771a9a92e0cec097995ac8a050797332
 
 latest entries:
-  #762 2026-12-20T18:50:29.580Z session — ตรวจ release 0.9.39: workflow ล้ม Bad credentials (RELEASE_TOKEN) · push blocked ไม่มี credential
-  #763 2026-12-20T18:50:29.787Z commit — internal: บันทึกการลบ gh ติดตั้ง GitHub Desktop และสถานะ blocked ของ release 0.9.39
-  #764 2026-12-20T19:01:48.490Z release — Released version 0.9.39
-  #765 2026-12-20T19:01:59.549Z session — ปล่อย v0.9.39: RELEASE_TOKEN ใหม่ (ชื่อเดิม NTAPI release) · rerun Release สำเร็จ · ตรวจ latest.yml/exe/prune · provenance record-release+anchor+verify
-  #766 2026-12-20T19:01:59.755Z commit — internal: บันทึกผลปล่อยรุ่น 0.9.39 และ PROVENANCE
   #767 2026-12-20T19:53:08.193Z commit — สปอนเซอร์แบบไม่มีลิงก์แสดงได้แต่กดแล้วไม่เปิดอะไร · NTAPI ADS ตรวจไฟล์ media ใน GitHub และลบไฟล์ที่ไม่ได้ใช้ได้ · เพดานรูปต้นฉบับ 30 MB และวิดีโอ 100 MB
   #768 2026-12-20T19:53:08.542Z commit — internal: ขยับเวอร์ชันเป็น 0.9.40
   #769 2026-12-20T19:56:13.554Z release — Released version 0.9.40
+  #770 2026-12-20T19:56:13.921Z session — ปล่อย v0.9.40: commit สปอนเซอร์ไม่มีลิงก์+ADS media inventory · bump · tag · Release success · แก้ release body · prune เหลือรุ่นเดียว
+  #771 2026-12-20T19:56:14.109Z commit — internal: บันทึกผลปล่อยรุ่น 0.9.40 และ PROVENANCE
+  #772 2026-12-23T01:43:56.295Z commit — แก้ free-pi ตรวจสอบและอัปเดตเวอร์ชันไคลเอนต์เองเมื่อเซิร์ฟเวอร์ยกขั้นต่ำ แก้ 426 upgrade_required โดยไม่ต้องรอ build ใหม่
+  #773 2026-12-23T01:43:56.686Z commit — internal: ขยับเวอร์ชันเป็น 0.9.41
+  #774 2026-12-23T01:48:37.491Z release — Released version 0.9.41

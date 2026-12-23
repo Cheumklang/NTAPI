@@ -5880,3 +5880,13 @@ Coarena เริ่มก่อน, `fetchMe` มี timeout 4 วิ
 - แก้ release body: commit message ปนงาน ADS → notes เผย ADS → PATCH body เหลือเฉพาะผู้ใช้เห็น + SHA256; บทเรียน: งาน ADS แยก commit internal:
 - provenance: record-release+anchor+verify (ดู HANDOFF)
 - ยังไม่ได้: ทดสอบบน Windows · ntapi-ads-launch.sh untracked ไม่แตะ · .pyc ไม่แตะ
+
+## 2026-12-23 (Ubuntu 26.04) — ปล่อย v0.9.41 แก้ 426 upgrade_required ของ free-pi ให้โปรแกรมซ่อมเอง
+- ปัญหา: เซิร์ฟเวอร์ free-pi ยก min เป็น 0.6.28 เครื่องไม่มี free-pi-cli ส่งค่าเก่า → ได้ 426 ต้องรอ build ใหม่
+- แก้: main.js เช็คเวอร์ชันเซิร์ฟเวอร์เบื้องหลังทุก 5 นาที อัปเดตหัวข้อเอง · ntapi-bridge.js เอาเงื่อนไข plan.freePi ออกจากฟังก์ชันกู้คืน 426 เหลือแค่ auth+piApi · เพิ่มเทสต์ใน selftest-client-version.js
+- เทสต์: app 162/162 (ยกเว้น selftest-browser-internal.js ล้มจากไฟล์ session อื่น — ผ่านบนสะอาด) · check:sara ok · ADS 5/5
+- bump 0.9.41 (ea752e4) · tag v0.9.41 (aa918c4) · push HEAD v0.9.41 · Release run 51221193763 success
+- NTAPI-releases: v0.9.41 published · latest.yml=0.9.41 · exe 230,506,859 b sha512 MATCH · sha256 386eae8c…c70f · notes 1 บรรทัด + SHA256
+- prune run 51221637660 success → เหลือ v0.9.41 เดียวทั้ง 2 รีโป
+- provenance: record-release 0.9.41 (seq ต่อท้าย) + anchor + verify (ดูผลท้าย)
+- ยังไม่ได้: ทดสอบบน Windows · ntapi-ads-launch.sh untracked · .pyc ไม่แตะ · ไฟล์ session อื่นไม่ commit
